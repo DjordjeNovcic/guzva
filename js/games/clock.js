@@ -296,7 +296,7 @@ export function renderPlayer(pc) {
       <section class="tap-zone done ok">
         <div class="huge">✋</div>
         <h2>Stao/la si!</h2>
-        <p>Koliko si blizu — videćeš na TV-u 😏</p>
+        <p>Koliko si blizu — videćeš ${pc.state.online ? 'gore na tabli' : 'na TV-u'} 😏</p>
       </section>`;
   }
   if (local.startAt == null) {

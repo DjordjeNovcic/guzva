@@ -18,7 +18,7 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host${FLAG}&speed=0.3`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.3`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const players = [];

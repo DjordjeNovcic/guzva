@@ -1,10 +1,12 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
-import { connect } from './net.js';
-import { AVATARS, esc, store, uid } from './ui.js';
+import { connect, netFlags } from './net.js';
+import { AVATARS, esc, joinUrl, store, uid } from './ui.js';
+import { unlock as unlockSound } from './sound.js';
 import { GAMES, GAME_ORDER } from './games/index.js';
 import { renderWheelPlayer } from './wheel.js';
 
-export function startPlayer(app, code) {
+// creator = ovaj telefon je napravio online sobu (i vodi igru u pozadini).
+export function startPlayer(app, code, { creator = false } = {}) {
   // Id po kartici (sessionStorage), da više kartica = više igrača.
   let id = store.get('guzva:id', 'session');
   if (!id) { id = uid(); store.set('guzva:id', id, 'session'); }
@@ -23,6 +25,8 @@ export function startPlayer(app, code) {
   const local = {}; // stanje koje živi samo na telefonu (npr. trenutak signala)
   let penaltyDraft = '';
   let penaltiesAdded = 0;
+  let toast = '';
+  const link = joinUrl(code, netFlags());
 
   const pc = {
     id,
@@ -37,6 +41,7 @@ export function startPlayer(app, code) {
     if (type === 'state') {
       state = payload;
       hostGone = false;
+      if (state.online) updateBoard(state.board);
       const me = state.players.find((p) => p.id === id);
       if (me && !joined) {
         joined = true;
@@ -66,7 +71,7 @@ export function startPlayer(app, code) {
       if (joined) return clearInterval(retry);
       net.send('join', profile);
       if (Date.now() - startedAt > 3000 && !error) {
-        error = `Soba ${code} nije pronađena. Da li je glavni ekran otvoren?`;
+        error = `Soba ${code} nije pronađena. Da li je soba još otvorena?`;
         render();
       }
     };
@@ -111,7 +116,14 @@ export function startPlayer(app, code) {
     if (action === 'lobby') net.send('lobby');
     if (action === 'pick') net.send('pick', { game: target.dataset.game });
     if (action === 'spin') net.send('spin');
+    if (action === 'next') net.send('next');
+    if (action === 'ready') { local.readyKey = gateKey(); net.send('ready'); render(); }
+    if (action === 'go') net.send('go');
+    if (action === 'share') share();
   });
+
+  // Svaki dodir „otključava“ zvuk na telefonu (browser ga inače ne pušta).
+  document.addEventListener('pointerdown', unlockSound, { capture: true });
 
   // Dodir u igri: pointerdown je brži od click-a (bitno za refleks).
   app.addEventListener('pointerdown', (event) => {
@@ -146,13 +158,13 @@ export function startPlayer(app, code) {
 
     const me = state.players.find((p) => p.id === id);
     if (state.phase === 'lobby') return show(renderLobby(me));
-    if (state.phase === 'game') return show(GAMES[state.gameId].renderPlayer(pc), 'in-game');
+    if (state.phase === 'game') return show(GAMES[state.gameId].renderPlayer(pc) + readyBar(), 'in-game');
     return show(renderFinal(me));
   }
 
   // Osvežavanje ekrana ne sme da „pojede“ polje u koje neko upravo kuca.
   function show(html, mode = '') {
-    document.body.className = `player ${mode}`;
+    document.body.className = `player ${mode} ${state?.online && joined ? 'online' : ''}`;
     const focused = document.activeElement?.name;
     app.innerHTML = html;
     if (focused) {
@@ -167,7 +179,9 @@ export function startPlayer(app, code) {
   function renderJoin() {
     return `
       <form class="join" autocomplete="off">
-        <p class="room-label">Soba <b>${esc(code)}</b></p>
+        ${creator
+          ? '<h2 class="online-title">🌍 Online soba</h2><p class="muted">Bez TV-a: svako igra sa svog telefona, gde god da je. Prvo — ko si ti?</p>'
+          : `<p class="room-label">Soba <b>${esc(code)}</b></p>`}
         <label for="name">Kako se zoveš?</label>
         <input id="name" name="name" maxlength="14" value="${esc(profile.name)}" placeholder="Ime" ${joining ? 'disabled' : ''}>
         <p class="label">Izaberi lika</p>
@@ -195,11 +209,12 @@ export function startPlayer(app, code) {
       <section class="center-card">
         <div class="huge">${me.avatar}</div>
         <h2>${esc(me.name)}, unutra si!</h2>
-        <p>Gledaj u glavni ekran. U sobi: <b>${active}</b></p>
+        ${state.online ? renderInvite() : ''}
+        <p>${state.online ? 'U sobi' : 'Gledaj u glavni ekran. U sobi'}: <b>${active}</b></p>
         ${picker}
         ${isVip
           ? (active >= (game.min ?? 2)
-            ? '<button class="btn primary big" data-action="start">Svi su tu, kreni! ▶</button>'
+            ? '<button class="btn primary big" data-action="start">Svi su tu, kreni žurku! ▶</button><p class="muted small">Igre idu redom, jedna za drugom, od izabrane.</p>'
             : `<p class="muted">${game.name}: treba bar ${game.min ?? 2} igrača…</p>`)
           : `<p class="muted">${esc(vip?.name ?? 'Prvi igrač')} pokreće igru 👑</p>`}
         <form id="penalty-form" class="penalty-form" autocomplete="off">
@@ -214,31 +229,151 @@ export function startPlayer(app, code) {
   }
 
   function renderFinal(me) {
-    const isVipNow = state.vip === id;
+    const isVip = state.vip === id;
+    const party = state.party ?? { done: true, index: 0, queue: [] };
+    const medalFor = (place) => ['🥇', '🥈', '🥉'][place - 1] ?? '🎉';
+
     if (state.wheel) {
       return `
         <section class="center-card wheel-phone ${state.wheel.victim === id ? 'victim' : ''}">
           ${renderWheelPlayer(state.wheel, id, state.players)}
-          ${isVipNow && state.wheel.done ? `
-            <button class="btn primary big" data-action="start">Još jednom 🔁</button>
-            <button class="btn" data-action="lobby">Nazad u sobu</button>` : ''}
+          ${isVip && state.wheel.done ? '<button class="btn primary big" data-action="lobby">Nova žurka 🎉</button>' : ''}
         </section>`;
     }
+
+    const totals = [...state.players].sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
+    const totalPlace = totals.findIndex((p) => p.id === id) + 1;
+
+    // Kraj cele žurke.
+    if (party.done) {
+      return `
+        <section class="center-card">
+          <div class="huge">${medalFor(totalPlace)}</div>
+          <h2>${totalPlace}. mesto na žurci!</h2>
+          <p>Ukupno: <b>${me?.total ?? 0}</b> poena</p>
+          ${isVip ? `
+            <button class="btn primary big" data-action="spin">🎡 Točak kazne</button>
+            <button class="btn" data-action="lobby">Nova žurka 🎉</button>` : '<p class="muted">Gledaj tablu — sledi Točak kazne? 😈</p>'}
+        </section>`;
+    }
+
+    // Kraj jedne igre — sledeća kreće sama.
     const ranked = [...state.players].sort((a, b) => b.score - a.score);
     const place = ranked.findIndex((p) => p.id === id) + 1;
-    const medal = ['🥇', '🥈', '🥉'][place - 1] ?? '🎉';
-    const isVip = state.vip === id;
+    const next = GAMES[party.next]?.meta;
     return `
       <section class="center-card">
-        <div class="huge">${medal}</div>
-        <h2>${place}. mesto</h2>
-        <p>${me?.score ?? 0} poena</p>
-        ${isVip ? `
-          <button class="btn primary big" data-action="start">Još jednom 🔁</button>
-          <button class="btn" data-action="spin">🎡 Točak kazne</button>
-          <button class="btn" data-action="lobby">Nazad u sobu</button>` : ''}
+        <div class="huge">${medalFor(place)}</div>
+        <h2>${place}. mesto u ovoj igri</h2>
+        <p>${me?.score ?? 0} poena · ukupno <b>${me?.total ?? 0}</b> (${totalPlace}. mesto)</p>
+        ${next ? `<p class="next-phone">Sledeća: <b>${next.emoji} ${next.name}</b></p>` : ''}
+        ${isVip ? '<button class="btn primary big" data-action="next">Dalje ▶</button>' : '<p class="muted">Kreće za par sekundi…</p>'}
       </section>`;
   }
+
+  // --- „Spreman“ pre svake igre --------------------------------------------
+  const gateKey = () => `${state.gameId}:${state.game?.nonce ?? ''}`;
+
+  function readyBar() {
+    const gate = state.gate;
+    if (!gate || gate.open) return '';
+    const mine = gate.ready?.[id] || local.readyKey === gateKey();
+    const players = state.players.filter((p) => p.connected);
+    const waiting = players.filter((p) => !gate.ready?.[p.id]);
+    const isVip = state.vip === id;
+    return `
+      <div class="ready-bar">
+        ${mine
+          ? `<p>✅ Spreman/na si · čekamo: ${waiting.map((p) => esc(p.name)).join(', ') || 'još sekund…'}</p>`
+          : '<button class="btn primary big" data-action="ready">Spreman ✋</button>'}
+        ${isVip && mine && waiting.length ? '<button class="link" data-action="go">Kreni bez čekanja ▶</button>' : ''}
+      </div>`;
+  }
+
+  // --- online: poziv drugih i tabla umesto TV-a -----------------------------
+  function renderInvite() {
+    return `
+      <div class="invite">
+        <p class="muted">Šifra sobe</p>
+        <div class="invite-code">${esc(code)}</div>
+        <button class="btn primary" data-action="share">📤 Pozovi društvo</button>
+        ${toast ? `<p class="toast">${esc(toast)}</p>` : ''}
+        ${creator ? '<p class="muted small">📱 Tvoj telefon vodi igru — ne zaključavaj ga i ne izlazi iz browsera dok igrate.</p>' : ''}
+      </div>`;
+  }
+
+  async function share() {
+    const text = `Gužva! Uđi u moju sobu ${code} 🎉`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Gužva!', text, url: link });
+        return;
+      }
+      await navigator.clipboard.writeText(link);
+      toast = 'Link kopiran ✅ — pošalji ga u grupu';
+    } catch {
+      toast = link;
+    }
+    render();
+  }
+
+  // Tabla: ono što bi bilo na TV-u, umanjeno na vrh telefona. Iframe širine 1280 px
+  // da bi raspored bio isti kao na pravom TV-u, pa se samo skalira.
+  const BOARD_W = 1280;
+  const BOARD_H = 720;
+  let boardFrame = null;
+  let boardReady = false;
+  let boardPending = null;
+
+  function ensureBoard() {
+    if (boardFrame) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'board-wrap';
+    boardFrame = document.createElement('iframe');
+    boardFrame.className = 'board';
+    boardFrame.title = 'Tabla igre';
+    boardFrame.setAttribute('aria-hidden', 'true');
+    boardFrame.tabIndex = -1;
+    const css = new URL('css/style.css', location.href).href;
+    boardFrame.srcdoc = `<!doctype html><html lang="sr"><head><meta charset="utf-8"><link rel="stylesheet" href="${css}"></head><body class="host board-body"><main id="app"></main></body></html>`;
+    boardFrame.addEventListener('load', () => {
+      boardReady = true;
+      if (boardPending != null) updateBoard(boardPending);
+    });
+    wrap.append(boardFrame);
+    document.body.prepend(wrap);
+    const fit = () => {
+      const scale = Math.min(window.innerWidth, 720) / BOARD_W;
+      boardFrame.style.transform = `scale(${scale})`;
+      wrap.style.height = `${BOARD_H * scale}px`;
+      wrap.style.width = `${BOARD_W * scale}px`;
+      document.documentElement.style.setProperty('--board-h', `${BOARD_H * scale}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    keepAwake();
+  }
+
+  function updateBoard(html) {
+    ensureBoard();
+    if (!boardReady) { boardPending = html; return; }
+    boardPending = null;
+    const doc = boardFrame.contentDocument;
+    const root = doc?.getElementById('app');
+    if (root && html != null) root.innerHTML = html;
+  }
+
+  // Ekran ne sme da se ugasi usred igre (posebno kod onog ko vodi igru).
+  let wakeLock = null;
+  async function keepAwake() {
+    try {
+      if (!wakeLock && navigator.wakeLock && document.visibilityState === 'visible') {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } catch { /* nije podržano ili odbijeno */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (boardFrame) keepAwake(); });
 
   // Ako se kartica osvežila usred igre, vrati se automatski.
   if (store.get(`guzva:joined:${code}`, 'session') && profile.name) join();

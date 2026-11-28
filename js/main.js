@@ -5,8 +5,17 @@ import { esc } from './ui.js';
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
 
+const speed = Number(params.get('speed')) || 1;
+const only = params.has('only');
+const autoready = params.has('autoready');
+
 if (params.has('host')) {
-  startHost(app, { speed: Number(params.get('speed')) || 1 });
+  startHost(app, { speed, only, autoready });
+} else if (params.has('online')) {
+  // Online soba bez TV-a: glavni ekran radi nevidljivo na ovom telefonu,
+  // a ovaj telefon je ujedno i prvi igrač.
+  const code = startHost(document.createElement('div'), { speed, online: true, only, autoready });
+  startPlayer(app, code, { creator: true });
 } else if (params.get('room')) {
   startPlayer(app, params.get('room').toUpperCase().slice(0, 4));
 } else {
@@ -32,6 +41,10 @@ function renderHome(error = '') {
       <div class="divider"><span>ili</span></div>
 
       <a class="btn big" href="?host">📺 Napravi sobu (glavni ekran)</a>
+      <p class="mode-hint">Laptop ili TV je tabla, svi ste u istoj prostoriji.</p>
+
+      <a class="btn big online-btn" href="?online">🌍 Online soba (bez TV-a)</a>
+      <p class="mode-hint">Svako sa svog telefona, gde god da je. Uz to — poziv da se čujete.</p>
     </section>`;
 
   document.getElementById('join-form').addEventListener('submit', (event) => {

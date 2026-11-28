@@ -8,11 +8,15 @@ import * as statue from './statue.js';
 import * as rope from './rope.js';
 import * as sabotage from './sabotage.js';
 import * as words from './words.js';
+import * as liar from './liar.js';
+import * as sheep from './sheep.js';
+import * as draw from './draw.js';
+import * as closest from './closest.js';
+import * as who from './who.js';
+import * as imposter from './imposter.js';
+import * as memory from './memory.js';
 
-export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage, words };
-export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage', 'words'];
+export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage, words, liar, sheep, draw, closest, who, imposter, memory };
+export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage', 'words', 'liar', 'sheep', 'draw', 'closest', 'who', 'imposter', 'memory'];
 
-// U sobi se bira „prva igra“; podrazumevano je 🎲 — sve igre nasumičnim redom.
-export const RANDOM = { id: 'random', name: 'Nasumično', emoji: '🎲', rules: 'Sve igre, <b>svaki put drugim redom</b>.' };
-export const PICKS = ['random', ...GAME_ORDER];
-export const metaOf = (id) => GAMES[id]?.meta ?? RANDOM;
+export const metaOf = (id) => GAMES[id]?.meta ?? { id, name: id, emoji: '🎲', rules: '' };

@@ -2,7 +2,7 @@
 import { connect, netFlags } from './net.js';
 import { AVATARS, esc, joinUrl, store, uid } from './ui.js';
 import { musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock as unlockSound } from './sound.js';
-import { GAMES, PICKS, metaOf } from './games/index.js';
+import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { renderWheelPlayer } from './wheel.js';
 
 // creator = ovaj telefon je napravio online sobu (i vodi igru u pozadini).
@@ -95,10 +95,19 @@ export function startPlayer(app, code, { creator = false } = {}) {
   app.addEventListener('input', (event) => {
     if (event.target.name === 'name') profile.name = event.target.value;
     if (event.target.name === 'penalty') penaltyDraft = event.target.value;
+    // Polja u igrama (ime počinje sa „g-“) pamte šta je otkucano, da osvežavanje ekrana ne obriše tekst.
+    if (event.target.name?.startsWith('g-')) {
+      local.draft ??= {};
+      local.draft[event.target.name] = event.target.value;
+    }
   });
 
   app.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (joined && state?.phase === 'game') {
+      GAMES[state.gameId].playerSubmit?.(pc, event.target);
+      return;
+    }
     if (event.target.id === 'penalty-form') {
       const text = penaltyDraft.trim();
       if (text.length < 3) return;
@@ -136,8 +145,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
   // Dodir u igri: pointerdown je brži od click-a (bitno za refleks).
   app.addEventListener('pointerdown', (event) => {
     if (!joined || state?.phase !== 'game') return;
-    event.preventDefault();
-    GAMES[state.gameId].playerTap(pc, event);
+    // Polja za kucanje moraju normalno da dobiju fokus (tastatura na telefonu).
+    if (!event.target.closest('input, textarea, select, label')) event.preventDefault();
+    GAMES[state.gameId].playerTap?.(pc, event);
   });
   // Pušten prst — neke igre (Dvoboj) reaguju na to, a iOS samo tad daje dozvolu za senzore.
   const release = (event) => {
@@ -166,7 +176,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
     const me = state.players.find((p) => p.id === id);
     if (state.phase === 'lobby') return show(renderLobby(me));
-    if (state.phase === 'game') return show(GAMES[state.gameId].renderPlayer(pc) + readyBar(), 'in-game');
+    if (state.phase === 'game') {
+      const html = GAMES[state.gameId].renderPlayer(pc);
+      if (html === null) return undefined; // igra traži da ekran ostane kakav jeste (npr. dok se crta)
+      return show(html + readyBar(), 'in-game');
+    }
     return show(renderFinal(me));
   }
 
@@ -205,14 +219,17 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const isVip = state.vip === id;
     const active = state.players.filter((p) => p.connected).length;
     const vip = state.players.find((p) => p.id === state.vip);
-    const game = metaOf(state.gameId);
+    const selected = state.selected ?? [];
     const picker = isVip ? `
+      <p class="muted small">Štikliraj igre (redosled je nasumičan 🎲):</p>
       <div class="game-pick">
-        ${PICKS.map((gid) => {
+        ${GAME_ORDER.map((gid) => {
           const m = metaOf(gid);
-          return `<button class="btn ${gid === state.gameId ? 'primary' : ''}" data-action="pick" data-game="${gid}">${m.emoji} ${m.name}</button>`;
+          return `<button class="btn ${selected.includes(gid) ? 'primary' : ''}" data-action="pick" data-game="${gid}">${m.emoji} ${m.name}</button>`;
         }).join('')}
-      </div>` : `<p class="game-now">${game.emoji} ${game.name}</p>`;
+      </div>
+      <div class="quick-picks"><button class="link" data-action="pick" data-game="all">✅ Sve</button><button class="link" data-action="pick" data-game="random5">🎲 Nasumično 5</button><button class="link" data-action="pick" data-game="none">Ništa</button></div>`
+      : `<p class="game-now">${selected.length} ${selected.length === 1 ? 'igra' : 'igara'} u žurci 🎲</p>`;
     return `
       <section class="center-card">
         <div class="huge">${me.avatar}</div>
@@ -222,9 +239,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${state.online ? `<button class="link" data-action="music">${musicMuted() ? '🎵 Uključi muziku' : '🔇 Isključi muziku'}</button>` : ''}
         ${picker}
         ${isVip
-          ? (active >= (game.min ?? 2)
+          ? (active >= 2 && selected.length
             ? '<button class="btn primary big" data-action="start">Svi su tu, kreni žurku! ▶</button><p class="muted small">Igre idu jedna za drugom, izmešanim redom.</p>'
-            : `<p class="muted">${game.name}: treba bar ${game.min ?? 2} igrača…</p>`)
+            : `<p class="muted">${selected.length ? 'Treba bar 2 igrača…' : 'Štikliraj bar jednu igru'}</p>`)
           : `<p class="muted">${esc(vip?.name ?? 'Prvi igrač')} pokreće igru 👑</p>`}
         <form id="penalty-form" class="penalty-form" autocomplete="off">
           <label for="penalty">🎡 Dodaj kaznu za točak</label>

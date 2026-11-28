@@ -8,9 +8,10 @@ const params = new URLSearchParams(location.search);
 const speed = Number(params.get('speed')) || 1;
 const only = params.has('only');
 const autoready = params.has('autoready');
+const order = params.get('order')?.split(',').filter(Boolean) ?? null;
 
 if (params.has('host')) {
-  startHost(app, { speed, only, autoready });
+  startHost(app, { speed, only, autoready, order });
 } else if (params.has('online')) {
   // Online soba bez TV-a: glavni ekran radi nevidljivo na ovom telefonu,
   // a ovaj telefon je ujedno i prvi igrač.

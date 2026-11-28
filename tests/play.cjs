@@ -17,7 +17,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host${FLAG}&speed=0.5`);
+  await host.goto(`${BASE}/?host${FLAG}&order=reflex,bomb&speed=0.5`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
   console.log('soba', code);
 
@@ -41,9 +41,6 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   }
 
   // Igru pokreće prvi igrač (VIP) sa telefona.
-  // Prva igra: Refleks (ostale idu nasumično posle nje).
-  await players[0].page.click('[data-action=pick][data-game=reflex]');
-  await players[0].page.waitForSelector('.game-pick .btn.primary[data-game=reflex]');
   await players[0].page.click('[data-action=start]');
 
   // Đorđe uvek čeka SAD!, Mika je nestrpljiv u 1. rundi, Žika malo kasni.

@@ -1,0 +1,93 @@
+// Automatska proba cele partije Refleksa: glavni ekran + 3 igrača u istom browseru.
+//   python3 -m http.server 4180   (u root-u projekta, u drugom terminalu)
+//   node tests/play.cjs [http://localhost:4180] [folder-za-slike]
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2] || 'http://localhost:4180';
+const SHOTS = process.argv[3] || null;
+// Podrazumevano lokalno; GUZVA_NET=emu → preko Firebase emulatora
+const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
+
+(async () => {
+  const browser = await chromium.launch();
+  const context = await browser.newContext();
+  const errors = [];
+  const watch = (page, label) => page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
+
+  const host = await context.newPage();
+  await host.setViewportSize({ width: 1440, height: 900 });
+  watch(host, 'host');
+  await host.goto(`${BASE}/?host${FLAG}&speed=0.5`);
+  const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
+  console.log('soba', code);
+
+  const names = ['Đorđe', 'Mika', 'Žika'];
+  const players = [];
+  for (const name of names) {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    watch(page, name);
+    await page.goto(`${BASE}/?room=${code}${FLAG}`);
+    await page.fill('input[name=name]', name);
+    await page.locator('.avatar-pick').nth(players.length + 2).click();
+    await page.click('button[type=submit]');
+    await page.waitForSelector('.center-card');
+    players.push({ name, page });
+  }
+  await host.waitForSelector('.player-chip:not(.ghost) >> nth=2');
+  if (SHOTS) {
+    await host.screenshot({ path: `${SHOTS}/1-soba.png` });
+    await players[0].page.screenshot({ path: `${SHOTS}/1-telefon-soba.png` });
+  }
+
+  // Igru pokreće prvi igrač (VIP) sa telefona.
+  await players[0].page.click('[data-action=start]');
+
+  // Đorđe uvek čeka SAD!, Mika je nestrpljiv u 1. rundi, Žika malo kasni.
+  const play = async ({ name, page }, i) => {
+    for (let round = 1; round <= 5; round++) {
+      await page.waitForSelector(`.round-label:has-text("Runda ${round}/5")`, { timeout: 30000 });
+      if (name === 'Mika' && round === 1) {
+        await page.click('.tap-zone');
+        continue;
+      }
+      await page.waitForSelector('.tap-zone.signal-go', { timeout: 30000 });
+      await page.waitForTimeout(i * 120);
+      await page.click('.tap-zone');
+      if (SHOTS && round === 2 && i === 0) await page.screenshot({ path: `${SHOTS}/2-telefon-tap.png` });
+      await page.waitForSelector('.tap-zone.result', { timeout: 30000 });
+    }
+  };
+  const done = Promise.all(players.map(play));
+
+  if (SHOTS) {
+    await host.waitForSelector('.game-intro');
+    await host.screenshot({ path: `${SHOTS}/2-uvod.png` });
+    await host.waitForSelector('.signal-go');
+    await host.screenshot({ path: `${SHOTS}/3-signal.png` });
+    await host.waitForSelector('.game-result');
+    await host.waitForTimeout(800);
+    await host.screenshot({ path: `${SHOTS}/4-rezultat.png` });
+    await players[1].page.screenshot({ path: `${SHOTS}/4-telefon-prerano.png` });
+  }
+
+  await done;
+  await host.waitForSelector('.final', { timeout: 30000 });
+  await host.waitForTimeout(1200);
+  if (SHOTS) {
+    await host.screenshot({ path: `${SHOTS}/5-kraj.png` });
+    await players[0].page.screenshot({ path: `${SHOTS}/5-telefon-kraj.png` });
+  }
+
+  const scores = await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
+  console.log('pobedničko postolje:', scores.join(' | '));
+  const vipSees = await players[0].page.locator('[data-action=start]').count();
+  console.log('VIP vidi „Još jednom“:', vipSees === 1);
+
+  await browser.close();
+  if (errors.length) {
+    console.error('GREŠKE:', errors);
+    process.exit(1);
+  }
+  console.log('OK ✅');
+})().catch((e) => { console.error(e); process.exit(1); });

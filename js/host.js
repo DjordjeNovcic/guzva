@@ -1,0 +1,344 @@
+// Glavni ekran (TV / laptop). Drži stanje sobe i igre, i šalje ga telefonima.
+import { NET_MODE, connect, netFlags } from './net.js';
+import { AVATARS, esc, joinUrl, makeCode, qrSvg } from './ui.js';
+import { GAMES, GAME_ORDER } from './games/index.js';
+import { DEFAULT_PENALTIES, SPIN_MS, animateWheel, makeSpin, renderWheelHost } from './wheel.js';
+
+const MAX_PLAYERS = 10;
+const MIN_PLAYERS = 2;
+const MAX_PENALTIES = 40;
+
+export function startHost(app, { speed = 1 } = {}) {
+  document.body.className = 'host';
+  const code = makeCode();
+  const url = joinUrl(code, netFlags());
+  const qr = qrSvg(url);
+  const net = connect(code, 'host');
+  const state = { code, phase: 'lobby', players: [], vip: null, gameId: 'reflex', game: null, penalties: [], wheel: null };
+  const lastSeen = new Map();
+  const shown = new Set(); // ko je već prikazan u sobi (animacija samo za nove)
+  let timers = [];
+  let audio = null;
+
+  const ctx = {
+    state,
+    speed,
+    broadcast,
+    sound,
+    finish,
+    sendTo: (id, type, payload) => net.send(type, payload, id),
+    after(ms, fn) { timers.push(setTimeout(fn, ms * speed)); },
+    clearTimers() { timers.forEach(clearTimeout); timers = []; },
+    player: (id) => state.players.find((p) => p.id === id),
+    activePlayers: () => state.players.filter((p) => p.connected),
+  };
+
+  function broadcast() {
+    state.vip = state.players.find((p) => p.connected)?.id ?? null;
+    net.send('state', {
+      code,
+      phase: state.phase,
+      players: state.players,
+      vip: state.vip,
+      gameId: state.gameId,
+      game: state.game,
+      wheel: state.wheel,
+      penaltyCount: state.penalties.length,
+    });
+    render();
+  }
+
+  const minFor = (gameId) => GAMES[gameId]?.meta.min ?? MIN_PLAYERS;
+
+  function startGame() {
+    if (ctx.activePlayers().length < minFor(state.gameId)) return;
+    ctx.clearTimers();
+    unlockAudio();
+    state.players.forEach((p) => { p.score = 0; });
+    state.wheel = null;
+    state.phase = 'game';
+    GAMES[state.gameId].start(ctx);
+  }
+
+  function finish() {
+    ctx.clearTimers();
+    state.phase = 'final';
+    sound('end');
+    broadcast();
+  }
+
+  function pickGame(gameId) {
+    if (!GAMES[gameId] || state.phase !== 'lobby') return;
+    state.gameId = gameId;
+    broadcast();
+  }
+
+  function spinWheel() {
+    if (state.phase !== 'final' || (state.wheel && !state.wheel.done)) return;
+    const players = ctx.activePlayers();
+    if (!players.length) return;
+    unlockAudio();
+    ctx.clearTimers();
+    state.wheel = makeSpin(players, state.penalties.map((p) => p.text), (state.wheel?.seq ?? 0) + 1);
+    broadcast();
+    // Škljocanje koje usporava, pa otkrivanje.
+    let t = 0;
+    for (let i = 0; i < 34; i++) {
+      t += 40 + i * i * 0.13;
+      ctx.after(t / speed, () => sound('tick'));
+    }
+    ctx.after(SPIN_MS / speed, () => {
+      state.wheel.done = true;
+      sound('end');
+      broadcast();
+    });
+  }
+
+  function toLobby() {
+    ctx.clearTimers();
+    state.wheel = null;
+    state.phase = 'lobby';
+    state.game = null;
+    state.players = state.players.filter((p) => p.connected);
+    broadcast();
+  }
+
+  // --- poruke od telefona ---------------------------------------------------
+  net.on(({ type, payload = {}, from }) => {
+    lastSeen.set(from, Date.now());
+    let player = ctx.player(from);
+
+    switch (type) {
+      case 'join': {
+        const name = String(payload.name ?? '').trim().slice(0, 14) || 'Igrač';
+        const avatar = AVATARS.includes(payload.avatar) ? payload.avatar : AVATARS[0];
+        if (!player) {
+          if (state.players.length >= MAX_PLAYERS) return net.send('full', {}, from);
+          player = { id: from, name, avatar, score: 0, connected: true };
+          state.players.push(player);
+          sound('join');
+        }
+        Object.assign(player, { name, avatar, connected: true });
+        return broadcast();
+      }
+      case 'ping':
+        if (player && !player.connected) { player.connected = true; broadcast(); }
+        return;
+      case 'leave':
+        if (!player) return;
+        if (state.phase === 'lobby') state.players = state.players.filter((p) => p !== player);
+        else player.connected = false;
+        return broadcast();
+      case 'start':
+        if (from === state.vip && state.phase !== 'game') startGame();
+        return;
+      case 'lobby':
+        if (from === state.vip && state.phase === 'final') toLobby();
+        return;
+      case 'pick':
+        if (from === state.vip && state.phase === 'lobby') pickGame(payload.game);
+        return;
+      case 'spin':
+        if (from === state.vip) spinWheel();
+        return;
+      case 'penalty': {
+        const text = String(payload.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        if (!player || text.length < 3 || state.penalties.length >= MAX_PENALTIES) return;
+        if (state.penalties.some((p) => p.text.toLowerCase() === text.toLowerCase())) return;
+        state.penalties.push({ text, by: from });
+        return broadcast();
+      }
+      default:
+        if (state.phase === 'game' && player) GAMES[state.gameId].onMessage(ctx, from, type, payload);
+    }
+  });
+
+  // Ko se nije javio 7 sekundi, smatramo da je otišao.
+  setInterval(() => {
+    let changed = false;
+    for (const p of state.players) {
+      if (p.connected && Date.now() - (lastSeen.get(p.id) ?? 0) > 7000) {
+        p.connected = false;
+        changed = true;
+      }
+    }
+    if (changed) broadcast();
+  }, 2000);
+
+  window.addEventListener('pagehide', () => net.send('closed'));
+
+  // --- dugmad na glavnom ekranu ---------------------------------------------
+  app.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-action]')?.dataset.action;
+    if (action === 'start') startGame();
+    if (action === 'pick') pickGame(event.target.closest('[data-game]')?.dataset.game);
+    if (action === 'lobby') toLobby();
+    if (action === 'spin') spinWheel();
+    if (action === 'open-player') window.open(url, '_blank');
+    if (action === 'copy') navigator.clipboard?.writeText(url);
+  });
+
+  // --- zvuk -----------------------------------------------------------------
+  function unlockAudio() {
+    try {
+      audio ??= new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume?.();
+    } catch { audio = null; }
+  }
+
+  function sound(kind, opts = {}) {
+    if (!audio) return;
+    const tones = {
+      join: [[660, 0.07], [990, 0.09]],
+      fake: [[180, 0.18]],
+      go: [[880, 0.12], [1320, 0.2]],
+      out: [[140, 0.25]],
+      end: [[523, 0.15], [659, 0.15], [784, 0.15], [1047, 0.35]],
+      tick: [[1500, 0.025]],
+      pass: [[420, 0.05], [760, 0.07]],
+      blip: [[opts.freq ?? 600, 0.03]],
+      cash: [[988, 0.06], [1319, 0.14]],
+    }[kind] ?? [];
+    if (kind === 'boom' || kind === 'bang') return boom();
+    let t = audio.currentTime;
+    for (const [freq, len] of tones) {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + len);
+      t += len * 0.9;
+    }
+  }
+
+  // Eksplozija: kratak šum koji se gasi + dubok ton koji pada.
+  function boom() {
+    const t = audio.currentTime;
+    const length = audio.sampleRate * 1.2;
+    const buffer = audio.createBuffer(1, length, audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+    const noise = audio.createBufferSource();
+    noise.buffer = buffer;
+    const noiseGain = audio.createGain();
+    noiseGain.gain.value = 0.5;
+    noise.connect(noiseGain).connect(audio.destination);
+    noise.start(t);
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.frequency.setValueAtTime(120, t);
+    osc.frequency.exponentialRampToValueAtTime(30, t + 0.8);
+    gain.gain.setValueAtTime(0.4, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + 0.9);
+  }
+
+  // --- prikaz ---------------------------------------------------------------
+  function render() {
+    if (state.phase === 'lobby') app.innerHTML = renderLobby();
+    else if (state.phase === 'game') app.innerHTML = GAMES[state.gameId].renderHost(ctx);
+    else {
+      app.innerHTML = renderFinal();
+      if (state.wheel) animateWheel();
+    }
+  }
+
+  function renderLobby() {
+    const active = ctx.activePlayers().length;
+    const slots = state.players.map((p) => {
+      const isNew = !shown.has(p.id);
+      shown.add(p.id);
+      return `
+      <li class="player-chip ${p.connected ? '' : 'away'} ${isNew ? 'pop' : ''}">
+        <span class="avatar">${p.avatar}</span>
+        <span class="name">${esc(p.name)}</span>
+        ${p.id === state.vip ? '<span class="tag">👑 bira</span>' : ''}
+      </li>`;
+    }).join('');
+    const empty = Array.from({ length: Math.max(0, 4 - state.players.length) }, () => '<li class="player-chip ghost"><span class="avatar">?</span><span class="name">čeka se…</span></li>').join('');
+
+    return `
+      <section class="lobby">
+        <div class="lobby-join">
+          <h1 class="logo small">Gužva<span>!</span></h1>
+          <p class="hint">Uđi telefonom: skeniraj kod ili otvori sajt i upiši šifru</p>
+          <div class="room-code" aria-label="Šifra sobe">${code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
+          <div class="qr">${qr}</div>
+          <p class="local-note">
+            ${NET_MODE === 'local'
+              ? 'Lokalni režim: igrači ulaze iz <b>istog browsera</b> (Firebase još nije podešen).<br>'
+              : `<span class="join-url">${esc(url.replace(/^https?:\/\//, ''))}</span><br>`}
+            <button class="link" data-action="open-player">➕ Otvori igrača u novoj kartici</button>
+          </p>
+        </div>
+
+        <div class="lobby-players">
+          <h2>Igrači <small>${state.players.length}/${MAX_PLAYERS}</small></h2>
+          <ul class="player-grid">${slots}${empty}</ul>
+
+          <h2 class="games-title">Igra</h2>
+          <div class="game-cards">
+            ${GAME_ORDER.map((gid) => {
+              const { meta } = GAMES[gid];
+              const on = gid === state.gameId;
+              return `
+                <button class="game-card ${on ? 'selected' : ''}" data-action="pick" data-game="${gid}" aria-pressed="${on}">
+                  <span class="game-badge">${meta.emoji} ${meta.name}</span>
+                  <span class="game-rules">${meta.rules}</span>
+                </button>`;
+            }).join('')}
+          </div>
+
+          <p class="muted penalty-count">🎡 Kazni za točak: <b>${state.penalties.length}</b> od društva + ${DEFAULT_PENALTIES.length} podrazumevanih · upisuju se sa telefona</p>
+
+          <button class="btn primary big" data-action="start" ${active < minFor(state.gameId) ? 'disabled' : ''}>
+            ${active < minFor(state.gameId) ? `Treba bar ${minFor(state.gameId)} igrača` : 'Počni igru ▶'}
+          </button>
+        </div>
+      </section>`;
+  }
+
+  function renderFinal() {
+    if (state.wheel) {
+      return `
+        ${renderWheelHost(state.wheel, ctx.player)}
+        <div class="actions wheel-actions ${state.wheel.done ? '' : 'hidden'}">
+          <button class="btn primary big" data-action="start">Još jednom 🔁</button>
+          <button class="btn big" data-action="lobby">Nazad u sobu</button>
+        </div>`;
+    }
+    const ranked = [...state.players].sort((a, b) => b.score - a.score);
+    const podium = [ranked[1], ranked[0], ranked[2]].filter(Boolean);
+    const rest = ranked.slice(3);
+    return `
+      <section class="final">
+        <h1>🏆 Kraj igre!</h1>
+        <div class="podium">
+          ${podium.map((p) => {
+            const place = ranked.indexOf(p) + 1;
+            return `
+              <div class="podium-spot place-${place}">
+                <span class="avatar">${p.avatar}</span>
+                <span class="name">${esc(p.name)}</span>
+                <span class="score">${p.score} p</span>
+                <div class="block">${place}</div>
+              </div>`;
+          }).join('')}
+        </div>
+        ${rest.length ? `<ol class="rest" start="4">${rest.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p.score} p</b></li>`).join('')}</ol>` : ''}
+        <button class="btn spin-btn" data-action="spin">🎡 Točak kazne za poslednjeg</button>
+        <div class="actions">
+          <button class="btn primary big" data-action="start">Još jednom 🔁</button>
+          <button class="btn big" data-action="lobby">Nazad u sobu</button>
+        </div>
+      </section>`;
+  }
+
+  render();
+}

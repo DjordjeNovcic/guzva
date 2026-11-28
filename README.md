@@ -1,1 +1,151 @@
-# guzva
+# Gužva!
+
+Party igre za društvo. Laptop ili TV je **glavni ekran**, a telefoni su **kontroleri**: uđeš preko QR koda ili šifre sobe i ne instaliraš ništa.
+
+## Šta radi
+
+- **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
+- **Prvi igrač** (👑) može sa telefona da izabere igru, da je pokrene i da je pokrene ponovo. Igra može da se izabere i na glavnom ekranu.
+- **⚡ Refleks**: telefon je mračan, a kad pozeleni i piše **SAD!**, tapni što brže.
+  - Poeni: prvi 3, drugi 2, treći 1.
+  - Ako tapneš prerano ili na lažni signal (PUŽ!, SAT!, SAĐ!…), dobijaš −1 i ispadaš iz runde.
+  - Igra ima 5 rundi, a zamki je sve više. U poslednjoj rundi postoji i zelena zamka „STOJ!“ 😈
+  - Vreme reakcije meri sam telefon, pa kašnjenje mreže ne utiče na rezultat.
+- **💣 Bomba**: kod koga je bomba, mora da reši zadatak na telefonu i tek onda bira kome će je baciti.
+  - Zadaci su nasumični: preseci pravu žicu (reč je napisana drugom bojom 😈), izračunaj ili tapni bombu N puta.
+  - Ko pogreši, ima sekund kazne i dobija novi zadatak.
+  - Bomba ne sme odmah nazad onome ko ti ju je dao.
+  - Fitilj je tajan (18–35 s). Tiktakanje se ubrzava, bomba se trese sve jače, a telefon vibrira.
+  - Kod koga pukne: −2, svi ostali +1. Igraju se 3 runde, a sledeću počinje onaj kod koga je puklo.
+- **🐔 Kukavica**: balon na TV-u se naduvava, a poeni rastu sve brže. Tapni **IZLAZIM!** i uzmi koliko piše.
+  - Ako balon pukne dok si unutra, dobijaš 0.
+  - Mesto pucanja je tajno: ponekad pukne već na 5, a retko ide preko 120.
+  - Prvi koji izađe je 🐔 Kukavica runde. Poslednji koji je izašao pre pucanja je 🦁 Lav i dobija +10.
+  - Ako svi izađu pre nego što pukne, ekran otkriva dokle je moglo 😱
+  - Igraju se 4 runde. Telefon sam broji uživo, a glavni ekran odlučuje koliko si stvarno uzeo.
+- **⏱️ Unutrašnji sat**: svi istovremeno pokreću štopericu i pokušavaju da je zaustave tačno na cilju.
+  - Igra ima 5 rundi sa različitim ciljevima: 5, 10, 7,5, 12 i 10 s.
+  - Sat se vidi samo na početku: 2 s, pa 3 s, pa 1 s, pa nimalo.
+  - U poslednjoj rundi sat na TV-u se vidi sve vreme, ali ide 15% sporije 😈
+  - Poeni: tačno pogođeno je 10, a svaka desetinka greške je −1. Najbliži u rundi dobija još 🎯 +3.
+  - Na kraju runde TV pokaže sve igrače na vremenskoj liniji oko cilja.
+- **🤠 Dvoboj**: dvoje drže telefon spušten niz telo. Na **PUC!** (na TV-u i zvukom) ko prvi podigne telefon, pobeđuje i dobija +3.
+  - Ko se trgne na lažni signal (PUH!, PUŽ!, PUK?…) ili pre vremena, gubi.
+  - Ostali se na telefonu klade ko će pobediti. Tačna opklada donosi +1.
+  - Telefon meri nagib (`deviceorientation`). Na iPhone-u se senzori uključuju dugmetom, jer iOS traži dozvolu.
+  - Bez senzora se igra **prstom**: drži prst na ekranu i pusti ga na PUC!
+  - Parovi se biraju tako da svi igraju podjednako. Sa 2 ili 3 igrača igraju se 3 dvoboja, inače onoliko koliko ima igrača (najviše 8).
+- **🗿 Statua**: svi drže telefon, a na njemu je čaša vode. Svaki pokret prosipa vodu, a ko je prospe svu, ispada.
+  - TV za to vreme izdaje zadatke („Podigni jednu nogu 🦩“, „Zatvori oči 🙈“, „Napravi facu kao da si zagrizao/la limun 🍋“…).
+  - Ko ispadne, sme da zasmejava ostale 🤡
+  - TV uživo pokazuje svačiju čašu.
+  - Poeni: koliko igrača si nadživeo/la. Ko izdrži do kraja, dobija još +2.
+  - Igraju se 3 runde, najviše 45 s svaka.
+  - Pokret se meri senzorom (`devicemotion`), a bez senzora se igra prstom: drži ga mirno na tački. Ko pomeri ili pusti prst, prosipa vodu.
+- **🪢 Konopac**: dva tima se nadvlače. Na telefonu su dugmad LEVO i DESNO, a računa se samo naizmenično tapkanje, kao veslanje. Jedan prst koji zuji ne pomaže.
+  - Timovi se mešaju svake runde. Tim sa manje igrača nije u nepovoljnijem položaju, jer se snaga deli brojem igrača.
+  - Pobednički tim dobija +3 svako, a 💪 najjače ruke runde +2.
+  - Igraju se 3 runde po 20 s, a pobeda je i nokautom, kad se mašna izvuče do kraja.
+- **🕵️ Sabotër** (bar 3 igrača): svake runde jedan igrač je tajni sabotër, a uloga mu stiže privatno na telefon.
+  - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
+  - Sabotër za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
+  - Posle zadataka svi glasaju ko je sabotër.
+  - Poeni: tačan odgovor +1, pogodiš sabotera +2. Sabotër dobija +1 po sabotaži i +3 ako se izvuče.
+  - Da se sabotër ne bi odao: TV ne pokazuje ko je odgovorio, brojač sabotaža se vidi tek na kraju, a i sam TV ponekad nasumično sabotira nekoga (često baš sabotera). Telefon sabotera izgleda isto kao ostali.
+  - Igra ima onoliko rundi koliko ima igrača (najviše 4), a svako je sabotër najviše jednom.
+- **Kraj igre**: postolje sa poenima, pa nova partija ili povratak u sobu.
+- **🎡 Točak kazne**: na kraju igre poslednji vrti točak. Pokreće ga glavni ekran ili prvi igrač sa telefona.
+  - Kazne može da upiše društvo sa telefona, u sobi pre igre. Ostatak točka (8 polja) dopunjuju podrazumevane: „Imitiraj nekog iz sobe…“, „10 čučnjeva, odmah!“…
+  - Žrtva dobija kaznu i na svoj telefon.
+
+## Pokretanje
+
+```bash
+python3 -m http.server 4180
+```
+
+Otvori http://localhost:4180 i klikni **📺 Napravi sobu**. Zatim klikni **➕ Otvori igrača u novoj kartici** dva ili više puta.
+
+### Mrežni režimi
+
+| Režim | Kada | Kako igrači ulaze |
+|---|---|---|
+| **Firebase** | `js/firebase-config.js` je popunjen | pravi telefoni, preko QR koda ili šifre |
+| **Lokalni** | config je `null`, ili je u adresi `?local` | kartice istog browsera (`BroadcastChannel`) |
+| **Emulator** | u adresi je `?emu` | Firebase emulator na ovom računaru, za probe |
+
+## Podešavanje Firebase-a (jednom)
+
+1. Na [console.firebase.google.com](https://console.firebase.google.com) napravi projekat, npr. `guzva`. Google Analytics nije potreban.
+2. **Build → Realtime Database → Create database**. Lokacija može biti `europe-west1`. Počni u *locked mode*.
+3. U istoj bazi otvori karticu **Rules**, zameni sadržaj onim iz [`database.rules.json`](database.rules.json) i klikni **Publish**.
+   - Pravila dozvoljavaju samo sobe sa šifrom od 4 velika slova i samo poznata polja, uz ograničenu veličinu poruka. Sve ostalo je zabranjeno.
+4. **Project settings → General → Your apps → Web (`</>`)**: registruj aplikaciju (Hosting nije potreban) i kopiraj `firebaseConfig`.
+5. Nalepi ga u [`js/firebase-config.js`](js/firebase-config.js) umesto `null`.
+
+Sobu briše sam glavni ekran kad se zatvori (`onDisconnect`), pa se baza ne puni.
+
+## Objavljivanje (GitHub Pages)
+
+Workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) objavljuje sajt pri svakom push-u na `main`.
+
+Jednom podesi: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+Adresa sajta je `https://<korisnik>.github.io/guzva/`. Senzori (Dvoboj, Statua) traže HTTPS, a GitHub Pages ga ima.
+
+## Automatska proba
+
+Probe igraju celu partiju sa tri igrača.
+
+```bash
+python3 -m http.server 4180 &
+node tests/play.cjs http://localhost:4180 [folder-za-slike]   # Refleks, jedan igrač namerno tapne prerano
+node tests/bomb.cjs http://localhost:4180 [folder-za-slike]   # Bomba, botovi rešavaju zadatke i bacaju
+node tests/chicken.cjs http://localhost:4180 [folder-za-slike] # Kukavica, jedan izlazi rano, jedan kasno, jedan nikad
+node tests/clock.cjs http://localhost:4180 [folder-za-slike]   # Unutrašnji sat, proverava i preciznost merenja
+node tests/duel.cjs http://localhost:4180 [folder-za-slike]    # Dvoboj, jedan bot senzorom, dva prstom, jedan se trgne
+node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan miran prst, jedan mrdne, jedan protrese senzor
+node tests/rope.cjs http://localhost:4180 [folder-za-slike]    # Konopac + Točak kazne (i upis kazne usred osvežavanja)
+node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Sabotër, provera da TV otkriva pravog sabotera
+```
+
+`?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
+
+Iste probe mogu da idu i **preko Firebase-a**, kroz lokalni emulator sa pravim pravilima baze (treba Java i `firebase-tools`):
+
+```bash
+npx firebase-tools emulators:start --only database --project demo-guzva &
+GUZVA_NET=emu node tests/play.cjs http://localhost:4180
+```
+
+## Struktura
+
+```
+index.html          jedna stranica, sama prepozna da li je glavni ekran ili telefon
+js/main.js          početna stranica i usmeravanje (?host / ?room=ABCD)
+js/net.js           mrežni sloj: Firebase ili lokalni (isti interfejs)
+js/firebase-config.js  ovde ide Firebase config
+js/host.js          glavni ekran: soba, igrači, poeni, kraj igre, zvuk
+js/player.js        telefon: ulazak u sobu, prikaz, dodiri
+js/games/index.js   spisak igara
+js/games/reflex.js  ⚡ Refleks (logika za glavni ekran + prikaz za telefon)
+js/games/bomb.js    💣 Bomba
+js/games/chicken.js 🐔 Kukavica
+js/games/clock.js   ⏱️ Unutrašnji sat
+js/games/duel.js    🤠 Dvoboj
+js/games/statue.js  🗿 Statua
+js/games/rope.js    🪢 Konopac
+js/games/sabotage.js 🕵️ Sabotër
+js/wheel.js         🎡 Točak kazne
+vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)
+vendor/firebase/    Firebase JS SDK 10.12.2, samo app + database (Apache-2.0)
+database.rules.json pravila baze
+```
+
+Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMessage`, `renderHost`, `renderPlayer`, `playerTap` i, po potrebi, `playerRelease` i `playerMove`) i jedan red u `js/games/index.js`.
+
+## Sledeće
+
+1. Prva partija sa pravim telefonima.
+2. Doterivanje na pravim telefonima: osetljivost Statue, nagib u Dvoboju, brzina Konopca.
+3. Još igara?

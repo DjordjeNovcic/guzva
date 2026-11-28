@@ -642,6 +642,7 @@ body.player.in-game { overscroll-behavior: none; }
 .mode-hint { color: var(--muted); font-size: 14px; margin: 8px 0 18px; }
 .online-btn { border-color: var(--accent); }
 .board-wrap {
+  pointer-events: none;
   position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 5;
   overflow: hidden; border-radius: 0 0 18px 18px;
   box-shadow: 0 6px 24px #0008; background: var(--bg);

@@ -5,6 +5,7 @@ import * as chicken from './chicken.js';
 import * as clock from './clock.js';
 import * as duel from './duel.js';
 import * as statue from './statue.js';
+import * as rope from './rope.js';
 
-export const GAMES = { reflex, bomb, chicken, clock, duel, statue };
-export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue'];
+export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope };
+export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope'];

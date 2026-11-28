@@ -2,9 +2,11 @@
 import { connect } from './net.js';
 import { AVATARS, esc, joinUrl, makeCode, qrSvg } from './ui.js';
 import { GAMES, GAME_ORDER } from './games/index.js';
+import { DEFAULT_PENALTIES, SPIN_MS, animateWheel, makeSpin, renderWheelHost } from './wheel.js';
 
 const MAX_PLAYERS = 10;
 const MIN_PLAYERS = 2;
+const MAX_PENALTIES = 40;
 
 export function startHost(app, { speed = 1 } = {}) {
   document.body.className = 'host';
@@ -12,7 +14,7 @@ export function startHost(app, { speed = 1 } = {}) {
   const url = joinUrl(code);
   const qr = qrSvg(url);
   const net = connect(code, 'host');
-  const state = { code, phase: 'lobby', players: [], vip: null, gameId: 'reflex', game: null };
+  const state = { code, phase: 'lobby', players: [], vip: null, gameId: 'reflex', game: null, penalties: [], wheel: null };
   const lastSeen = new Map();
   const shown = new Set(); // ko je već prikazan u sobi (animacija samo za nove)
   let timers = [];
@@ -39,6 +41,8 @@ export function startHost(app, { speed = 1 } = {}) {
       vip: state.vip,
       gameId: state.gameId,
       game: state.game,
+      wheel: state.wheel,
+      penaltyCount: state.penalties.length,
     });
     render();
   }
@@ -48,6 +52,7 @@ export function startHost(app, { speed = 1 } = {}) {
     ctx.clearTimers();
     unlockAudio();
     state.players.forEach((p) => { p.score = 0; });
+    state.wheel = null;
     state.phase = 'game';
     GAMES[state.gameId].start(ctx);
   }
@@ -65,8 +70,30 @@ export function startHost(app, { speed = 1 } = {}) {
     broadcast();
   }
 
+  function spinWheel() {
+    if (state.phase !== 'final' || (state.wheel && !state.wheel.done)) return;
+    const players = ctx.activePlayers();
+    if (!players.length) return;
+    unlockAudio();
+    ctx.clearTimers();
+    state.wheel = makeSpin(players, state.penalties.map((p) => p.text), (state.wheel?.seq ?? 0) + 1);
+    broadcast();
+    // Škljocanje koje usporava, pa otkrivanje.
+    let t = 0;
+    for (let i = 0; i < 34; i++) {
+      t += 40 + i * i * 0.13;
+      ctx.after(t / speed, () => sound('tick'));
+    }
+    ctx.after(SPIN_MS / speed, () => {
+      state.wheel.done = true;
+      sound('end');
+      broadcast();
+    });
+  }
+
   function toLobby() {
     ctx.clearTimers();
+    state.wheel = null;
     state.phase = 'lobby';
     state.game = null;
     state.players = state.players.filter((p) => p.connected);
@@ -108,6 +135,16 @@ export function startHost(app, { speed = 1 } = {}) {
       case 'pick':
         if (from === state.vip && state.phase === 'lobby') pickGame(payload.game);
         return;
+      case 'spin':
+        if (from === state.vip) spinWheel();
+        return;
+      case 'penalty': {
+        const text = String(payload.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        if (!player || text.length < 3 || state.penalties.length >= MAX_PENALTIES) return;
+        if (state.penalties.some((p) => p.text.toLowerCase() === text.toLowerCase())) return;
+        state.penalties.push({ text, by: from });
+        return broadcast();
+      }
       default:
         if (state.phase === 'game' && player) GAMES[state.gameId].onMessage(ctx, from, type, payload);
     }
@@ -133,6 +170,7 @@ export function startHost(app, { speed = 1 } = {}) {
     if (action === 'start') startGame();
     if (action === 'pick') pickGame(event.target.closest('[data-game]')?.dataset.game);
     if (action === 'lobby') toLobby();
+    if (action === 'spin') spinWheel();
     if (action === 'open-player') window.open(url, '_blank');
     if (action === 'copy') navigator.clipboard?.writeText(url);
   });
@@ -202,7 +240,10 @@ export function startHost(app, { speed = 1 } = {}) {
   function render() {
     if (state.phase === 'lobby') app.innerHTML = renderLobby();
     else if (state.phase === 'game') app.innerHTML = GAMES[state.gameId].renderHost(ctx);
-    else app.innerHTML = renderFinal();
+    else {
+      app.innerHTML = renderFinal();
+      if (state.wheel) animateWheel();
+    }
   }
 
   function renderLobby() {
@@ -249,6 +290,8 @@ export function startHost(app, { speed = 1 } = {}) {
             }).join('')}
           </div>
 
+          <p class="muted penalty-count">🎡 Kazni za točak: <b>${state.penalties.length}</b> od društva + ${DEFAULT_PENALTIES.length} podrazumevanih · upisuju se sa telefona</p>
+
           <button class="btn primary big" data-action="start" ${active < MIN_PLAYERS ? 'disabled' : ''}>
             ${active < MIN_PLAYERS ? `Treba bar ${MIN_PLAYERS} igrača` : 'Počni igru ▶'}
           </button>
@@ -257,6 +300,14 @@ export function startHost(app, { speed = 1 } = {}) {
   }
 
   function renderFinal() {
+    if (state.wheel) {
+      return `
+        ${renderWheelHost(state.wheel, ctx.player)}
+        <div class="actions wheel-actions ${state.wheel.done ? '' : 'hidden'}">
+          <button class="btn primary big" data-action="start">Još jednom 🔁</button>
+          <button class="btn big" data-action="lobby">Nazad u sobu</button>
+        </div>`;
+    }
     const ranked = [...state.players].sort((a, b) => b.score - a.score);
     const podium = [ranked[1], ranked[0], ranked[2]].filter(Boolean);
     const rest = ranked.slice(3);
@@ -276,6 +327,7 @@ export function startHost(app, { speed = 1 } = {}) {
           }).join('')}
         </div>
         ${rest.length ? `<ol class="rest" start="4">${rest.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p.score} p</b></li>`).join('')}</ol>` : ''}
+        <button class="btn spin-btn" data-action="spin">🎡 Točak kazne za poslednjeg</button>
         <div class="actions">
           <button class="btn primary big" data-action="start">Još jednom 🔁</button>
           <button class="btn big" data-action="lobby">Nazad u sobu</button>

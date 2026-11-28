@@ -2,6 +2,7 @@
 import { connect } from './net.js';
 import { AVATARS, esc, store, uid } from './ui.js';
 import { GAMES, GAME_ORDER } from './games/index.js';
+import { renderWheelPlayer } from './wheel.js';
 
 export function startPlayer(app, code) {
   // Id po kartici (sessionStorage), da više kartica = više igrača.
@@ -20,6 +21,8 @@ export function startPlayer(app, code) {
   let hostGone = false;
   let retry = null;
   const local = {}; // stanje koje živi samo na telefonu (npr. trenutak signala)
+  let penaltyDraft = '';
+  let penaltiesAdded = 0;
 
   const pc = {
     id,
@@ -77,10 +80,20 @@ export function startPlayer(app, code) {
   // --- ulaz -----------------------------------------------------------------
   app.addEventListener('input', (event) => {
     if (event.target.name === 'name') profile.name = event.target.value;
+    if (event.target.name === 'penalty') penaltyDraft = event.target.value;
   });
 
   app.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (event.target.id === 'penalty-form') {
+      const text = penaltyDraft.trim();
+      if (text.length < 3) return;
+      net.send('penalty', { text });
+      penaltyDraft = '';
+      penaltiesAdded += 1;
+      render();
+      return;
+    }
     join();
   });
 
@@ -95,6 +108,7 @@ export function startPlayer(app, code) {
     if (action === 'start') net.send('start');
     if (action === 'lobby') net.send('lobby');
     if (action === 'pick') net.send('pick', { game: target.dataset.game });
+    if (action === 'spin') net.send('spin');
   });
 
   // Dodir u igri: pointerdown je brži od click-a (bitno za refleks).
@@ -134,9 +148,18 @@ export function startPlayer(app, code) {
     return show(renderFinal(me));
   }
 
+  // Osvežavanje ekrana ne sme da „pojede“ polje u koje neko upravo kuca.
   function show(html, mode = '') {
     document.body.className = `player ${mode}`;
+    const focused = document.activeElement?.name;
     app.innerHTML = html;
+    if (focused) {
+      const el = app.querySelector(`[name="${focused}"]`);
+      if (el) {
+        el.focus();
+        el.setSelectionRange?.(el.value.length, el.value.length);
+      }
+    }
   }
 
   function renderJoin() {
@@ -177,10 +200,28 @@ export function startPlayer(app, code) {
             ? '<button class="btn primary big" data-action="start">Svi su tu, kreni! ▶</button>'
             : '<p class="muted">Čekamo bar još jednog igrača…</p>')
           : `<p class="muted">${esc(vip?.name ?? 'Prvi igrač')} pokreće igru 👑</p>`}
+        <form id="penalty-form" class="penalty-form" autocomplete="off">
+          <label for="penalty">🎡 Dodaj kaznu za točak</label>
+          <div class="row">
+            <input id="penalty" name="penalty" maxlength="80" placeholder="npr. Otpevaj himnu 🎤" value="${esc(penaltyDraft)}">
+            <button class="btn" type="submit">➕</button>
+          </div>
+          <p class="muted small">${penaltiesAdded ? `Dodao/la si ${penaltiesAdded} · ` : ''}u točku: ${state.penaltyCount ?? 0} od društva</p>
+        </form>
       </section>`;
   }
 
   function renderFinal(me) {
+    const isVipNow = state.vip === id;
+    if (state.wheel) {
+      return `
+        <section class="center-card wheel-phone ${state.wheel.victim === id ? 'victim' : ''}">
+          ${renderWheelPlayer(state.wheel, id, state.players)}
+          ${isVipNow && state.wheel.done ? `
+            <button class="btn primary big" data-action="start">Još jednom 🔁</button>
+            <button class="btn" data-action="lobby">Nazad u sobu</button>` : ''}
+        </section>`;
+    }
     const ranked = [...state.players].sort((a, b) => b.score - a.score);
     const place = ranked.findIndex((p) => p.id === id) + 1;
     const medal = ['🥇', '🥈', '🥉'][place - 1] ?? '🎉';
@@ -192,6 +233,7 @@ export function startPlayer(app, code) {
         <p>${me?.score ?? 0} poena</p>
         ${isVip ? `
           <button class="btn primary big" data-action="start">Još jednom 🔁</button>
+          <button class="btn" data-action="spin">🎡 Točak kazne</button>
           <button class="btn" data-action="lobby">Nazad u sobu</button>` : ''}
       </section>`;
   }

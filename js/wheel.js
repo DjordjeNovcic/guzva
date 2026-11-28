@@ -1,0 +1,86 @@
+// 🎡 Točak kazne — posle igre poslednji vrti točak.
+// Kazne može da upiše društvo sa telefona (u sobi), a ostatak dopunjuju podrazumevane.
+import { esc, shuffle } from './ui.js';
+
+export const DEFAULT_PENALTIES = [
+  'Imitiraj nekog iz sobe dok ne pogode koga 🎭',
+  'Otpevaj refren pesme koju izabere pobednik 🎤',
+  'Pričaj sa stranim akcentom do sledeće igre 🗣️',
+  '10 čučnjeva, odmah! 🏋️',
+  'Daj iskren kompliment svakome u sobi 💐',
+  'Plesni potez od 10 sekundi 💃',
+  'Ispričaj vic — neko mora da se nasmeje 😂',
+  'Govori u rimi do sledeće igre 📜',
+  'Pobednik ti bira nadimak do kraja večeri 🏷️',
+  'Glumi robota 30 sekundi 🤖',
+  'Tri puta brzo: „Riba ribi grize rep“ 🐟',
+  'Sledeću igru igraš slabijom rukom ✋',
+];
+
+export const SLICES = 8;
+export const SPIN_MS = 5200;
+const COLORS = ['#ff4f8b', '#ffcf3f', '#3b82f6', '#22c55e', '#a855f7', '#f97316', '#06b6d4', '#ef4444'];
+
+export function makeSpin(players, custom, seq) {
+  const lowest = Math.min(...players.map((p) => p.score));
+  const victim = shuffle(players.filter((p) => p.score === lowest))[0];
+  const pool = [...new Set([...shuffle(custom), ...shuffle(DEFAULT_PENALTIES)])].slice(0, SLICES);
+  const pick = Math.floor(Math.random() * pool.length);
+  const slice = 360 / SLICES;
+  // Strelica je gore; okrećemo tako da sredina izabranog polja stane ispod nje.
+  const angle = 360 * 6 + (360 - (pick + 0.5) * slice) + (Math.random() - 0.5) * slice * 0.6;
+  return { victim: victim.id, items: pool, pick, angle, seq, done: false };
+}
+
+const short = (text) => (text.length > 26 ? `${text.slice(0, 24)}…` : text);
+
+export function renderWheelHost(wheel, player) {
+  const victim = player(wheel.victim);
+  const slice = 360 / SLICES;
+  const gradient = wheel.items.map((_, i) => `${COLORS[i % COLORS.length]} ${i * slice}deg ${(i + 1) * slice}deg`).join(', ');
+  const labels = wheel.items.map((text, i) => `
+    <span class="slice-label" style="transform: rotate(${(i + 0.5) * slice}deg)"><span>${esc(short(text))}</span></span>`).join('');
+  return `
+    <section class="wheel-stage">
+      <h1>🎡 Točak kazne za ${victim?.avatar ?? ''} <b>${esc(victim?.name ?? '?')}</b></h1>
+      <div class="wheel-wrap">
+        <div class="wheel-pointer">▼</div>
+        <div class="wheel" id="wheel" data-seq="${wheel.seq}" data-angle="${wheel.angle}" style="background: conic-gradient(${gradient})">${labels}</div>
+      </div>
+      <div class="wheel-result ${wheel.done ? 'show' : ''}">${wheel.done ? esc(wheel.items[wheel.pick]) : 'Vrti se… 😱'}</div>
+    </section>`;
+}
+
+// Animacija: novi spin kreće od nule do cilja; ponovno crtanje usred spina skače na kraj.
+let animatedSeq = null;
+export function animateWheel() {
+  const el = document.getElementById('wheel');
+  if (!el) return;
+  const seq = el.dataset.seq;
+  const angle = Number(el.dataset.angle);
+  if (animatedSeq === seq) {
+    el.style.transition = 'none';
+    el.style.transform = `rotate(${angle}deg)`;
+    return;
+  }
+  animatedSeq = seq;
+  el.style.transform = 'rotate(0deg)';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.transition = `transform ${SPIN_MS}ms cubic-bezier(.12, .7, .1, 1)`;
+    el.style.transform = `rotate(${angle}deg)`;
+  }));
+}
+
+export function renderWheelPlayer(wheel, me, players) {
+  const victim = players.find((p) => p.id === wheel.victim);
+  const mine = wheel.victim === me;
+  if (!wheel.done) {
+    return `
+      <div class="huge spin-emoji">🎡</div>
+      <h2>${mine ? 'Točak se vrti… za TEBE 😱' : `Točak se vrti za ${esc(victim?.name ?? '?')}`}</h2>`;
+  }
+  return `
+    <div class="huge">${mine ? '😬' : '😈'}</div>
+    <p class="muted">${mine ? 'Tvoja kazna:' : `Kazna za ${esc(victim?.name ?? '?')}:`}</p>
+    <h2 class="penalty-text">${esc(wheel.items[wheel.pick])}</h2>`;
+}

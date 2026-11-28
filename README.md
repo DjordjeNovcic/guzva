@@ -42,7 +42,14 @@ Party igre za društvo. Laptop ili TV je **glavni ekran**, a telefoni su **kontr
   - Poeni: koliko igrača si nadživeo/la. Ko izdrži do kraja, dobija još +2.
   - Igraju se 3 runde, najviše 45 s svaka.
   - Pokret se meri senzorom (`devicemotion`), a bez senzora se igra prstom: drži ga mirno na tački. Ko pomeri ili pusti prst, prosipa vodu.
+- **🪢 Konopac**: dva tima se nadvlače. Na telefonu su dugmad LEVO i DESNO, a računa se samo naizmenično tapkanje, kao veslanje. Jedan prst koji zuji ne pomaže.
+  - Timovi se mešaju svake runde. Tim sa manje igrača nije u nepovoljnijem položaju, jer se snaga deli brojem igrača.
+  - Pobednički tim dobija +3 svako, a 💪 najjače ruke runde +2.
+  - Igraju se 3 runde po 20 s, a pobeda je i nokautom, kad se mašna izvuče do kraja.
 - **Kraj igre**: postolje sa poenima, pa nova partija ili povratak u sobu.
+- **🎡 Točak kazne**: na kraju igre poslednji vrti točak. Pokreće ga glavni ekran ili prvi igrač sa telefona.
+  - Kazne može da upiše društvo sa telefona, u sobi pre igre. Ostatak točka (8 polja) dopunjuju podrazumevane: „Imitiraj nekog iz sobe…“, „10 čučnjeva, odmah!“…
+  - Žrtva dobija kaznu i na svoj telefon.
 
 ## Pokretanje
 
@@ -66,6 +73,7 @@ node tests/chicken.cjs http://localhost:4180 [folder-za-slike] # Kukavica, jedan
 node tests/clock.cjs http://localhost:4180 [folder-za-slike]   # Unutrašnji sat, proverava i preciznost merenja
 node tests/duel.cjs http://localhost:4180 [folder-za-slike]    # Dvoboj, jedan bot senzorom, dva prstom, jedan se trgne
 node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan miran prst, jedan mrdne, jedan protrese senzor
+node tests/rope.cjs http://localhost:4180 [folder-za-slike]    # Konopac + Točak kazne (i upis kazne usred osvežavanja)
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
@@ -85,6 +93,8 @@ js/games/chicken.js 🐔 Kukavica
 js/games/clock.js   ⏱️ Unutrašnji sat
 js/games/duel.js    🤠 Dvoboj
 js/games/statue.js  🗿 Statua
+js/games/rope.js    🪢 Konopac
+js/wheel.js         🎡 Točak kazne
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)
 ```
 
@@ -94,5 +104,5 @@ Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMe
 
 1. Firebase Realtime Database, da telefoni stvarno mogu da uđu preko QR koda.
 2. Hosting na GitHub Pages.
-3. Nove igre: 🕵️ Sabotër, 🪢 Konopac…
-4. 🎡 Točak kazne između igara.
+3. Doterivanje na pravim telefonima: osetljivost Statue, nagib u Dvoboju, brzina Konopca.
+4. Još igara: 🕵️ Sabotër…

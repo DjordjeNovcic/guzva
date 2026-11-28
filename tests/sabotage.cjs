@@ -1,5 +1,5 @@
-// Automatska proba Sabotëra: 3 igrača, svako je jednom sabotër. Igrači rešavaju zadatke
-// (čitaju tačan odgovor sa TV-a), sabotër stalno sabotira, Đorđe i Mika glasaju tačno.
+// Automatska proba Sabotera: 3 igrača, svako je jednom saboter. Igrači rešavaju zadatke
+// (čitaju tačan odgovor sa TV-a), saboter stalno sabotira, Đorđe i Mika glasaju tačno.
 //   python3 -m http.server 4180 &
 //   node tests/sabotage.cjs [http://localhost:4180] [folder-za-slike]
 const { chromium } = require('playwright');
@@ -33,7 +33,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
     await bot.page.waitForSelector('.center-card');
   }
 
-  // Sa 2 igrača Sabotër ne sme da krene: proveravamo minimum na glavnom ekranu.
+  // Sa 2 igrača Saboter ne sme da krene: proveravamo minimum na glavnom ekranu.
   await host.click('[data-game=sabotage]');
   await host.waitForSelector('[data-action=start]:not([disabled])');
   await bots[0].page.click('[data-action=start]');
@@ -122,7 +122,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
     if (!reveals[r]) errors.push(`runda ${r} nije otkrivena`);
     else if (reveals[r].who !== saboteurs[r]) errors.push(`runda ${r}: TV kaže ${reveals[r].who}, telefon je rekao ${saboteurs[r]}`);
   }
-  if (new Set(Object.values(saboteurs)).size !== 3) errors.push('svako treba da bude sabotër tačno jednom');
+  if (new Set(Object.values(saboteurs)).size !== 3) errors.push('svako treba da bude saboter tačno jednom');
   if (seenFx.size < 2) errors.push(`premalo vrsta sabotaže viđeno na telefonima: ${[...seenFx]}`);
   // Kad sabotira Žika, Đorđe i Mika ga pogode → uhvaćen.
   const zr = Object.entries(saboteurs).find(([, n]) => n === 'Žika')?.[0];

@@ -7,7 +7,6 @@
 //  - senzor: telefon meri nagib (deviceorientation, beta < −45° = u futroli, > −25° = izvučen)
 //  - prst: drži prst na ekranu = u futroli, pusti = izvučen (kad nema senzora ili dozvole)
 import { esc, shuffle } from '../ui.js';
-import { beep } from '../sound.js';
 
 export const meta = {
   id: 'duel',
@@ -429,12 +428,6 @@ export function renderPlayer(pc) {
       local.goSeq = s.seq;
       local.goAt = performance.now();
       navigator.vibrate?.(120);
-    }
-    // Bez TV-a: telefon u „futroli“ sam pušta i lažne i pravi signal.
-    if (pc.state.online && local.soundSeq !== s.seq) {
-      local.soundSeq = s.seq;
-      if (s.kind === 'go') beep('bang');
-      if (s.kind === 'fake') beep('fake');
     }
     return `
       <section class="tap-zone duel-phone standoff signal-${s.kind} color-${s.kind === 'go' ? 'red' : 'none'}" data-duel-signal="${s.kind}">

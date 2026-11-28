@@ -1,6 +1,7 @@
 import { startHost } from './host.js';
 import { startPlayer } from './player.js';
-import { esc } from './ui.js';
+import { esc, makeCode } from './ui.js';
+import { freeRoomCode } from './net.js';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -8,49 +9,89 @@ const params = new URLSearchParams(location.search);
 const speed = Number(params.get('speed')) || 1;
 const only = params.has('only');
 const autoready = params.has('autoready');
+const order = params.get('order')?.split(',').filter(Boolean) ?? null;
 
-if (params.has('host')) {
-  startHost(app, { speed, only, autoready });
-} else if (params.has('online')) {
-  // Online soba bez TV-a: glavni ekran radi nevidljivo na ovom telefonu,
-  // a ovaj telefon je ujedno i prvi igrač.
-  const code = startHost(document.createElement('div'), { speed, online: true, only, autoready });
-  startPlayer(app, code, { creator: true });
-} else if (params.get('room')) {
-  startPlayer(app, params.get('room').toUpperCase().slice(0, 4));
-} else {
-  renderHome();
+boot();
+
+async function boot() {
+  if (params.has('host') || params.has('online')) {
+    app.innerHTML = '<section class="home-card"><h1 class="logo">Gužva<span>!</span></h1><p class="tagline">Pravim sobu…</p></section>';
+    document.body.className = 'home';
+    const code = await freeRoomCode(makeCode);
+    if (params.has('host')) {
+      startHost(app, { speed, only, autoready, order, code });
+    } else {
+      // Online soba bez TV-a: glavni ekran radi nevidljivo na ovom telefonu,
+      // a ovaj telefon je ujedno i prvi igrač.
+      startHost(document.createElement('div'), { speed, online: true, only, autoready, code });
+      startPlayer(app, code, { creator: true });
+    }
+  } else if (params.get('room')) {
+    startPlayer(app, params.get('room').toUpperCase().slice(0, 4));
+  } else {
+    renderHome(params.has('join') ? 'join' : 'start');
+  }
 }
 
-function renderHome(error = '') {
+// Početna: dva velika dugmeta — „Nova igra“ i „Pridruži se“.
+function renderHome(view = 'start', error = '') {
   document.body.className = 'home';
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const flags = location.search.includes('emu') ? '&emu' : location.search.includes('local') ? '&local' : '';
+  const views = {
+    start: `
+      <p class="tagline">Party igre za društvo — 16 igara, telefoni su kontroleri.</p>
+      <div class="home-actions">
+        <button class="btn primary big home-btn" data-home="new">🎉 Nova igra</button>
+        <button class="btn big home-btn" data-home="join">🚪 Pridruži se igri</button>
+      </div>`,
+    new: `
+      <p class="tagline">Gde će biti tabla sa igrom?</p>
+      <div class="mode-cards">
+        <a class="mode-card ${touch ? '' : 'recommended'}" href="?host${flags}">
+          <span class="mode-emoji">📺</span>
+          <b>Na TV-u ili laptopu</b>
+          <span>Svi ste zajedno. Ovaj ekran je tabla, a telefoni su kontroleri.</span>
+          ${touch ? '' : '<span class="badge">preporuka</span>'}
+        </a>
+        <a class="mode-card ${touch ? 'recommended' : ''}" href="?online${flags}">
+          <span class="mode-emoji">📱</span>
+          <b>Samo telefoni</b>
+          <span>Svako sa svog telefona — može i na daljinu, uz poziv.</span>
+          ${touch ? '<span class="badge">preporuka</span>' : ''}
+        </a>
+      </div>
+      <button class="link" data-home="start">← Nazad</button>`,
+    join: `
+      <p class="tagline">Upiši šifru sobe (4 slova sa table ili iz poruke)</p>
+      <form class="join-code" id="join-form" autocomplete="off">
+        <input id="code" name="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="go" autofocus>
+        <button class="btn primary big" type="submit">Uđi 🚪</button>
+        ${error ? `<p class="error">${esc(error)}</p>` : ''}
+      </form>
+      <button class="link" data-home="start">← Nazad</button>`,
+  };
   app.innerHTML = `
     <section class="home-card">
       <h1 class="logo">Gužva<span>!</span></h1>
-      <p class="tagline">Igre za društvo. Laptop ili TV je tabla, telefoni su kontroleri.</p>
-
-      <form class="join-code" id="join-form" autocomplete="off">
-        <label for="code">Šifra sobe</label>
-        <div class="row">
-          <input id="code" name="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false">
-          <button class="btn primary" type="submit">Uđi 📱</button>
-        </div>
-        ${error ? `<p class="error">${esc(error)}</p>` : ''}
-      </form>
-
-      <div class="divider"><span>ili</span></div>
-
-      <a class="btn big" href="?host">📺 Napravi sobu (glavni ekran)</a>
-      <p class="mode-hint">Laptop ili TV je tabla, svi ste u istoj prostoriji.</p>
-
-      <a class="btn big online-btn" href="?online">🌍 Online soba (bez TV-a)</a>
-      <p class="mode-hint">Svako sa svog telefona, gde god da je. Uz to — poziv da se čujete.</p>
+      ${views[view]}
     </section>`;
 
-  document.getElementById('join-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const code = document.getElementById('code').value.trim().toUpperCase();
-    if (!/^[A-Z]{4}$/.test(code)) return renderHome('Šifra ima 4 slova.');
-    location.search = `?room=${code}`;
-  });
+  app.querySelectorAll('[data-home]').forEach((el) => el.addEventListener('click', () => renderHome(el.dataset.home)));
+  const form = document.getElementById('join-form');
+  if (form) {
+    const input = document.getElementById('code');
+    const go = () => {
+      const code = input.value.trim().toUpperCase();
+      if (!/^[A-Z]{4}$/.test(code)) return renderHome('join', 'Šifra ima 4 slova.');
+      location.search = `?room=${code}${flags}`;
+      return undefined;
+    };
+    input.addEventListener('input', () => {
+      input.value = input.value.toUpperCase().replace(/[^A-ZČĆŠŽĐ]/g, '');
+      if (input.value.length === 4) go();
+    });
+    form.addEventListener('submit', (event) => { event.preventDefault(); go(); });
+    input.focus();
+  }
 }

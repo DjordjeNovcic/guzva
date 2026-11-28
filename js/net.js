@@ -19,6 +19,21 @@ export function connect(room, selfId) {
   return NET_MODE === 'local' ? localTransport(room, selfId) : firebaseTransport(room, selfId);
 }
 
+// Šifra za novu sobu koja nije zauzeta: ako u bazi već postoji živa soba sa istom šifrom,
+// biramo drugu (inače bi nova soba obrisala tuđu igru). Soba starija od 12 sati se smatra napuštenom.
+export async function freeRoomCode(makeCode) {
+  if (NET_MODE === 'local') return makeCode();
+  try {
+    const { db, database } = await loadSdk();
+    for (let i = 0; i < 8; i++) {
+      const code = makeCode();
+      const snap = await db.get(db.ref(database, `rooms/${code}/createdAt`));
+      if (!snap.exists() || Date.now() - snap.val() > 12 * 3600 * 1000) return code;
+    }
+  } catch { /* bez mreže — probaćemo bilo koju */ }
+  return makeCode();
+}
+
 // Zastavice koje treba da prate link za ulazak (npr. ?emu u probama).
 export const netFlags = () => (NET_MODE === 'emu' ? '&emu' : params.has('local') ? '&local' : '');
 

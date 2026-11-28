@@ -1,8 +1,8 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
 import { connect, netFlags } from './net.js';
 import { AVATARS, esc, joinUrl, store, uid } from './ui.js';
-import { unlock as unlockSound } from './sound.js';
-import { GAMES, GAME_ORDER } from './games/index.js';
+import { musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock as unlockSound } from './sound.js';
+import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { renderWheelPlayer } from './wheel.js';
 
 // creator = ovaj telefon je napravio online sobu (i vodi igru u pozadini).
@@ -51,13 +51,18 @@ export function startPlayer(app, code, { creator = false } = {}) {
       }
       // Tabla tek kad si u sobi — inače bi prekrila polje za ime (Firebase odmah šalje
       // trenutno stanje sobe i onome ko tek otvara link).
-      if (state.online && joined) updateBoard(state.board);
+      if (state.online && joined) {
+        updateBoard(state.board);
+        playSfx();
+        if (state.phase === 'lobby') startMusic();
+        else stopMusic();
+      }
       if (joined) render();
     }
     if (type === 'full') { error = 'Soba je puna (max 10 igrača).'; joining = false; clearInterval(retry); render(); }
     if (type === 'closed') { hostGone = true; render(); }
-    // Privatne poruke samo za ovaj telefon (npr. tajna uloga u Sabotëru).
-    if (!['state', 'full', 'closed'].includes(type) && state?.gameId) GAMES[state.gameId].onPrivate?.(pc, type, payload);
+    // Privatne poruke samo za ovaj telefon (npr. tajna uloga u Saboteru).
+    if (!['state', 'full', 'closed'].includes(type) && state?.gameId) GAMES[state.gameId]?.onPrivate?.(pc, type, payload);
   });
 
   function join() {
@@ -90,10 +95,19 @@ export function startPlayer(app, code, { creator = false } = {}) {
   app.addEventListener('input', (event) => {
     if (event.target.name === 'name') profile.name = event.target.value;
     if (event.target.name === 'penalty') penaltyDraft = event.target.value;
+    // Polja u igrama (ime počinje sa „g-“) pamte šta je otkucano, da osvežavanje ekrana ne obriše tekst.
+    if (event.target.name?.startsWith('g-')) {
+      local.draft ??= {};
+      local.draft[event.target.name] = event.target.value;
+    }
   });
 
   app.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (joined && state?.phase === 'game') {
+      GAMES[state.gameId].playerSubmit?.(pc, event.target);
+      return;
+    }
     if (event.target.id === 'penalty-form') {
       const text = penaltyDraft.trim();
       if (text.length < 3) return;
@@ -121,6 +135,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'next') net.send('next');
     if (action === 'ready') { local.readyKey = gateKey(); net.send('ready'); render(); }
     if (action === 'go') net.send('go');
+    if (action === 'music') { setMusicMuted(!musicMuted()); render(); }
     if (action === 'share') share();
   });
 
@@ -130,8 +145,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
   // Dodir u igri: pointerdown je brži od click-a (bitno za refleks).
   app.addEventListener('pointerdown', (event) => {
     if (!joined || state?.phase !== 'game') return;
-    event.preventDefault();
-    GAMES[state.gameId].playerTap(pc, event);
+    // Polja za kucanje moraju normalno da dobiju fokus (tastatura na telefonu).
+    if (!event.target.closest('input, textarea, select, label')) event.preventDefault();
+    GAMES[state.gameId].playerTap?.(pc, event);
   });
   // Pušten prst — neke igre (Dvoboj) reaguju na to, a iOS samo tad daje dozvolu za senzore.
   const release = (event) => {
@@ -160,7 +176,14 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
     const me = state.players.find((p) => p.id === id);
     if (state.phase === 'lobby') return show(renderLobby(me));
-    if (state.phase === 'game') return show(GAMES[state.gameId].renderPlayer(pc) + readyBar(), 'in-game');
+    if (state.phase === 'game') {
+      const html = GAMES[state.gameId].renderPlayer(pc);
+      if (html === null) { // igra traži da ekran ostane kakav jeste (npr. dok se crta)
+        document.body.className = `player in-game ${state.online ? 'online' : ''}`;
+        return undefined;
+      }
+      return show(html + readyBar(), 'in-game');
+    }
     return show(renderFinal(me));
   }
 
@@ -199,25 +222,29 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const isVip = state.vip === id;
     const active = state.players.filter((p) => p.connected).length;
     const vip = state.players.find((p) => p.id === state.vip);
-    const game = GAMES[state.gameId].meta;
+    const selected = state.selected ?? [];
     const picker = isVip ? `
+      <p class="muted small">Štikliraj igre (redosled je nasumičan 🎲):</p>
       <div class="game-pick">
         ${GAME_ORDER.map((gid) => {
-          const m = GAMES[gid].meta;
-          return `<button class="btn ${gid === state.gameId ? 'primary' : ''}" data-action="pick" data-game="${gid}">${m.emoji} ${m.name}</button>`;
+          const m = metaOf(gid);
+          return `<button class="btn ${selected.includes(gid) ? 'primary' : ''}" data-action="pick" data-game="${gid}">${m.emoji} ${m.name}</button>`;
         }).join('')}
-      </div>` : `<p class="game-now">${game.emoji} ${game.name}</p>`;
+      </div>
+      <div class="quick-picks"><button class="link" data-action="pick" data-game="all">✅ Sve</button><button class="link" data-action="pick" data-game="random5">🎲 Nasumično 5</button><button class="link" data-action="pick" data-game="none">Ništa</button></div>`
+      : `<p class="game-now">${selected.length} ${selected.length === 1 ? 'igra' : 'igara'} u žurci 🎲</p>`;
     return `
       <section class="center-card">
         <div class="huge">${me.avatar}</div>
         <h2>${esc(me.name)}, unutra si!</h2>
         ${state.online ? renderInvite() : ''}
         <p>${state.online ? 'U sobi' : 'Gledaj u glavni ekran. U sobi'}: <b>${active}</b></p>
+        ${state.online ? `<button class="link" data-action="music">${musicMuted() ? '🎵 Uključi muziku' : '🔇 Isključi muziku'}</button>` : ''}
         ${picker}
         ${isVip
-          ? (active >= (game.min ?? 2)
-            ? '<button class="btn primary big" data-action="start">Svi su tu, kreni žurku! ▶</button><p class="muted small">Igre idu redom, jedna za drugom, od izabrane.</p>'
-            : `<p class="muted">${game.name}: treba bar ${game.min ?? 2} igrača…</p>`)
+          ? (active >= 2 && selected.length
+            ? '<button class="btn primary big" data-action="start">Svi su tu, kreni žurku! ▶</button><p class="muted small">Igre idu jedna za drugom, izmešanim redom.</p>'
+            : `<p class="muted">${selected.length ? 'Treba bar 2 igrača…' : 'Štikliraj bar jednu igru'}</p>`)
           : `<p class="muted">${esc(vip?.name ?? 'Prvi igrač')} pokreće igru 👑</p>`}
         <form id="penalty-form" class="penalty-form" autocomplete="off">
           <label for="penalty">🎡 Dodaj kaznu za točak</label>
@@ -271,6 +298,16 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${next ? `<p class="next-phone">Sledeća: <b>${next.emoji} ${next.name}</b></p>` : ''}
         ${isVip ? '<button class="btn primary big" data-action="next">Dalje ▶</button>' : '<p class="muted">Kreće za par sekundi…</p>'}
       </section>`;
+  }
+
+  // --- online: zvuk sa glavnog ekrana pušta svaki telefon ------------------
+  let lastSfx = null;
+  function playSfx() {
+    const list = state.sfx ?? [];
+    const newest = list.length ? list[list.length - 1].seq : 0;
+    if (lastSfx == null) { lastSfx = newest; return; } // stari zvuci od pre ulaska — preskoči
+    for (const s of list) if (s.seq > lastSfx) play(s.kind, s.opts);
+    lastSfx = Math.max(lastSfx, newest);
   }
 
   // --- „Spreman“ pre svake igre --------------------------------------------

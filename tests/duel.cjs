@@ -57,7 +57,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
         } else if (await p.locator('.duel-phone:not(.standoff):not(.ready)').count()) {
           if (bot.sensor) await tilt(p, -80);
           else if (!holding) {
-            await p.mouse.move(195, 600);
+            { const vs = p.viewportSize(); await p.mouse.move(vs.width / 2, vs.height * 0.75); }
             await p.mouse.down();
             holding = true;
           }

@@ -9,7 +9,7 @@ Party igre za društvo. Igraju se na dva načina:
 
 **Spreman ✋**: pre svake igre, dok se čitaju pravila, svako stisne „Spreman“ na telefonu. Igra kreće tek kad su svi spremni, a na TV-u se vidi ko još čeka. Prvi igrač može da je pokrene i ranije („Kreni bez čekanja“). (`?autoready` preskače čekanje; koristi se u probama.)
 
-**Žurka**: igre idu redom, jedna za drugom, počev od izabrane. Posle svake igre se vide poeni u toj igri i ukupni poeni, a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
+**Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **✅ Sve** / **🎲 Nasumično 5**, a igre idu jedna za drugom **nasumičnim redom**. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i ukupni poeni, a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
 
 
 - **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
@@ -54,13 +54,25 @@ Party igre za društvo. Igraju se na dva načina:
   - Timovi se mešaju svake runde. Tim sa manje igrača nije u nepovoljnijem položaju, jer se snaga deli brojem igrača.
   - Pobednički tim dobija +3 svako, a 💪 najjače ruke runde +2.
   - Igraju se 3 runde po 20 s, a pobeda je i nokautom, kad se mašna izvuče do kraja.
-- **🕵️ Sabotër** (bar 3 igrača): svake runde jedan igrač je tajni sabotër, a uloga mu stiže privatno na telefon.
+- **🔤 Najduža reč**: svi dobiju istih 13 slova, a u njima se krije bar jedna duga reč. Za 60 s složi što dužu pravu reč.
+  - Reč možeš da pošalješ više puta, a računa se najduža.
+  - Proverava je rečnik srpske latinice sa svim oblicima reči (`vendor/words-sr.txt`, oko 249.000 reči, iz `dictionary-sr-latn`, licenca u `vendor/words-sr.LICENSE.txt`).
+  - Poeni: koliko slova ima tvoja reč, a najduža u rundi dobija još +3.
+  - Na kraju runde se otkriva najduža moguća reč.
+- **🤥 Lažov** (3+): neobično pitanje, a svako napiše uverljivu laž. Laži se pomešaju sa istinom i svi glasaju šta je tačno. Pogodiš istinu +3, a za svakog ko poveruje u tvoju laž +2. Ako neko „slaže“ tačan odgovor, igra ga odbija.
+- **🐑 Crna ovca** (3+): odgovori isto kao većina. Najpopularniji odgovor +3, ostali poklopljeni odgovori +1. Ko jedini ostane sam sa svojim odgovorom je crna ovca (−1). Odgovori se porede bez obzira na velika slova i kvačice.
+- **🎨 Nacrtaj!** (3+): jedan crta tajnu reč prstom, a crtež se uživo vidi na TV-u i na telefonima. Ostali pogađaju kucanjem: prvi +3, drugi +2, ostali +1, a crtač +1 za svakog ko pogodi. Na pola vremena stiže pomoć (prvo slovo i dužina reči).
+- **🎯 Najbliži**: pitanje čiji je odgovor broj. Procene se prikazuju na brojevnoj liniji, a najbliži dobijaju +3, +2 i +1.
+- **👀 Ko bi pre?** (3+): pitanje o društvu i tajno glasanje. Ko glasa kao većina dobija +2.
+- **🕵️‍♂️ Uljez** (3+): svi imaju istu reč, osim uljeza, koji ima sličnu i ne zna da je uljez. Redom se naglas kažu asocijacije (2 kruga), pa se glasa. Uhvaćen uljez može da pogodi reč ostalih.
+- **🧠 Memorija**: zapamti niz simbola sa table i ponovi ga. Niz je sve duži, a u poslednjoj rundi su simboli namerno slični.
+- **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
-  - Sabotër za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
-  - Posle zadataka svi glasaju ko je sabotër.
-  - Poeni: tačan odgovor +1, pogodiš sabotera +2. Sabotër dobija +1 po sabotaži i +3 ako se izvuče.
-  - Da se sabotër ne bi odao: TV ne pokazuje ko je odgovorio, brojač sabotaža se vidi tek na kraju, a i sam TV ponekad nasumično sabotira nekoga (često baš sabotera). Telefon sabotera izgleda isto kao ostali.
-  - Igra ima onoliko rundi koliko ima igrača (najviše 4), a svako je sabotër najviše jednom.
+  - Saboter za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
+  - Posle zadataka svi glasaju ko je saboter.
+  - Poeni: tačan odgovor +1, pogodiš sabotera +2. Saboter dobija +1 po sabotaži i +3 ako se izvuče.
+  - Da se saboter ne bi odao: TV ne pokazuje ko je odgovorio, brojač sabotaža se vidi tek na kraju, a i sam TV ponekad nasumično sabotira nekoga (često baš sabotera). Telefon sabotera izgleda isto kao ostali.
+  - Igra ima onoliko rundi koliko ima igrača (najviše 4), a svako je saboter najviše jednom.
 - **🎡 Točak kazne**: na kraju igre poslednji vrti točak. Pokreće ga glavni ekran ili prvi igrač sa telefona.
   - Kazne može da upiše društvo sa telefona, u sobi pre igre. Ostatak točka (8 polja) dopunjuju podrazumevane: „Imitiraj nekog iz sobe…“, „10 čučnjeva, odmah!“…
   - Žrtva dobija kaznu i na svoj telefon.
@@ -121,12 +133,20 @@ node tests/clock.cjs http://localhost:4180 [folder-za-slike]   # Unutrašnji sat
 node tests/duel.cjs http://localhost:4180 [folder-za-slike]    # Dvoboj, jedan bot senzorom, dva prstom, jedan se trgne
 node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan miran prst, jedan mrdne, jedan protrese senzor
 node tests/rope.cjs http://localhost:4180 [folder-za-slike]    # Konopac + Točak kazne (i upis kazne usred osvežavanja)
-node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Sabotër, provera da TV otkriva pravog sabotera
+node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Saboter, provera da TV otkriva pravog sabotera
 node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba bez TV-a: Refleks i Bomba, tabla na telefonima
+node tests/words.cjs http://localhost:4180 [folder-za-slike]   # Najduža reč: najduža moguća, kraća, izmišljena reč
+node tests/social.cjs all http://localhost:4180 [folder-za-slike] # Lažov, Crna ovca, Najbliži, Ko bi pre?, Uljez, Memorija, Nacrtaj!
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
+
+Provera rasporeda na drugim veličinama ekrana: svaka proba sa `--require ./tests/audit-hook.cjs` prijavi ekran koji ne staje (širina, ili visina na telefonu u igri):
+
+```bash
+VIEW_PHONE=320x568 VIEW_HOST=1920x1080 node --require ./tests/audit-hook.cjs tests/play.cjs http://localhost:4180
+```
 
 Iste probe mogu da idu i **preko Firebase-a**, kroz lokalni emulator sa pravim pravilima baze (treba Java i `firebase-tools`):
 
@@ -153,14 +173,23 @@ js/games/clock.js   ⏱️ Unutrašnji sat
 js/games/duel.js    🤠 Dvoboj
 js/games/statue.js  🗿 Statua
 js/games/rope.js    🪢 Konopac
-js/games/sabotage.js 🕵️ Sabotër
+js/games/sabotage.js 🕵️ Saboter
+js/games/words.js   🔤 Najduža reč
+js/games/liar.js    🤥 Lažov
+js/games/sheep.js   🐑 Crna ovca
+js/games/draw.js    🎨 Nacrtaj!
+js/games/closest.js 🎯 Najbliži
+js/games/who.js     👀 Ko bi pre?
+js/games/imposter.js 🕵️‍♂️ Uljez
+js/games/memory.js  🧠 Memorija
+js/games/common.js  zajedničko: polja za kucanje, glasanje, odbrojavanje
 js/wheel.js         🎡 Točak kazne
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)
 vendor/firebase/    Firebase JS SDK 10.12.2, samo app + database (Apache-2.0)
 database.rules.json pravila baze
 ```
 
-Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMessage`, `renderHost`, `renderPlayer`, `playerTap` i, po potrebi, `playerRelease` i `playerMove`) i jedan red u `js/games/index.js`.
+Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMessage`, `renderHost`, `renderPlayer`, `playerTap` i, po potrebi, `playerRelease`, `playerMove`, `playerSubmit` i `onPrivate`) i jedan red u `js/games/index.js`.
 
 ## Sledeće
 

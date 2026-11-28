@@ -1,7 +1,8 @@
 // Glavni ekran (TV / laptop). Drži stanje sobe i igre, i šalje ga telefonima.
 import { NET_MODE, connect, netFlags } from './net.js';
-import { AVATARS, esc, joinUrl, makeCode, qrSvg } from './ui.js';
-import { GAMES, GAME_ORDER } from './games/index.js';
+import { AVATARS, esc, joinUrl, makeCode, qrSvg, shuffle } from './ui.js';
+import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
+import { isRunning, musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock } from './sound.js';
 import { DEFAULT_PENALTIES, SPIN_MS, animateWheel, makeSpin, renderWheelHost } from './wheel.js';
 
 const MAX_PLAYERS = 10;
@@ -12,18 +13,18 @@ const MAX_PENALTIES = 40;
 // a umesto na TV, svoju tablu šalje svim telefonima (polje `board` u stanju).
 // only = igra se samo izabrana igra (za probe); inače žurka ide redom kroz sve igre.
 // autoready = bez čekanja na „Spreman“ (za automatske probe).
-export function startHost(app, { speed = 1, online = false, only = false, autoready = false } = {}) {
+// order = tačan redosled igara (za probe), npr. ['reflex', 'bomb'].
+export function startHost(app, { speed = 1, online = false, only = false, autoready = false, order: fixedOrder = null, code: chosenCode = null } = {}) {
   if (!online) document.body.className = 'host';
-  const code = makeCode();
+  const code = chosenCode ?? makeCode();
   const url = joinUrl(code, netFlags());
   const qr = qrSvg(url);
   const net = connect(code, 'host');
-  const state = { code, phase: 'lobby', players: [], vip: null, gameId: 'reflex', game: null, penalties: [], wheel: null, party: null };
+  const state = { code, phase: 'lobby', players: [], vip: null, gameId: GAME_ORDER[0], selected: [...GAME_ORDER], game: null, penalties: [], wheel: null, party: null };
   const lastSeen = new Map();
   const shown = new Set(); // ko je već prikazan u sobi (animacija samo za nove)
   let timers = [];
   let gateQueue = [];
-  let audio = null;
 
   const ctx = {
     state,
@@ -43,7 +44,11 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   };
 
   function broadcast() {
+    clearTimeout(sfxFlush);
+    sfxFlush = null;
     state.vip = state.players.find((p) => p.connected)?.id ?? null;
+    // Igre sa odbrojavanjem (g.until) šalju i koliko je ostalo, da tajmer na telefonima ide tačno.
+    if (state.game?.until) state.game.left = Math.max(0, state.game.until - performance.now());
     const board = boardHtml();
     net.send('state', {
       code,
@@ -56,6 +61,8 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       game: state.game,
       wheel: state.wheel,
       party: state.party,
+      selected: state.selected,
+      sfx: online ? state.sfx : undefined,
       gate: state.gate,
       penaltyCount: state.penalties.length,
     });
@@ -70,8 +77,9 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
 
   function startParty() {
     if (state.phase !== 'lobby' || ctx.activePlayers().length < MIN_PLAYERS) return;
-    const from = GAME_ORDER.indexOf(state.gameId);
-    const order = only ? [state.gameId] : [...GAME_ORDER.slice(from), ...GAME_ORDER.slice(0, from)];
+    // Igraju se štiklirane igre, uvek izmešanim redom.
+    if (!state.selected.length) return;
+    const order = fixedOrder ?? (only ? [state.selected[0]] : shuffle(state.selected));
     state.party = { queue: order, index: 0, done: false };
     state.players.forEach((p) => { p.total = 0; });
     unlockAudio();
@@ -80,7 +88,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
 
   function startGame() {
     const party = state.party;
-    // Preskoči igre za koje nema dovoljno igrača (npr. Sabotër traži 3).
+    // Preskoči igre za koje nema dovoljno igrača (npr. Saboter traži 3).
     while (party.index < party.queue.length && ctx.activePlayers().length < minFor(party.queue[party.index])) party.index += 1;
     if (party.index >= party.queue.length) return endParty();
     ctx.clearTimers();
@@ -144,9 +152,17 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     broadcast();
   }
 
+  // Izbor igara: štikliranje jedne, ili brzo „sve“ / „ništa“ / „nasumično 5“.
   function pickGame(gameId) {
-    if (!GAMES[gameId] || state.phase !== 'lobby') return;
-    state.gameId = gameId;
+    if (state.phase !== 'lobby') return;
+    if (gameId === 'all') state.selected = [...GAME_ORDER];
+    else if (gameId === 'none') state.selected = [];
+    else if (gameId === 'random5') state.selected = shuffle(GAME_ORDER).slice(0, 5);
+    else if (!GAMES[gameId]) return;
+    else if (only) state.selected = [gameId];
+    else if (state.selected.includes(gameId)) state.selected = state.selected.filter((g) => g !== gameId);
+    else state.selected = GAME_ORDER.filter((g) => g === gameId || state.selected.includes(g));
+    if (GAMES[gameId]) state.gameId = gameId;
     broadcast();
   }
 
@@ -262,6 +278,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     if (action === 'start') startParty();
     if (action === 'next') nextGame();
     if (action === 'go') openGate();
+    if (action === 'music') { setMusicMuted(!musicMuted()); render(); }
     if (action === 'pick') pickGame(event.target.closest('[data-game]')?.dataset.game);
     if (action === 'lobby' && state.party?.done) toLobby();
     if (action === 'spin') spinWheel();
@@ -270,65 +287,35 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   });
 
   // --- zvuk -----------------------------------------------------------------
-  function unlockAudio() {
-    try {
-      audio ??= new (window.AudioContext || window.webkitAudioContext)();
-      audio.resume?.();
-    } catch { audio = null; }
-  }
-
+  // Sa TV-om zvuk pušta glavni ekran. Online (bez TV-a) zvuk ide uz stanje (`sfx`),
+  // pa ga pušta svaki telefon.
+  let sfxSeq = 0;
+  let sfxFlush = null;
   function sound(kind, opts = {}) {
-    if (online) return; // bez TV-a zvuk pušta svaki telefon za sebe
-    if (!audio) return;
-    const tones = {
-      join: [[660, 0.07], [990, 0.09]],
-      fake: [[180, 0.18]],
-      go: [[880, 0.12], [1320, 0.2]],
-      out: [[140, 0.25]],
-      end: [[523, 0.15], [659, 0.15], [784, 0.15], [1047, 0.35]],
-      tick: [[1500, 0.025]],
-      pass: [[420, 0.05], [760, 0.07]],
-      blip: [[opts.freq ?? 600, 0.03]],
-      cash: [[988, 0.06], [1319, 0.14]],
-    }[kind] ?? [];
-    if (kind === 'boom' || kind === 'bang') return boom();
-    let t = audio.currentTime;
-    for (const [freq, len] of tones) {
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      osc.type = 'square';
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.08, t);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(t);
-      osc.stop(t + len);
-      t += len * 0.9;
-    }
+    if (!online) return play(kind, opts);
+    sfxSeq += 1;
+    state.sfx = [...(state.sfx ?? []).filter((s) => sfxSeq - s.seq < 8), { seq: sfxSeq, kind, opts }];
+    sfxFlush ??= setTimeout(() => { sfxFlush = null; broadcast(); }, 30);
+    return undefined;
   }
 
-  // Eksplozija: kratak šum koji se gasi + dubok ton koji pada.
-  function boom() {
-    const t = audio.currentTime;
-    const length = audio.sampleRate * 1.2;
-    const buffer = audio.createBuffer(1, length, audio.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
-    const noise = audio.createBufferSource();
-    noise.buffer = buffer;
-    const noiseGain = audio.createGain();
-    noiseGain.gain.value = 0.5;
-    noise.connect(noiseGain).connect(audio.destination);
-    noise.start(t);
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.frequency.setValueAtTime(120, t);
-    osc.frequency.exponentialRampToValueAtTime(30, t + 0.8);
-    gain.gain.setValueAtTime(0.4, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t);
-    osc.stop(t + 0.9);
+  function unlockAudio() { if (!online) unlock(); }
+
+  // Browser pušta zvuk tek posle klika na stranicu glavnog ekrana.
+  if (!online) {
+    const wake = () => {
+      const before = isRunning();
+      unlock();
+      if (!before && state.phase === 'lobby') setTimeout(() => render(), 50);
+    };
+    document.addEventListener('pointerdown', wake, true);
+    document.addEventListener('keydown', wake, true);
+  }
+
+  function syncMusic() {
+    if (online) return;
+    if (state.phase === 'lobby') startMusic();
+    else stopMusic();
   }
 
   // --- prikaz ---------------------------------------------------------------
@@ -354,6 +341,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
 
   function render(html = boardHtml()) {
     app.innerHTML = html;
+    syncMusic();
     if (state.phase === 'final' && state.wheel && !online) animateWheel();
   }
 
@@ -390,23 +378,33 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           <h2>Igrači <small>${state.players.length}/${MAX_PLAYERS}</small></h2>
           <ul class="player-grid">${slots}${empty}</ul>
 
-          <h2 class="games-title">${only ? 'Igra' : 'Prva igra'} <small class="muted">${only ? '' : '— posle nje idu redom sve ostale'}</small></h2>
-          <div class="game-cards">
+          <h2 class="games-title">Igre <small class="muted">${only ? '' : `— izabrano ${state.selected.length}/${GAME_ORDER.length}, redosled je nasumičan 🎲`}</small></h2>
+          ${only ? '' : `<div class="quick-picks">
+            <button class="btn" data-action="pick" data-game="all">✅ Sve</button>
+            <button class="btn" data-action="pick" data-game="random5">🎲 Nasumično 5</button>
+            <button class="btn" data-action="pick" data-game="none">Ništa</button>
+          </div>`}
+          <div class="game-cards compact">
             ${GAME_ORDER.map((gid) => {
-              const { meta } = GAMES[gid];
-              const on = gid === state.gameId;
+              const meta = metaOf(gid);
+              const on = state.selected.includes(gid);
+              const few = active < (meta.min ?? MIN_PLAYERS);
               return `
-                <button class="game-card ${on ? 'selected' : ''}" data-action="pick" data-game="${gid}" aria-pressed="${on}">
+                <button class="game-card ${on ? 'selected' : ''} ${few ? 'few' : ''}" data-action="pick" data-game="${gid}" aria-pressed="${on}">
+                  <span class="check">${on ? '☑' : '☐'}</span>
                   <span class="game-badge">${meta.emoji} ${meta.name}</span>
-                  <span class="game-rules">${meta.rules}</span>
+                  ${meta.min ? `<span class="min">${meta.min}+</span>` : ''}
                 </button>`;
             }).join('')}
           </div>
 
+          <p class="sound-line">${online ? '' : !isRunning()
+            ? '<span class="sound-hint">🔇 Klikni bilo gde na ovom ekranu da uključiš zvuk i muziku</span>'
+            : `<button class="btn" data-action="music">${musicMuted() ? '🎵 Uključi muziku' : '🔇 Isključi muziku'}</button>`}</p>
           <p class="muted penalty-count">🎡 Kazni za točak: <b>${state.penalties.length}</b> od društva + ${DEFAULT_PENALTIES.length} podrazumevanih · upisuju se sa telefona</p>
 
-          <button class="btn primary big" data-action="start" ${active < MIN_PLAYERS ? 'disabled' : ''}>
-            ${active < MIN_PLAYERS ? `Treba bar ${MIN_PLAYERS} igrača` : only ? 'Počni igru ▶' : `Počni žurku ▶ <small>(${GAMES[state.gameId].meta.emoji} pa redom sve igre)</small>`}
+          <button class="btn primary big" data-action="start" ${active < MIN_PLAYERS || !state.selected.length ? 'disabled' : ''}>
+            ${active < MIN_PLAYERS ? `Treba bar ${MIN_PLAYERS} igrača` : !state.selected.length ? 'Izaberi bar jednu igru' : only ? 'Počni igru ▶' : `Počni žurku ▶ <small>(${state.selected.length} ${state.selected.length === 1 ? 'igra' : 'igara'}, nasumičnim redom)</small>`}
           </button>
         </div>
       </section>`;

@@ -593,7 +593,7 @@ body.player.in-game { overscroll-behavior: none; }
 .penalty-text { font-size: 28px; color: var(--accent); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- sabotër ---------- */
+/* ---------- saboter ---------- */
 .sab-live {
   max-width: 1200px; margin: 0 auto; text-align: center;
   min-height: calc(100dvh - 80px);
@@ -697,3 +697,154 @@ body.board-body .ready-strip { position: absolute; }
 }
 .ready-bar p { margin: 0; font-weight: 700; }
 .ready-bar .btn { max-width: 420px; }
+
+/* ---------- zvuk ---------- */
+.sound-line { margin: 0 0 10px; }
+.sound-hint { display: inline-block; background: #4a1a3a; color: #ffd0e0; padding: 8px 16px; border-radius: 999px; font-weight: 700; animation: throb 1.6s infinite; }
+
+/* libela u Statui */
+.level { position: relative; width: 120px; height: 120px; border-radius: 50%; background: #0b1424; border: 3px solid #cfe7ff55; margin: 4px auto 8px; }
+.level-ring { position: absolute; inset: 38px; border-radius: 50%; border: 2px dashed #cfe7ff88; }
+.bubble { position: absolute; left: 44px; top: 44px; width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #7fd7ff 60%, #2f8fe0); transition: transform .06s linear; }
+.bubble.warn { background: radial-gradient(circle at 35% 35%, #fff, #ff9b9b 60%, #e04848); }
+
+/* ---------- najduža reč ---------- */
+.words-live {
+  max-width: 1250px; margin: 0 auto; text-align: center;
+  min-height: calc(100dvh - 80px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.letter-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 10px 0 18px; }
+.letter-row .tile {
+  width: 76px; height: 86px; display: grid; place-items: center;
+  background: #fff3d6; color: #2a1d00; border-radius: 14px; font-size: 48px; font-weight: 900;
+  box-shadow: 0 6px 0 #c9a35a;
+}
+.letter-row.small .tile { width: 46px; height: 52px; font-size: 28px; box-shadow: 0 4px 0 #c9a35a; }
+.word-timer { width: min(800px, 92%); height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; margin: 4px 0 16px; }
+.word-timer div { height: 100%; background: linear-gradient(90deg, var(--hot), var(--accent)); transform-origin: left; animation: drain linear forwards; }
+.word-found { letter-spacing: 2px; }
+.longest { font-size: 20px; margin-top: 10px; }
+.longest b { color: var(--accent); letter-spacing: 1px; }
+
+.words-phone { background: #1d1530; justify-content: flex-start; padding-top: max(16px, env(safe-area-inset-top)); gap: 8px; }
+.word-now { min-height: 52px; font-size: 34px; font-weight: 900; letter-spacing: 3px; color: var(--accent); word-break: break-all; }
+.phone-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; max-width: 420px; }
+.phone-tiles .tile {
+  aspect-ratio: 1; border: 0; border-radius: 12px; cursor: pointer; touch-action: manipulation;
+  background: #fff3d6; color: #2a1d00; font: 900 28px var(--font); box-shadow: 0 4px 0 #c9a35a;
+}
+.phone-tiles .tile.used { opacity: .25; transform: translateY(3px); box-shadow: none; }
+.word-actions { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; width: 100%; max-width: 420px; margin-top: 6px; }
+.word-feedback { font-weight: 800; min-height: 1.4em; margin: 4px 0 0; }
+.word-feedback.ok { color: var(--good); }
+.word-feedback.bad { color: var(--bad); }
+
+/* ---------- izbor igara ---------- */
+.quick-picks { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; justify-content: center; }
+.game-cards.compact { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.game-cards.compact .game-card { flex-direction: row; align-items: center; gap: 8px; padding: 10px 12px; opacity: .55; }
+.game-cards.compact .game-card.selected { opacity: 1; }
+.game-cards.compact .game-card.few { border-style: dashed; }
+.game-card .check { font-size: 20px; color: var(--accent); }
+.game-card .min { margin-left: auto; font-size: 12px; color: var(--muted); background: var(--bg); padding: 2px 8px; border-radius: 999px; }
+.game-card .game-badge { margin: 0; font-size: 17px; }
+.game-pick .btn { padding: 10px 14px; font-size: 15px; }
+
+/* ---------- igre sa pitanjima, glasanjem i crtanjem ---------- */
+.talk-live { max-width: 1200px; margin: 0 auto; text-align: center; min-height: calc(100dvh - 80px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.big-question { font-size: clamp(34px, 4.6vw, 62px); max-width: 1100px; }
+.answer-list { list-style: none; padding: 0; margin: 10px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(1000px, 100%); counter-reset: a; }
+.answer-list li { background: var(--card); border-radius: var(--radius); padding: 16px 20px; font-size: 26px; font-weight: 800; text-align: left; counter-increment: a; }
+.answer-list li::before { content: counter(a) ". "; color: var(--muted); }
+.answer-list.reveal li { display: flex; flex-direction: column; gap: 6px; font-size: 22px; }
+.answer-list.reveal li.truth { background: #173a2a; border: 3px solid var(--good); }
+.answer-list .answer-meta { font-size: 15px; font-weight: 600; color: var(--muted); }
+.groups { display: flex; flex-direction: column; gap: 10px; width: min(900px, 100%); margin: 12px 0; }
+.group { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; background: var(--card); padding: 14px 22px; border-radius: var(--radius); font-size: 26px; font-weight: 800; animation: slide .4s backwards; animation-delay: calc(var(--i) * 140ms); }
+.group.top { background: #173a2a; border: 3px solid var(--good); }
+.group.sheep { background: #3a0f1c; border: 3px solid var(--bad); }
+.group-text { text-align: left; }
+.sheep-title, .who-title { font-size: 40px; margin-top: 10px; }
+.bars { display: flex; flex-direction: column; gap: 10px; width: min(900px, 100%); margin: 14px 0; }
+.bar-row { display: grid; grid-template-columns: 50px 160px 1fr 40px; gap: 12px; align-items: center; font-size: 24px; font-weight: 800; animation: slide .4s backwards; animation-delay: calc(var(--i) * 140ms); }
+.bar-row .avatar { font-size: 38px; }
+.bar-row .name { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 26px; background: var(--bg-2); border-radius: 13px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent); border-radius: 13px; animation: grow 1s ease-out; transform-origin: left; }
+.bar-row.win .bar span { background: var(--hot); }
+@keyframes grow { from { transform: scaleX(0); } }
+.answer-big { font-size: 40px; font-weight: 900; }
+.answer-big b, .accent { color: var(--accent); }
+.hot { color: var(--hot); }
+.num-line { margin-top: 0; }
+.sym-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+.sym-row .sym { font-size: 34px; width: 54px; height: 60px; display: grid; place-items: center; background: var(--card); border-radius: 12px; }
+.sym-row.big .sym { font-size: 84px; width: 120px; height: 130px; border-radius: 20px; animation: pop .4s backwards; }
+.sym-row.slots .sym { font-size: 26px; width: 40px; height: 46px; }
+.seq-small span { font-size: 22px; padding: 0 2px; }
+.seq-small .bad { opacity: .35; }
+.sym-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 380px; }
+.sym-btn { font-size: 38px; aspect-ratio: 1; border: 0; border-radius: 16px; background: var(--card); cursor: pointer; touch-action: manipulation; }
+.talk-phone { background: #16202f; justify-content: flex-start; padding-top: max(18px, env(safe-area-inset-top)); gap: 10px; overflow-y: auto; }
+.talk-phone.my-turn { background: #173a2a; }
+.talk-phone.evil { background: #3a0f1c; }
+.game-form { display: flex; gap: 8px; width: 100%; max-width: 440px; }
+.game-form input { font-size: 20px; }
+.choice-list { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; }
+.choice { text-align: left; padding: 16px 18px; border-radius: 16px; border: 2px solid var(--line); background: var(--card); color: var(--text); font: 800 19px var(--font); cursor: pointer; }
+.secret-word { font-size: 34px; font-weight: 900; color: var(--accent); letter-spacing: 1px; background: var(--bg-2); padding: 8px 18px; border-radius: 14px; }
+.ok-text { color: var(--good); }
+.draw-live { display: grid; grid-template-columns: 1fr 640px; gap: 30px; align-items: center; max-width: 1300px; margin: 0 auto; min-height: calc(100dvh - 80px); }
+.draw-side { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.draw-side .hint { font-size: 44px; font-weight: 900; letter-spacing: 6px; color: var(--accent); }
+.guess-feed { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; font-size: 22px; }
+.guess-feed li { background: var(--bg-2); padding: 6px 14px; border-radius: 12px; }
+.guess-feed li.ok { background: #173a2a; }
+.drawing { display: block; border-radius: 18px; background: #fffdf7; }
+.drawing.tv { width: 640px; height: 640px; }
+.drawing.phone { width: min(78vw, 46dvh); height: auto; aspect-ratio: 1; }
+.draw-phone { background: #16202f; justify-content: flex-start; gap: 8px; padding-top: max(14px, env(safe-area-inset-top)); }
+#draw-canvas { width: min(92vw, 56dvh); height: auto; aspect-ratio: 1; border-radius: 16px; touch-action: none; background: #fffdf7; }
+.palette { display: flex; gap: 8px; align-items: center; }
+.swatch { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff3; cursor: pointer; }
+.swatch.on { border-color: var(--accent); transform: scale(1.15); }
+@media (max-width: 820px) { .answer-list { grid-template-columns: 1fr; } .draw-live { grid-template-columns: 1fr; } }
+
+/* ---------- početna ---------- */
+.home-actions { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.home-btn { font-size: 24px; padding: 22px 28px; }
+.mode-cards { display: grid; gap: 14px; margin: 6px 0 16px; }
+.mode-card {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
+  padding: 18px 20px; border-radius: var(--radius); background: var(--card); border: 3px solid var(--line);
+  color: var(--text); text-decoration: none;
+}
+.mode-card.recommended { border-color: var(--accent); }
+.mode-card b { font-size: 22px; }
+.mode-card span { color: var(--muted); }
+.mode-emoji { font-size: 40px; color: inherit !important; }
+.mode-card .badge { position: absolute; top: 12px; right: 14px; background: var(--accent); color: var(--accent-ink) !important; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+.join-code { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+.join-code input { font-size: 44px; letter-spacing: 14px; text-align: center; text-transform: uppercase; padding: 14px; }
+.home-card .link { margin-top: 4px; }
+@media (min-width: 720px) { .mode-cards { grid-template-columns: 1fr 1fr; } .home-card { width: min(640px, 100%); } }
+/* paleta mora da stane i na uzak telefon */
+.palette { flex-wrap: wrap; justify-content: center; max-width: 100%; gap: 6px; }
+.palette .swatch { width: 32px; height: 32px; }
+.palette .btn { padding: 6px 12px; }
+
+/* niski telefoni (npr. iPhone SE) u online sobi: tabla gore zauzima mesto */
+@media (max-height: 700px) {
+  body.player.online .bomb-holder-phone { padding-top: 8px; }
+  body.player.online .bomb-banner { margin-bottom: 6px; font-size: 18px; }
+  body.player.online .bomb-task { gap: 10px; }
+  body.player.online .bomb-task h2 { font-size: 22px; margin: 0; }
+  body.player.online .tap-bomb { width: 150px; height: 150px; font-size: 76px; }
+  body.player.online .wire { height: 36px; }
+  body.player.online .wires { gap: 10px; }
+  body.player.online .option { padding: 14px 0; font-size: 28px; }
+  body.player.online .math { font-size: 40px !important; }
+  body.player.online .throw-target { padding: 10px 6px; }
+  body.player.online .throw-target .avatar { font-size: 34px; }
+}

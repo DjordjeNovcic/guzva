@@ -49,6 +49,8 @@ export function startPlayer(app, code) {
     }
     if (type === 'full') { error = 'Soba je puna (max 10 igrača).'; joining = false; clearInterval(retry); render(); }
     if (type === 'closed') { hostGone = true; render(); }
+    // Privatne poruke samo za ovaj telefon (npr. tajna uloga u Sabotëru).
+    if (!['state', 'full', 'closed'].includes(type) && state?.gameId) GAMES[state.gameId].onPrivate?.(pc, type, payload);
   });
 
   function join() {
@@ -196,9 +198,9 @@ export function startPlayer(app, code) {
         <p>Gledaj u glavni ekran. U sobi: <b>${active}</b></p>
         ${picker}
         ${isVip
-          ? (active >= 2
+          ? (active >= (game.min ?? 2)
             ? '<button class="btn primary big" data-action="start">Svi su tu, kreni! ▶</button>'
-            : '<p class="muted">Čekamo bar još jednog igrača…</p>')
+            : `<p class="muted">${game.name}: treba bar ${game.min ?? 2} igrača…</p>`)
           : `<p class="muted">${esc(vip?.name ?? 'Prvi igrač')} pokreće igru 👑</p>`}
         <form id="penalty-form" class="penalty-form" autocomplete="off">
           <label for="penalty">🎡 Dodaj kaznu za točak</label>

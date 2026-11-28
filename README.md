@@ -46,6 +46,13 @@ Party igre za društvo. Laptop ili TV je **glavni ekran**, a telefoni su **kontr
   - Timovi se mešaju svake runde. Tim sa manje igrača nije u nepovoljnijem položaju, jer se snaga deli brojem igrača.
   - Pobednički tim dobija +3 svako, a 💪 najjače ruke runde +2.
   - Igraju se 3 runde po 20 s, a pobeda je i nokautom, kad se mašna izvuče do kraja.
+- **🕵️ Sabotër** (bar 3 igrača): svake runde jedan igrač je tajni sabotër, a uloga mu stiže privatno na telefon.
+  - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
+  - Sabotër za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
+  - Posle zadataka svi glasaju ko je sabotër.
+  - Poeni: tačan odgovor +1, pogodiš sabotera +2. Sabotër dobija +1 po sabotaži i +3 ako se izvuče.
+  - Da se sabotër ne bi odao: TV ne pokazuje ko je odgovorio, brojač sabotaža se vidi tek na kraju, a i sam TV ponekad nasumično sabotira nekoga (često baš sabotera). Telefon sabotera izgleda isto kao ostali.
+  - Igra ima onoliko rundi koliko ima igrača (najviše 4), a svako je sabotër najviše jednom.
 - **Kraj igre**: postolje sa poenima, pa nova partija ili povratak u sobu.
 - **🎡 Točak kazne**: na kraju igre poslednji vrti točak. Pokreće ga glavni ekran ili prvi igrač sa telefona.
   - Kazne može da upiše društvo sa telefona, u sobi pre igre. Ostatak točka (8 polja) dopunjuju podrazumevane: „Imitiraj nekog iz sobe…“, „10 čučnjeva, odmah!“…
@@ -74,6 +81,7 @@ node tests/clock.cjs http://localhost:4180 [folder-za-slike]   # Unutrašnji sat
 node tests/duel.cjs http://localhost:4180 [folder-za-slike]    # Dvoboj, jedan bot senzorom, dva prstom, jedan se trgne
 node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan miran prst, jedan mrdne, jedan protrese senzor
 node tests/rope.cjs http://localhost:4180 [folder-za-slike]    # Konopac + Točak kazne (i upis kazne usred osvežavanja)
+node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Sabotër, provera da TV otkriva pravog sabotera
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
@@ -94,6 +102,7 @@ js/games/clock.js   ⏱️ Unutrašnji sat
 js/games/duel.js    🤠 Dvoboj
 js/games/statue.js  🗿 Statua
 js/games/rope.js    🪢 Konopac
+js/games/sabotage.js 🕵️ Sabotër
 js/wheel.js         🎡 Točak kazne
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)
 ```
@@ -105,4 +114,4 @@ Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMe
 1. Firebase Realtime Database, da telefoni stvarno mogu da uđu preko QR koda.
 2. Hosting na GitHub Pages.
 3. Doterivanje na pravim telefonima: osetljivost Statue, nagib u Dvoboju, brzina Konopca.
-4. Još igara: 🕵️ Sabotër…
+4. Još igara?

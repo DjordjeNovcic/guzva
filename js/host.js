@@ -26,6 +26,7 @@ export function startHost(app, { speed = 1 } = {}) {
     broadcast,
     sound,
     finish,
+    sendTo: (id, type, payload) => net.send(type, payload, id),
     after(ms, fn) { timers.push(setTimeout(fn, ms * speed)); },
     clearTimers() { timers.forEach(clearTimeout); timers = []; },
     player: (id) => state.players.find((p) => p.id === id),
@@ -47,8 +48,10 @@ export function startHost(app, { speed = 1 } = {}) {
     render();
   }
 
+  const minFor = (gameId) => GAMES[gameId]?.meta.min ?? MIN_PLAYERS;
+
   function startGame() {
-    if (ctx.activePlayers().length < MIN_PLAYERS) return;
+    if (ctx.activePlayers().length < minFor(state.gameId)) return;
     ctx.clearTimers();
     unlockAudio();
     state.players.forEach((p) => { p.score = 0; });
@@ -292,8 +295,8 @@ export function startHost(app, { speed = 1 } = {}) {
 
           <p class="muted penalty-count">🎡 Kazni za točak: <b>${state.penalties.length}</b> od društva + ${DEFAULT_PENALTIES.length} podrazumevanih · upisuju se sa telefona</p>
 
-          <button class="btn primary big" data-action="start" ${active < MIN_PLAYERS ? 'disabled' : ''}>
-            ${active < MIN_PLAYERS ? `Treba bar ${MIN_PLAYERS} igrača` : 'Počni igru ▶'}
+          <button class="btn primary big" data-action="start" ${active < minFor(state.gameId) ? 'disabled' : ''}>
+            ${active < minFor(state.gameId) ? `Treba bar ${minFor(state.gameId)} igrača` : 'Počni igru ▶'}
           </button>
         </div>
       </section>`;

@@ -701,3 +701,41 @@ body.board-body .ready-strip { position: absolute; }
 /* ---------- zvuk ---------- */
 .sound-line { margin: 0 0 10px; }
 .sound-hint { display: inline-block; background: #4a1a3a; color: #ffd0e0; padding: 8px 16px; border-radius: 999px; font-weight: 700; animation: throb 1.6s infinite; }
+
+/* libela u Statui */
+.level { position: relative; width: 120px; height: 120px; border-radius: 50%; background: #0b1424; border: 3px solid #cfe7ff55; margin: 4px auto 8px; }
+.level-ring { position: absolute; inset: 38px; border-radius: 50%; border: 2px dashed #cfe7ff88; }
+.bubble { position: absolute; left: 44px; top: 44px; width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #7fd7ff 60%, #2f8fe0); transition: transform .06s linear; }
+.bubble.warn { background: radial-gradient(circle at 35% 35%, #fff, #ff9b9b 60%, #e04848); }
+
+/* ---------- najduža reč ---------- */
+.words-live {
+  max-width: 1250px; margin: 0 auto; text-align: center;
+  min-height: calc(100dvh - 80px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.letter-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 10px 0 18px; }
+.letter-row .tile {
+  width: 76px; height: 86px; display: grid; place-items: center;
+  background: #fff3d6; color: #2a1d00; border-radius: 14px; font-size: 48px; font-weight: 900;
+  box-shadow: 0 6px 0 #c9a35a;
+}
+.letter-row.small .tile { width: 46px; height: 52px; font-size: 28px; box-shadow: 0 4px 0 #c9a35a; }
+.word-timer { width: min(800px, 92%); height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; margin: 4px 0 16px; }
+.word-timer div { height: 100%; background: linear-gradient(90deg, var(--hot), var(--accent)); transform-origin: left; animation: drain linear forwards; }
+.word-found { letter-spacing: 2px; }
+.longest { font-size: 20px; margin-top: 10px; }
+.longest b { color: var(--accent); letter-spacing: 1px; }
+
+.words-phone { background: #1d1530; justify-content: flex-start; padding-top: max(16px, env(safe-area-inset-top)); gap: 8px; }
+.word-now { min-height: 52px; font-size: 34px; font-weight: 900; letter-spacing: 3px; color: var(--accent); word-break: break-all; }
+.phone-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; max-width: 420px; }
+.phone-tiles .tile {
+  aspect-ratio: 1; border: 0; border-radius: 12px; cursor: pointer; touch-action: manipulation;
+  background: #fff3d6; color: #2a1d00; font: 900 28px var(--font); box-shadow: 0 4px 0 #c9a35a;
+}
+.phone-tiles .tile.used { opacity: .25; transform: translateY(3px); box-shadow: none; }
+.word-actions { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; width: 100%; max-width: 420px; margin-top: 6px; }
+.word-feedback { font-weight: 800; min-height: 1.4em; margin: 4px 0 0; }
+.word-feedback.ok { color: var(--good); }
+.word-feedback.bad { color: var(--bad); }

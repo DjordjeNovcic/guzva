@@ -9,7 +9,7 @@ Party igre za društvo. Igraju se na dva načina:
 
 **Spreman ✋**: pre svake igre, dok se čitaju pravila, svako stisne „Spreman“ na telefonu. Igra kreće tek kad su svi spremni, a na TV-u se vidi ko još čeka. Prvi igrač može da je pokrene i ranije („Kreni bez čekanja“). (`?autoready` preskače čekanje; koristi se u probama.)
 
-**Žurka**: igre idu redom, jedna za drugom, počev od izabrane. Posle svake igre se vide poeni u toj igri i ukupni poeni, a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
+**Žurka**: igre idu jedna za drugom, **nasumičnim redom** (može da se izabere koja ide prva). Posle svake igre se vide poeni u toj igri i ukupni poeni, a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
 
 
 - **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
@@ -54,6 +54,11 @@ Party igre za društvo. Igraju se na dva načina:
   - Timovi se mešaju svake runde. Tim sa manje igrača nije u nepovoljnijem položaju, jer se snaga deli brojem igrača.
   - Pobednički tim dobija +3 svako, a 💪 najjače ruke runde +2.
   - Igraju se 3 runde po 20 s, a pobeda je i nokautom, kad se mašna izvuče do kraja.
+- **🔤 Najduža reč**: svi dobiju istih 13 slova, a u njima se krije bar jedna duga reč. Za 60 s složi što dužu pravu reč.
+  - Reč možeš da pošalješ više puta, a računa se najduža.
+  - Proverava je rečnik srpske latinice sa svim oblicima reči (`vendor/words-sr.txt`, oko 249.000 reči, iz `dictionary-sr-latn`, licenca u `vendor/words-sr.LICENSE.txt`).
+  - Poeni: koliko slova ima tvoja reč, a najduža u rundi dobija još +3.
+  - Na kraju runde se otkriva najduža moguća reč.
 - **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
   - Saboter za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
@@ -123,6 +128,7 @@ node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan m
 node tests/rope.cjs http://localhost:4180 [folder-za-slike]    # Konopac + Točak kazne (i upis kazne usred osvežavanja)
 node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Saboter, provera da TV otkriva pravog sabotera
 node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba bez TV-a: Refleks i Bomba, tabla na telefonima
+node tests/words.cjs http://localhost:4180 [folder-za-slike]   # Najduža reč: najduža moguća, kraća, izmišljena reč
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
 

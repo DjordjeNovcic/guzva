@@ -228,9 +228,13 @@ let mode = null; // 'sensor' | 'finger'
 let userPicked = false;
 let activePc = null;
 
-const NOISE = 0.35;      // m/s² — prirodno drhtanje ruke ne prosipa vodu
-const SPILL_RATE = 6;    // koliko „procenata“ po jedinici viška
-const ROT_SCALE = 1 / 90; // deg/s → ista skala
+// Osetljivost (sve je „procenata vode u sekundi“ po jedinici preko praga):
+const GYRO_FREE = 6;     // °/s okretanja koje se ne računa (prirodno drhtanje)
+const GYRO_RATE = 0.9;
+const TILT_FREE = 10;    // ° nagiba u odnosu na početni položaj koji se ne računa
+const TILT_RATE = 1.6;
+const JOLT_FREE = 0.6;   // m/s² trzaja koji se ne računa
+const JOLT_RATE = 12;
 const FINGER_NOISE = 1.5; // px
 const FINGER_RATE = 1.2;
 const GRACE = 1200;      // ms na početku runde kad se ne računa
@@ -245,14 +249,51 @@ function listen() {
     const first = !motion.ok;
     motion.ok = true;
     if (first && !userPicked && mode !== 'sensor') { mode = 'sensor'; activePc?.render(); }
+
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - (motion.t ?? now)) / 1000);
+    motion.t = now;
+
+    // Pravac gravitacije (ublažen) = kako je telefon nagnut.
+    const g = motion.grav;
+    motion.grav = g ? { x: g.x + (a.x - g.x) * 0.2, y: g.y + (a.y - g.y) * 0.2, z: g.z + (a.z - g.z) * 0.2 } : { x: a.x, y: a.y, z: a.z };
+    // Trzaj: ubrzanje bez gravitacije (ako ga telefon ne daje, razlika od ublaženog).
+    const lin = event.acceleration?.x != null ? event.acceleration
+      : { x: a.x - motion.grav.x, y: a.y - motion.grav.y, z: a.z - motion.grav.z };
+    const jolt = Math.hypot(lin.x ?? 0, lin.y ?? 0, lin.z ?? 0);
+    // Žiroskop: koliko brzo se telefon okreće (°/s).
     const r = event.rotationRate ?? {};
-    const prev = motion.last;
-    motion.last = { x: a.x, y: a.y, z: a.z };
-    if (mode !== 'sensor' || !prev || !activePc) return;
-    const jolt = Math.hypot(a.x - prev.x, a.y - prev.y, a.z - prev.z);
-    const spin = Math.hypot(r.alpha ?? 0, r.beta ?? 0, r.gamma ?? 0) * ROT_SCALE;
-    drain(activePc, Math.max(0, jolt + spin - NOISE) * SPILL_RATE);
+    const gyro = Math.hypot(r.alpha ?? 0, r.beta ?? 0, r.gamma ?? 0);
+    const tilt = motion.base ? angle(motion.grav, motion.base) : 0;
+    motion.tilt = tilt;
+
+    if (mode !== 'sensor' || !activePc) return;
+    const pc = activePc;
+    // Tokom početnog predaha samo pamtimo kako je telefon „mirno“ postavljen.
+    if (playing(pc) && performance.now() - pc.local.liveAt < GRACE) motion.base = { ...motion.grav };
+    paintLevel();
+    const amount = Math.max(0, gyro - GYRO_FREE) * GYRO_RATE
+      + Math.max(0, tilt - TILT_FREE) * TILT_RATE
+      + Math.max(0, jolt - JOLT_FREE) * JOLT_RATE;
+    drain(pc, amount * dt);
   });
+}
+
+function angle(u, v) {
+  const dot = u.x * v.x + u.y * v.y + u.z * v.z;
+  const len = Math.hypot(u.x, u.y, u.z) * Math.hypot(v.x, v.y, v.z) || 1;
+  return (Math.acos(Math.max(-1, Math.min(1, dot / len))) * 180) / Math.PI;
+}
+
+// Libela: mehurić beži od centra koliko je telefon nagnut u odnosu na početak.
+function paintLevel() {
+  const bubble = document.getElementById('bubble');
+  if (!bubble || !motion.grav) return;
+  const base = motion.base ?? motion.grav;
+  const dx = Math.max(-1, Math.min(1, (motion.grav.x - base.x) / 4));
+  const dy = Math.max(-1, Math.min(1, (base.y - motion.grav.y) / 4));
+  bubble.style.transform = `translate(${dx * 44}px, ${dy * 44}px)`;
+  bubble.classList.toggle('warn', (motion.tilt ?? 0) > TILT_FREE);
 }
 
 function askPermission(pc) {
@@ -325,6 +366,7 @@ export function renderPlayer(pc) {
     local.spilled = false;
     local.liveAt = null;
     local.sentLevel = 100;
+    motion.base = null;
   }
 
   if (g.step === 'intro') {
@@ -387,7 +429,7 @@ export function renderPlayer(pc) {
       ${cup(local.level, true)}
       ${mode === 'finger'
         ? `<div class="finger-dot ${local.holding ? 'held' : ''}" data-statue="dot"></div><p class="muted">${local.holding ? 'Drži…' : 'STAVI PRST NA TAČKU!'}</p>`
-        : '<p class="muted">Drži mirno…</p>'}
+        : '<div class="level"><div class="level-ring"></div><div id="bubble" class="bubble"></div></div><p class="muted">Mehurić u krug — drži mirno…</p>'}
     </section>`;
 }
 

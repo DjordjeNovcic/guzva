@@ -146,6 +146,6 @@ Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMe
 
 ## Sledeće
 
-1. Popuniti `js/firebase-config.js` i uključiti GitHub Pages (vidi gore).
+1. Prva partija sa pravim telefonima.
 2. Doterivanje na pravim telefonima: osetljivost Statue, nagib u Dvoboju, brzina Konopca.
 3. Još igara?

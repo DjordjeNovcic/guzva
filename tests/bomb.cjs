@@ -5,8 +5,8 @@ const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
 const SHOTS = process.argv[3] || null;
-// GUZVA_NET=emu → probe idu preko Firebase emulatora umesto lokalnog kanala
-const FLAG = process.env.GUZVA_NET ? `&${process.env.GUZVA_NET}` : '';
+// Podrazumevano lokalno; GUZVA_NET=emu → preko Firebase emulatora
+const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
 const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 'yellow' };
 
 (async () => {

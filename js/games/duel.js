@@ -7,6 +7,7 @@
 //  - senzor: telefon meri nagib (deviceorientation, beta < −45° = u futroli, > −25° = izvučen)
 //  - prst: drži prst na ekranu = u futroli, pusti = izvučen (kad nema senzora ili dozvole)
 import { esc, shuffle } from '../ui.js';
+import { beep } from '../sound.js';
 
 export const meta = {
   id: 'duel',
@@ -393,7 +394,7 @@ export function renderPlayer(pc) {
         <section class="tap-zone intro">
           <div class="huge">${on ? on.avatar : '🍿'}</div>
           <h2>${on ? `Tvoja opklada: ${esc(on.name)}` : 'Gledaj dvoboj!'}</h2>
-          <p class="muted">Gledaj u TV 📺</p>
+          <p class="muted">${pc.state.online ? 'Gledaj tablu gore ⬆️' : 'Gledaj u TV 📺'}</p>
         </section>`;
     }
     return `
@@ -418,7 +419,7 @@ export function renderPlayer(pc) {
       <section class="tap-zone done ${local.drew.early ? 'out' : 'ok'}">
         <div class="huge">${local.drew.early ? '💀' : '💨'}</div>
         <h2>${local.drew.early ? 'Prerano!' : `${local.drew.ms} ms`}</h2>
-        <p>${local.drew.early ? 'Trgao/la si se pre PUC!' : 'Pucao/la si! Gledaj TV…'}</p>
+        <p>${local.drew.early ? 'Trgao/la si se pre PUC!' : pc.state.online ? 'Pucao/la si! Gledaj tablu gore…' : 'Pucao/la si! Gledaj TV…'}</p>
       </section>`;
   }
 
@@ -428,6 +429,12 @@ export function renderPlayer(pc) {
       local.goSeq = s.seq;
       local.goAt = performance.now();
       navigator.vibrate?.(120);
+    }
+    // Bez TV-a: telefon u „futroli“ sam pušta i lažne i pravi signal.
+    if (pc.state.online && local.soundSeq !== s.seq) {
+      local.soundSeq = s.seq;
+      if (s.kind === 'go') beep('bang');
+      if (s.kind === 'fake') beep('fake');
     }
     return `
       <section class="tap-zone duel-phone standoff signal-${s.kind} color-${s.kind === 'go' ? 'red' : 'none'}" data-duel-signal="${s.kind}">

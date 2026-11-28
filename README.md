@@ -1,6 +1,9 @@
 # Gužva!
 
-Party igre za društvo. Laptop ili TV je **glavni ekran**, a telefoni su **kontroleri**: uđeš preko QR koda ili šifre sobe i ne instaliraš ništa.
+Party igre za društvo. Igraju se na dva načina:
+
+- **📺 Sa TV-om**: laptop ili TV je **glavni ekran**, a telefoni su **kontroleri**. Uđeš preko QR koda ili šifre sobe i ne instaliraš ništa.
+- **🌍 Online (bez TV-a)**: svako igra sa svog telefona, gde god da je. Na vrhu svakog telefona je umanjena „TV“ tabla, a ispod nje su tvoja dugmad. Telefon onoga ko napravi sobu ujedno vodi igru. Uz igru idite u glasovni poziv, da se čujete.
 
 ## Šta radi
 
@@ -58,6 +61,14 @@ Party igre za društvo. Laptop ili TV je **glavni ekran**, a telefoni su **kontr
   - Kazne može da upiše društvo sa telefona, u sobi pre igre. Ostatak točka (8 polja) dopunjuju podrazumevane: „Imitiraj nekog iz sobe…“, „10 čučnjeva, odmah!“…
   - Žrtva dobija kaznu i na svoj telefon.
 
+## Online soba (bez TV-a)
+
+- Na početnoj klikni **🌍 Online soba**, upiši ime, pa **📤 Pozovi društvo** pošalje link (ili kopira link na računaru).
+- Ostali uđu preko linka ili šifre.
+- Telefon onoga ko je napravio sobu vodi igru: dok traje partija, ne sme da ga zaključa niti da izađe iz browsera. Ekran se ne gasi sam (Wake Lock), gde browser to dozvoljava.
+- U Dvoboju telefon u „futroli“ sam pušta zvuk za lažne signale i za PUC!
+- Tehnički: glavni ekran radi nevidljivo na kreatorovom telefonu i uz stanje šalje i HTML svoje table (`board`). Ostali telefoni tu tablu prikazuju u umanjenom iframe-u širine 1280 px.
+
 ## Pokretanje
 
 ```bash
@@ -107,6 +118,7 @@ node tests/duel.cjs http://localhost:4180 [folder-za-slike]    # Dvoboj, jedan b
 node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan miran prst, jedan mrdne, jedan protrese senzor
 node tests/rope.cjs http://localhost:4180 [folder-za-slike]    # Konopac + Točak kazne (i upis kazne usred osvežavanja)
 node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Sabotër, provera da TV otkriva pravog sabotera
+node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba bez TV-a: Refleks i Bomba, tabla na telefonima
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
@@ -122,7 +134,8 @@ GUZVA_NET=emu node tests/play.cjs http://localhost:4180
 
 ```
 index.html          jedna stranica, sama prepozna da li je glavni ekran ili telefon
-js/main.js          početna stranica i usmeravanje (?host / ?room=ABCD)
+js/main.js          početna stranica i usmeravanje (?host / ?online / ?room=ABCD)
+js/sound.js         kratki zvuci na telefonu (online režim)
 js/net.js           mrežni sloj: Firebase ili lokalni (isti interfejs)
 js/firebase-config.js  ovde ide Firebase config
 js/host.js          glavni ekran: soba, igrači, poeni, kraj igre, zvuk

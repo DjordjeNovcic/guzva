@@ -637,3 +637,24 @@ body.player.in-game { overscroll-behavior: none; }
 .power.on { border-color: var(--hot); background: #4a1a3a; }
 .throw-target.dim { opacity: .4; }
 .join-url { font-weight: 800; color: var(--text); word-break: break-all; }
+
+/* ---------- online režim (bez TV-a) ---------- */
+.mode-hint { color: var(--muted); font-size: 14px; margin: 8px 0 18px; }
+.online-btn { border-color: var(--accent); }
+.board-wrap {
+  position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 5;
+  overflow: hidden; border-radius: 0 0 18px 18px;
+  box-shadow: 0 6px 24px #0008; background: var(--bg);
+}
+.board { width: 1280px; height: 720px; border: 0; transform-origin: 0 0; pointer-events: none; display: block; }
+body.board-body { background: var(--bg); min-height: 720px; overflow: hidden; }
+body.board-body #app { padding: 24px 40px; min-height: 720px; }
+body.player.online #app { padding-top: calc(var(--board-h, 0px) + 12px); }
+body.player.online.in-game #app { padding-top: var(--board-h, 0px); }
+body.player.online .tap-zone { height: calc(100dvh - var(--board-h, 0px)); }
+body.player.online .huge { font-size: clamp(48px, 12vw, 90px); }
+.online-title { font-size: 30px; text-align: center; }
+.invite { background: var(--bg-2); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.invite p { margin: 0; }
+.invite-code { font-size: 44px; font-weight: 900; letter-spacing: 10px; color: var(--accent); }
+.toast { color: var(--good); font-weight: 700; word-break: break-all; }

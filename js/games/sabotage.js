@@ -401,7 +401,7 @@ export function renderPlayer(pc) {
     }
     return `
       <section class="tap-zone sab-phone tasks fx-${fx ?? 'none'}">
-        <p class="muted">Zadatak ${t.n}/${t.total} · gledaj TV ⬆️</p>
+        <p class="muted">Zadatak ${t.n}/${t.total} · ${pc.state.online ? 'boja piše gore na tabli' : 'gledaj TV'} ⬆️</p>
         <div class="color-grid">
           ${local.order.map((c) => `<button class="color-btn c-${c}" data-sab="ans" data-v="${c}" aria-label="${c}"></button>`).join('')}
         </div>

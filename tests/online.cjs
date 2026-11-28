@@ -1,0 +1,111 @@
+// Automatska proba ONLINE sobe (bez TV-a): Đorđe pravi sobu sa telefona (njegov telefon vodi igru),
+// Mika i Žika ulaze šifrom. Igraju Refleks, pa Bombu, i proveravamo tablu na vrhu telefona.
+//   python3 -m http.server 4180 &
+//   node tests/online.cjs [http://localhost:4180] [folder-za-slike]
+const { chromium } = require('playwright');
+
+const BASE = process.argv[2] || 'http://localhost:4180';
+const SHOTS = process.argv[3] || null;
+// Podrazumevano lokalno; GUZVA_NET=emu → preko Firebase emulatora
+const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
+
+(async () => {
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  const watch = (page, label) => page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
+
+  // Đorđe pravi online sobu.
+  const creator = await context.newPage();
+  watch(creator, 'Đorđe');
+  await creator.goto(`${BASE}/?online${FLAG}&speed=0.5`);
+  await creator.fill('input[name=name]', 'Đorđe');
+  await creator.click('button[type=submit]');
+  await creator.waitForSelector('.invite-code');
+  const code = (await creator.locator('.invite-code').innerText()).trim();
+  console.log('online soba', code);
+
+  const players = [{ name: 'Đorđe', page: creator }];
+  for (const name of ['Mika', 'Žika']) {
+    const page = await context.newPage();
+    watch(page, name);
+    await page.goto(`${BASE}/?room=${code}${FLAG}`);
+    await page.fill('input[name=name]', name);
+    await page.click('button[type=submit]');
+    await page.waitForSelector('.center-card');
+    players.push({ name, page });
+  }
+
+  // Tabla na vrhu telefona mora da pokazuje sobu sa sva tri igrača.
+  const boardText = async (page) => page.frameLocator('iframe.board').locator('#app').innerText().catch(() => '');
+  await players[2].page.waitForFunction(() => {
+    const doc = document.querySelector('iframe.board')?.contentDocument;
+    return doc && doc.querySelectorAll('.player-chip:not(.ghost)').length === 3;
+  });
+  if (SHOTS) for (const p of players) await p.page.screenshot({ path: `${SHOTS}/o1-${p.name}.png` });
+
+  // --- Refleks (kreator pokreće) ---
+  await creator.click('[data-action=start]');
+  const reflex = async ({ page }, i) => {
+    for (let round = 1; round <= 5; round++) {
+      await page.waitForSelector(`.tap-zone .round-label:text-matches("Runda ${round}/5", "i")`, { timeout: 30000 });
+      await page.waitForSelector('.tap-zone.signal-go', { timeout: 30000 });
+      await page.waitForTimeout(i * 100);
+      await page.click('.tap-zone');
+      if (SHOTS && round === 2 && i === 1) await page.screenshot({ path: `${SHOTS}/o2-refleks.png` });
+      await page.waitForSelector('.tap-zone.result', { timeout: 30000 });
+      if (SHOTS && round === 2 && i === 0) await page.screenshot({ path: `${SHOTS}/o3-rezultat-runde.png` });
+    }
+  };
+  await Promise.all(players.map(reflex));
+  await creator.waitForSelector('.center-card [data-action=start]', { timeout: 30000 });
+  const finalBoard = await boardText(players[1].page);
+  if (!finalBoard.includes('Kraj igre')) errors.push(`tabla ne pokazuje kraj igre: ${finalBoard.slice(0, 80)}`);
+  if (SHOTS) await players[1].page.screenshot({ path: `${SHOTS}/o4-kraj.png` });
+
+  // --- Nazad u sobu, pa Bomba izabrana sa kreatorovog telefona ---
+  await creator.click('[data-action=lobby]');
+  await creator.click('[data-action=pick][data-game=bomb]');
+  await creator.waitForSelector('.game-pick .btn.primary[data-game=bomb]');
+  await creator.click('[data-action=start]');
+  let done = false;
+  const bomb = async ({ page }) => {
+    while (!done) {
+      try {
+        if (await page.locator('.bomb-holder-phone').count()) {
+          if (await page.locator('.wire').count()) {
+            const word = (await page.locator('.ink').innerText()).trim();
+            const color = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 'yellow' }[word];
+            await page.click(`.wire-${color}`);
+          } else if (await page.locator('.option').count()) {
+            const text = (await page.locator('.math').innerText()).replace('= ?', '').replace('−', '-');
+            await page.click(`.option:text-is("${Function(`return (${text})`)()}")`);
+          } else if (await page.locator('.tap-bomb').count()) {
+            const need = Number((await page.locator('.tap-bomb span').innerText()).split('/')[1]);
+            for (let k = 0; k < need; k++) await page.click('.tap-bomb');
+          } else if (await page.locator('.throw-target').count()) {
+            await page.locator('.throw-target').first().click();
+          }
+        }
+      } catch { /* */ }
+      await page.waitForTimeout(120);
+    }
+  };
+  const bombing = players.map(bomb);
+  await players[2].page.waitForFunction(() => document.querySelector('iframe.board')?.contentDocument?.querySelector('.bomb-live'), null, { timeout: 30000 });
+  if (SHOTS) {
+    await players[2].page.waitForTimeout(500);
+    await players[2].page.screenshot({ path: `${SHOTS}/o5-bomba.png` });
+  }
+  await creator.waitForFunction(() => document.querySelector('iframe.board')?.contentDocument?.querySelector('.final'), null, { timeout: 120000 });
+  done = true;
+  await Promise.all(bombing);
+
+  const podium = await players[1].page.frameLocator('iframe.board').locator('.podium-spot').allInnerTexts();
+  console.log('postolje (sa table na Mikinom telefonu):', podium.map((t) => t.replace(/\s+/g, ' ')).join(' | '));
+  if (podium.length !== 3) errors.push('tabla na kraju ne pokazuje postolje');
+
+  await browser.close();
+  if (errors.length) { console.error('GREŠKE:', errors); process.exit(1); }
+  console.log('OK ✅');
+})().catch((e) => { console.error(e); process.exit(1); });

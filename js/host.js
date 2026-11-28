@@ -8,8 +8,10 @@ const MAX_PLAYERS = 10;
 const MIN_PLAYERS = 2;
 const MAX_PENALTIES = 40;
 
-export function startHost(app, { speed = 1 } = {}) {
-  document.body.className = 'host';
+// online = glavni ekran bez TV-a: radi „u pozadini“ na telefonu onoga ko je napravio sobu,
+// a umesto na TV, svoju tablu šalje svim telefonima (polje `board` u stanju).
+export function startHost(app, { speed = 1, online = false } = {}) {
+  if (!online) document.body.className = 'host';
   const code = makeCode();
   const url = joinUrl(code, netFlags());
   const qr = qrSvg(url);
@@ -35,8 +37,11 @@ export function startHost(app, { speed = 1 } = {}) {
 
   function broadcast() {
     state.vip = state.players.find((p) => p.connected)?.id ?? null;
+    const board = boardHtml();
     net.send('state', {
       code,
+      online,
+      board: online ? board : undefined,
       phase: state.phase,
       players: state.players,
       vip: state.vip,
@@ -45,7 +50,7 @@ export function startHost(app, { speed = 1 } = {}) {
       wheel: state.wheel,
       penaltyCount: state.penalties.length,
     });
-    render();
+    render(board);
   }
 
   const minFor = (gameId) => GAMES[gameId]?.meta.min ?? MIN_PLAYERS;
@@ -187,6 +192,7 @@ export function startHost(app, { speed = 1 } = {}) {
   }
 
   function sound(kind, opts = {}) {
+    if (online) return; // bez TV-a zvuk pušta svaki telefon za sebe
     if (!audio) return;
     const tones = {
       join: [[660, 0.07], [990, 0.09]],
@@ -240,13 +246,15 @@ export function startHost(app, { speed = 1 } = {}) {
   }
 
   // --- prikaz ---------------------------------------------------------------
-  function render() {
-    if (state.phase === 'lobby') app.innerHTML = renderLobby();
-    else if (state.phase === 'game') app.innerHTML = GAMES[state.gameId].renderHost(ctx);
-    else {
-      app.innerHTML = renderFinal();
-      if (state.wheel) animateWheel();
-    }
+  function boardHtml() {
+    if (state.phase === 'lobby') return renderLobby();
+    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx);
+    return renderFinal();
+  }
+
+  function render(html = boardHtml()) {
+    app.innerHTML = html;
+    if (state.phase === 'final' && state.wheel && !online) animateWheel();
   }
 
   function renderLobby() {
@@ -341,4 +349,5 @@ export function startHost(app, { speed = 1 } = {}) {
   }
 
   render();
+  return code;
 }

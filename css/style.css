@@ -398,3 +398,50 @@ body.player.in-game { overscroll-behavior: none; }
 }
 .chicken-phone:active .cash-btn { transform: translateY(6px); box-shadow: 0 4px 0 #148a4a; }
 .pts-big small { font-size: 18px; color: var(--muted); }
+
+/* ---------- unutrašnji sat ---------- */
+.clock-live {
+  max-width: 1200px; margin: 0 auto; text-align: center;
+  min-height: calc(100dvh - 80px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.clock-goal-label { font-size: 24px; color: var(--muted); margin: 0; }
+.clock-goal-label b { color: var(--accent); }
+.clock-goal { font-size: clamp(72px, 13vw, 170px); font-weight: 900; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.05; margin-bottom: 16px; }
+.tv-clock {
+  font-size: clamp(80px, 15vw, 200px); font-weight: 900; font-variant-numeric: tabular-nums;
+  line-height: 1.05; margin: 8px 0 12px; min-width: 6ch;
+  transition: color .3s, filter .3s;
+}
+.hidden-clock { color: #4c4270; filter: blur(2px); }
+
+.timeline { position: relative; width: min(900px, 100%); height: 150px; margin: 8px 0 18px; }
+.timeline .axis { position: absolute; left: 0; right: 0; top: 104px; height: 4px; background: var(--line); border-radius: 2px; }
+.timeline .target-line { position: absolute; left: 50%; top: 0; bottom: 30px; width: 3px; margin-left: -1.5px; background: var(--accent); }
+.timeline .target-line span { position: absolute; bottom: -30px; left: 50%; transform: translateX(-50%); font-size: 22px; }
+.timeline .edge { position: absolute; top: 116px; color: var(--muted); font-size: 14px; }
+.timeline .edge.left { left: 0; }
+.timeline .edge.right { right: 0; }
+.timeline .mark {
+  position: absolute; top: calc(var(--row) * 28px + 6px); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  animation: drop .5s cubic-bezier(.2, 1.6, .4, 1) backwards;
+}
+.timeline .mark .avatar { font-size: 34px; line-height: 1; }
+.timeline .mark .t { font-size: 13px; font-weight: 800; background: var(--card); padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+.timeline .mark.best .t { background: var(--accent); color: var(--accent-ink); }
+.timeline .mark.off { opacity: .6; }
+@keyframes drop { from { transform: translate(-50%, -30px); opacity: 0; } }
+.result-row small { font-size: 15px; }
+
+.clock-phone { background: #102233; }
+.clock-phone.ready { background: transparent; }
+.clock-phone .clock-goal { font-size: clamp(56px, 18vw, 96px); }
+.p-clock { font-size: clamp(64px, 22vw, 120px); font-weight: 900; font-variant-numeric: tabular-nums; margin: 18px 0 30px; }
+.p-clock.hidden-clock { filter: none; }
+.stop-btn {
+  width: min(320px, 90%); padding: 34px 0; border-radius: 28px;
+  background: var(--bad); color: #fff; font-size: 38px; font-weight: 900;
+  box-shadow: 0 10px 0 #a32a2a;
+}
+.clock-phone:active .stop-btn { transform: translateY(6px); box-shadow: 0 4px 0 #a32a2a; }

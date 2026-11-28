@@ -10,13 +10,14 @@ const MAX_PENALTIES = 40;
 
 // online = glavni ekran bez TV-a: radi „u pozadini“ na telefonu onoga ko je napravio sobu,
 // a umesto na TV, svoju tablu šalje svim telefonima (polje `board` u stanju).
-export function startHost(app, { speed = 1, online = false } = {}) {
+// only = igra se samo izabrana igra (za probe); inače žurka ide redom kroz sve igre.
+export function startHost(app, { speed = 1, online = false, only = false } = {}) {
   if (!online) document.body.className = 'host';
   const code = makeCode();
   const url = joinUrl(code, netFlags());
   const qr = qrSvg(url);
   const net = connect(code, 'host');
-  const state = { code, phase: 'lobby', players: [], vip: null, gameId: 'reflex', game: null, penalties: [], wheel: null };
+  const state = { code, phase: 'lobby', players: [], vip: null, gameId: 'reflex', game: null, penalties: [], wheel: null, party: null };
   const lastSeen = new Map();
   const shown = new Set(); // ko je već prikazan u sobi (animacija samo za nove)
   let timers = [];
@@ -48,6 +49,7 @@ export function startHost(app, { speed = 1, online = false } = {}) {
       gameId: state.gameId,
       game: state.game,
       wheel: state.wheel,
+      party: state.party,
       penaltyCount: state.penalties.length,
     });
     render(board);
@@ -55,10 +57,27 @@ export function startHost(app, { speed = 1, online = false } = {}) {
 
   const minFor = (gameId) => GAMES[gameId]?.meta.min ?? MIN_PLAYERS;
 
-  function startGame() {
-    if (ctx.activePlayers().length < minFor(state.gameId)) return;
-    ctx.clearTimers();
+  // Žurka: igre idu redom jedna za drugom (od izabrane), poeni se sabiraju,
+  // a na kraju je ukupni pobednik i Točak kazne.
+  const NEXT_IN = 12000;
+
+  function startParty() {
+    if (state.phase !== 'lobby' || ctx.activePlayers().length < MIN_PLAYERS) return;
+    const from = GAME_ORDER.indexOf(state.gameId);
+    const order = only ? [state.gameId] : [...GAME_ORDER.slice(from), ...GAME_ORDER.slice(0, from)];
+    state.party = { queue: order, index: 0, done: false };
+    state.players.forEach((p) => { p.total = 0; });
     unlockAudio();
+    startGame();
+  }
+
+  function startGame() {
+    const party = state.party;
+    // Preskoči igre za koje nema dovoljno igrača (npr. Sabotër traži 3).
+    while (party.index < party.queue.length && ctx.activePlayers().length < minFor(party.queue[party.index])) party.index += 1;
+    if (party.index >= party.queue.length) return endParty();
+    ctx.clearTimers();
+    state.gameId = party.queue[party.index];
     state.players.forEach((p) => { p.score = 0; });
     state.wheel = null;
     state.phase = 'game';
@@ -67,8 +86,32 @@ export function startHost(app, { speed = 1, online = false } = {}) {
 
   function finish() {
     ctx.clearTimers();
+    state.players.forEach((p) => { p.total = (p.total ?? 0) + p.score; });
     state.phase = 'final';
+    const party = state.party;
+    const more = party.queue.slice(party.index + 1).some((gid) => ctx.activePlayers().length >= minFor(gid));
+    if (more) {
+      party.next = party.queue.slice(party.index + 1).find((gid) => ctx.activePlayers().length >= minFor(gid));
+      ctx.after(NEXT_IN, nextGame);
+    } else {
+      party.done = true;
+      party.next = null;
+    }
     sound('end');
+    broadcast();
+  }
+
+  function nextGame() {
+    if (state.phase !== 'final' || !state.party || state.party.done) return;
+    state.party.index += 1;
+    startGame();
+  }
+
+  function endParty() {
+    ctx.clearTimers();
+    state.phase = 'final';
+    state.party.done = true;
+    state.party.next = null;
     broadcast();
   }
 
@@ -79,12 +122,14 @@ export function startHost(app, { speed = 1, online = false } = {}) {
   }
 
   function spinWheel() {
-    if (state.phase !== 'final' || (state.wheel && !state.wheel.done)) return;
+    if (state.phase !== 'final' || !state.party?.done || (state.wheel && !state.wheel.done)) return;
     const players = ctx.activePlayers();
     if (!players.length) return;
     unlockAudio();
     ctx.clearTimers();
-    state.wheel = makeSpin(players, state.penalties.map((p) => p.text), (state.wheel?.seq ?? 0) + 1);
+    // Na kraju žurke točak vrti onaj sa najmanje UKUPNIH poena.
+    const byTotal = players.map((p) => ({ ...p, score: p.total ?? p.score }));
+    state.wheel = makeSpin(byTotal, state.penalties.map((p) => p.text), (state.wheel?.seq ?? 0) + 1);
     broadcast();
     // Škljocanje koje usporava, pa otkrivanje.
     let t = 0;
@@ -102,6 +147,7 @@ export function startHost(app, { speed = 1, online = false } = {}) {
   function toLobby() {
     ctx.clearTimers();
     state.wheel = null;
+    state.party = null;
     state.phase = 'lobby';
     state.game = null;
     state.players = state.players.filter((p) => p.connected);
@@ -119,7 +165,7 @@ export function startHost(app, { speed = 1, online = false } = {}) {
         const avatar = AVATARS.includes(payload.avatar) ? payload.avatar : AVATARS[0];
         if (!player) {
           if (state.players.length >= MAX_PLAYERS) return net.send('full', {}, from);
-          player = { id: from, name, avatar, score: 0, connected: true };
+          player = { id: from, name, avatar, score: 0, total: 0, connected: true };
           state.players.push(player);
           sound('join');
         }
@@ -135,10 +181,13 @@ export function startHost(app, { speed = 1, online = false } = {}) {
         else player.connected = false;
         return broadcast();
       case 'start':
-        if (from === state.vip && state.phase !== 'game') startGame();
+        if (from === state.vip) startParty();
+        return;
+      case 'next':
+        if (from === state.vip) nextGame();
         return;
       case 'lobby':
-        if (from === state.vip && state.phase === 'final') toLobby();
+        if (from === state.vip && state.phase === 'final' && state.party?.done) toLobby();
         return;
       case 'pick':
         if (from === state.vip && state.phase === 'lobby') pickGame(payload.game);
@@ -175,9 +224,10 @@ export function startHost(app, { speed = 1, online = false } = {}) {
   // --- dugmad na glavnom ekranu ---------------------------------------------
   app.addEventListener('click', (event) => {
     const action = event.target.closest('[data-action]')?.dataset.action;
-    if (action === 'start') startGame();
+    if (action === 'start') startParty();
+    if (action === 'next') nextGame();
     if (action === 'pick') pickGame(event.target.closest('[data-game]')?.dataset.game);
-    if (action === 'lobby') toLobby();
+    if (action === 'lobby' && state.party?.done) toLobby();
     if (action === 'spin') spinWheel();
     if (action === 'open-player') window.open(url, '_blank');
     if (action === 'copy') navigator.clipboard?.writeText(url);
@@ -290,7 +340,7 @@ export function startHost(app, { speed = 1, online = false } = {}) {
           <h2>Igrači <small>${state.players.length}/${MAX_PLAYERS}</small></h2>
           <ul class="player-grid">${slots}${empty}</ul>
 
-          <h2 class="games-title">Igra</h2>
+          <h2 class="games-title">${only ? 'Igra' : 'Prva igra'} <small class="muted">${only ? '' : '— posle nje idu redom sve ostale'}</small></h2>
           <div class="game-cards">
             ${GAME_ORDER.map((gid) => {
               const { meta } = GAMES[gid];
@@ -305,45 +355,76 @@ export function startHost(app, { speed = 1, online = false } = {}) {
 
           <p class="muted penalty-count">🎡 Kazni za točak: <b>${state.penalties.length}</b> od društva + ${DEFAULT_PENALTIES.length} podrazumevanih · upisuju se sa telefona</p>
 
-          <button class="btn primary big" data-action="start" ${active < minFor(state.gameId) ? 'disabled' : ''}>
-            ${active < minFor(state.gameId) ? `Treba bar ${minFor(state.gameId)} igrača` : 'Počni igru ▶'}
+          <button class="btn primary big" data-action="start" ${active < MIN_PLAYERS ? 'disabled' : ''}>
+            ${active < MIN_PLAYERS ? `Treba bar ${MIN_PLAYERS} igrača` : only ? 'Počni igru ▶' : `Počni žurku ▶ <small>(${GAMES[state.gameId].meta.emoji} pa redom sve igre)</small>`}
           </button>
         </div>
       </section>`;
   }
 
+  function podiumHtml(ranked, key) {
+    const podium = [ranked[1], ranked[0], ranked[2]].filter(Boolean);
+    const rest = ranked.slice(3);
+    return `
+      <div class="podium">
+        ${podium.map((p) => {
+          const place = ranked.indexOf(p) + 1;
+          return `
+            <div class="podium-spot place-${place}">
+              <span class="avatar">${p.avatar}</span>
+              <span class="name">${esc(p.name)}</span>
+              <span class="score">${p[key] ?? 0} p</span>
+              <div class="block">${place}</div>
+            </div>`;
+        }).join('')}
+      </div>
+      ${rest.length ? `<ol class="rest" start="4">${rest.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p[key] ?? 0} p</b></li>`).join('')}</ol>` : ''}`;
+  }
+
   function renderFinal() {
+    const party = state.party;
     if (state.wheel) {
       return `
         ${renderWheelHost(state.wheel, ctx.player)}
         <div class="actions wheel-actions ${state.wheel.done ? '' : 'hidden'}">
-          <button class="btn primary big" data-action="start">Još jednom 🔁</button>
-          <button class="btn big" data-action="lobby">Nazad u sobu</button>
+          <button class="btn big" data-action="lobby">Nova žurka 🎉</button>
         </div>`;
     }
+
+    // Kraj cele žurke: ukupni poeni.
+    if (party.done) {
+      const ranked = [...state.players].sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
+      return `
+        <section class="final">
+          <h1>🎉 Kraj žurke!</h1>
+          <p class="muted">Ukupno posle ${party.index + 1} ${party.index === 0 ? 'igre' : 'igara'}</p>
+          ${podiumHtml(ranked, 'total')}
+          <div class="actions">
+            <button class="btn primary big" data-action="spin">🎡 Točak kazne za poslednjeg</button>
+            <button class="btn big" data-action="lobby">Nova žurka 🎉</button>
+          </div>
+        </section>`;
+    }
+
+    // Kraj jedne igre: poeni u igri + ukupno, pa sledeća igra sama kreće.
+    const game = GAMES[state.gameId].meta;
+    const next = GAMES[party.next].meta;
     const ranked = [...state.players].sort((a, b) => b.score - a.score);
-    const podium = [ranked[1], ranked[0], ranked[2]].filter(Boolean);
-    const rest = ranked.slice(3);
+    const totals = [...state.players].sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
     return `
-      <section class="final">
-        <h1>🏆 Kraj igre!</h1>
-        <div class="podium">
-          ${podium.map((p) => {
-            const place = ranked.indexOf(p) + 1;
-            return `
-              <div class="podium-spot place-${place}">
-                <span class="avatar">${p.avatar}</span>
-                <span class="name">${esc(p.name)}</span>
-                <span class="score">${p.score} p</span>
-                <div class="block">${place}</div>
-              </div>`;
-          }).join('')}
+      <section class="final party-final">
+        <h1>${game.emoji} ${game.name} — gotovo!</h1>
+        <div class="final-split">
+          <div>${podiumHtml(ranked, 'score')}</div>
+          <div class="totals">
+            <h2>Ukupno <small>igra ${party.index + 1}/${party.queue.length}</small></h2>
+            <ol>${totals.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p.total ?? 0}</b></li>`).join('')}</ol>
+          </div>
         </div>
-        ${rest.length ? `<ol class="rest" start="4">${rest.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p.score} p</b></li>`).join('')}</ol>` : ''}
-        <button class="btn spin-btn" data-action="spin">🎡 Točak kazne za poslednjeg</button>
-        <div class="actions">
-          <button class="btn primary big" data-action="start">Još jednom 🔁</button>
-          <button class="btn big" data-action="lobby">Nazad u sobu</button>
+        <div class="next-up">
+          <span>Sledeća: <b>${next.emoji} ${next.name}</b></span>
+          <div class="countdown"><div style="animation-duration:${NEXT_IN * speed}ms"></div></div>
+          <button class="btn primary" data-action="next">Dalje ▶</button>
         </div>
       </section>`;
   }

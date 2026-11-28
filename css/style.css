@@ -658,3 +658,19 @@ body.player.online .huge { font-size: clamp(48px, 12vw, 90px); }
 .invite p { margin: 0; }
 .invite-code { font-size: 44px; font-weight: 900; letter-spacing: 10px; color: var(--accent); }
 .toast { color: var(--good); font-weight: 700; word-break: break-all; }
+
+/* ---------- žurka: igra za igrom ---------- */
+.final-split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 30px; align-items: end; width: min(1100px, 100%); }
+.totals { background: var(--card); border-radius: var(--radius); padding: 16px 22px; text-align: left; }
+.totals h2 { font-size: 26px; }
+.totals h2 small { color: var(--muted); font-size: 16px; }
+.totals ol { margin: 0; padding-left: 26px; font-size: 20px; font-weight: 700; line-height: 1.7; }
+.totals b { color: var(--accent); float: right; }
+.next-up { display: flex; align-items: center; gap: 18px; margin-top: 22px; font-size: 24px; background: var(--bg-2); padding: 12px 18px; border-radius: 999px; }
+.next-up b { color: var(--accent); }
+.countdown { width: 180px; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.countdown div { height: 100%; background: var(--accent); transform-origin: left; animation: drain linear forwards; }
+.next-phone { font-size: 18px; }
+.next-phone b { color: var(--accent); }
+.btn small { font-weight: 600; opacity: .75; font-size: 15px; }
+@media (max-width: 820px) { .final-split { grid-template-columns: 1fr; } .next-up { flex-wrap: wrap; justify-content: center; border-radius: 22px; } }

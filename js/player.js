@@ -116,6 +116,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'lobby') net.send('lobby');
     if (action === 'pick') net.send('pick', { game: target.dataset.game });
     if (action === 'spin') net.send('spin');
+    if (action === 'next') net.send('next');
     if (action === 'share') share();
   });
 
@@ -211,7 +212,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${picker}
         ${isVip
           ? (active >= (game.min ?? 2)
-            ? '<button class="btn primary big" data-action="start">Svi su tu, kreni! ▶</button>'
+            ? '<button class="btn primary big" data-action="start">Svi su tu, kreni žurku! ▶</button><p class="muted small">Igre idu redom, jedna za drugom, od izabrane.</p>'
             : `<p class="muted">${game.name}: treba bar ${game.min ?? 2} igrača…</p>`)
           : `<p class="muted">${esc(vip?.name ?? 'Prvi igrač')} pokreće igru 👑</p>`}
         <form id="penalty-form" class="penalty-form" autocomplete="off">
@@ -226,29 +227,45 @@ export function startPlayer(app, code, { creator = false } = {}) {
   }
 
   function renderFinal(me) {
-    const isVipNow = state.vip === id;
+    const isVip = state.vip === id;
+    const party = state.party ?? { done: true, index: 0, queue: [] };
+    const medalFor = (place) => ['🥇', '🥈', '🥉'][place - 1] ?? '🎉';
+
     if (state.wheel) {
       return `
         <section class="center-card wheel-phone ${state.wheel.victim === id ? 'victim' : ''}">
           ${renderWheelPlayer(state.wheel, id, state.players)}
-          ${isVipNow && state.wheel.done ? `
-            <button class="btn primary big" data-action="start">Još jednom 🔁</button>
-            <button class="btn" data-action="lobby">Nazad u sobu</button>` : ''}
+          ${isVip && state.wheel.done ? '<button class="btn primary big" data-action="lobby">Nova žurka 🎉</button>' : ''}
         </section>`;
     }
+
+    const totals = [...state.players].sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
+    const totalPlace = totals.findIndex((p) => p.id === id) + 1;
+
+    // Kraj cele žurke.
+    if (party.done) {
+      return `
+        <section class="center-card">
+          <div class="huge">${medalFor(totalPlace)}</div>
+          <h2>${totalPlace}. mesto na žurci!</h2>
+          <p>Ukupno: <b>${me?.total ?? 0}</b> poena</p>
+          ${isVip ? `
+            <button class="btn primary big" data-action="spin">🎡 Točak kazne</button>
+            <button class="btn" data-action="lobby">Nova žurka 🎉</button>` : '<p class="muted">Gledaj tablu — sledi Točak kazne? 😈</p>'}
+        </section>`;
+    }
+
+    // Kraj jedne igre — sledeća kreće sama.
     const ranked = [...state.players].sort((a, b) => b.score - a.score);
     const place = ranked.findIndex((p) => p.id === id) + 1;
-    const medal = ['🥇', '🥈', '🥉'][place - 1] ?? '🎉';
-    const isVip = state.vip === id;
+    const next = GAMES[party.next]?.meta;
     return `
       <section class="center-card">
-        <div class="huge">${medal}</div>
-        <h2>${place}. mesto</h2>
-        <p>${me?.score ?? 0} poena</p>
-        ${isVip ? `
-          <button class="btn primary big" data-action="start">Još jednom 🔁</button>
-          <button class="btn" data-action="spin">🎡 Točak kazne</button>
-          <button class="btn" data-action="lobby">Nazad u sobu</button>` : ''}
+        <div class="huge">${medalFor(place)}</div>
+        <h2>${place}. mesto u ovoj igri</h2>
+        <p>${me?.score ?? 0} poena · ukupno <b>${me?.total ?? 0}</b> (${totalPlace}. mesto)</p>
+        ${next ? `<p class="next-phone">Sledeća: <b>${next.emoji} ${next.name}</b></p>` : ''}
+        ${isVip ? '<button class="btn primary big" data-action="next">Dalje ▶</button>' : '<p class="muted">Kreće za par sekundi…</p>'}
       </section>`;
   }
 

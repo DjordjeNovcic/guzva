@@ -7,6 +7,9 @@ Party igre za društvo. Igraju se na dva načina:
 
 ## Šta radi
 
+**Žurka**: igre idu redom, jedna za drugom, počev od izabrane. Posle svake igre se vide poeni u toj igri i ukupni poeni, a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
+
+
 - **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
 - **Prvi igrač** (👑) može sa telefona da izabere igru, da je pokrene i da je pokrene ponovo. Igra može da se izabere i na glavnom ekranu.
 - **⚡ Refleks**: telefon je mračan, a kad pozeleni i piše **SAD!**, tapni što brže.
@@ -56,7 +59,6 @@ Party igre za društvo. Igraju se na dva načina:
   - Poeni: tačan odgovor +1, pogodiš sabotera +2. Sabotër dobija +1 po sabotaži i +3 ako se izvuče.
   - Da se sabotër ne bi odao: TV ne pokazuje ko je odgovorio, brojač sabotaža se vidi tek na kraju, a i sam TV ponekad nasumično sabotira nekoga (često baš sabotera). Telefon sabotera izgleda isto kao ostali.
   - Igra ima onoliko rundi koliko ima igrača (najviše 4), a svako je sabotër najviše jednom.
-- **Kraj igre**: postolje sa poenima, pa nova partija ili povratak u sobu.
 - **🎡 Točak kazne**: na kraju igre poslednji vrti točak. Pokreće ga glavni ekran ili prvi igrač sa telefona.
   - Kazne može da upiše društvo sa telefona, u sobi pre igre. Ostatak točka (8 polja) dopunjuju podrazumevane: „Imitiraj nekog iz sobe…“, „10 čučnjeva, odmah!“…
   - Žrtva dobija kaznu i na svoj telefon.

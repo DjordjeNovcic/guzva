@@ -18,7 +18,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   // Đorđe pravi online sobu.
   const creator = await context.newPage();
   watch(creator, 'Đorđe');
-  await creator.goto(`${BASE}/?online${FLAG}&speed=0.5`);
+  await creator.goto(`${BASE}/?online${FLAG}&only&speed=0.5`);
   await creator.fill('input[name=name]', 'Đorđe');
   await creator.click('button[type=submit]');
   await creator.waitForSelector('.invite-code');
@@ -58,9 +58,9 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
     }
   };
   await Promise.all(players.map(reflex));
-  await creator.waitForSelector('.center-card [data-action=start]', { timeout: 30000 });
+  await creator.waitForSelector('.center-card [data-action=lobby]', { timeout: 30000 });
   const finalBoard = await boardText(players[1].page);
-  if (!finalBoard.includes('Kraj igre')) errors.push(`tabla ne pokazuje kraj igre: ${finalBoard.slice(0, 80)}`);
+  if (!finalBoard.includes('Kraj žurke')) errors.push(`tabla ne pokazuje kraj igre: ${finalBoard.slice(0, 80)}`);
   if (SHOTS) await players[1].page.screenshot({ path: `${SHOTS}/o4-kraj.png` });
 
   // --- Nazad u sobu, pa Bomba izabrana sa kreatorovog telefona ---

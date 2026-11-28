@@ -1,0 +1,183 @@
+// Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
+import { connect } from './net.js';
+import { AVATARS, esc, store, uid } from './ui.js';
+import * as reflex from './games/reflex.js';
+
+const GAMES = { reflex };
+
+export function startPlayer(app, code) {
+  // Id po kartici (sessionStorage), da više kartica = više igrača.
+  let id = store.get('guzva:id', 'session');
+  if (!id) { id = uid(); store.set('guzva:id', id, 'session'); }
+
+  const net = connect(code, id);
+  const profile = {
+    name: store.get('guzva:name') ?? '',
+    avatar: store.get('guzva:avatar') ?? AVATARS[Math.floor(Math.random() * AVATARS.length)],
+  };
+  let state = null;
+  let joined = false;
+  let joining = false;
+  let error = '';
+  let hostGone = false;
+  let retry = null;
+  const local = {}; // stanje koje živi samo na telefonu (npr. trenutak signala)
+
+  const pc = {
+    id,
+    local,
+    get state() { return state; },
+    send: (type, payload) => net.send(type, payload),
+    render,
+  };
+
+  net.on(({ type, payload, from }) => {
+    if (from !== 'host') return;
+    if (type === 'state') {
+      state = payload;
+      hostGone = false;
+      const me = state.players.find((p) => p.id === id);
+      if (me && !joined) {
+        joined = true;
+        joining = false;
+        error = '';
+        clearInterval(retry);
+        store.set(`guzva:joined:${code}`, '1', 'session');
+      }
+      if (joined) render();
+    }
+    if (type === 'full') { error = 'Soba je puna (max 10 igrača).'; joining = false; clearInterval(retry); render(); }
+    if (type === 'closed') { hostGone = true; render(); }
+  });
+
+  function join() {
+    profile.name = profile.name.trim().slice(0, 14);
+    if (!profile.name) { error = 'Upiši ime 🙂'; return render(); }
+    store.set('guzva:name', profile.name);
+    store.set('guzva:avatar', profile.avatar);
+    joining = true;
+    error = '';
+    render();
+    const startedAt = Date.now();
+    const attempt = () => {
+      if (joined) return clearInterval(retry);
+      net.send('join', profile);
+      if (Date.now() - startedAt > 3000 && !error) {
+        error = `Soba ${code} nije pronađena. Da li je glavni ekran otvoren?`;
+        render();
+      }
+    };
+    clearInterval(retry);
+    retry = setInterval(attempt, 1500);
+    attempt();
+  }
+
+  // Javljamo se glavnom ekranu da smo još tu.
+  setInterval(() => { if (joined) net.send('ping'); }, 2000);
+  window.addEventListener('pagehide', () => { if (joined) net.send('leave'); });
+
+  // --- ulaz -----------------------------------------------------------------
+  app.addEventListener('input', (event) => {
+    if (event.target.name === 'name') profile.name = event.target.value;
+  });
+
+  app.addEventListener('submit', (event) => {
+    event.preventDefault();
+    join();
+  });
+
+  app.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-action]');
+    if (!target) return;
+    const action = target.dataset.action;
+    if (action === 'avatar') {
+      profile.avatar = target.dataset.value;
+      app.querySelectorAll('.avatar-pick').forEach((el) => el.classList.toggle('selected', el === target));
+    }
+    if (action === 'start') net.send('start');
+    if (action === 'lobby') net.send('lobby');
+  });
+
+  // Dodir u igri: pointerdown je brži od click-a (bitno za refleks).
+  app.addEventListener('pointerdown', (event) => {
+    if (!joined || state?.phase !== 'game') return;
+    event.preventDefault();
+    GAMES[state.gameId].playerTap(pc);
+  });
+  app.addEventListener('contextmenu', (event) => { if (state?.phase === 'game') event.preventDefault(); });
+
+  // --- prikaz ---------------------------------------------------------------
+  function render() {
+    document.body.className = 'player';
+    if (hostGone) return show(`
+      <section class="center-card">
+        <div class="huge">📺💤</div>
+        <h2>Glavni ekran je zatvoren</h2>
+        <p>Kad se soba ponovo otvori, dobićeš novu šifru.</p>
+        <a class="btn" href="./">Početna</a>
+      </section>`);
+    if (!joined) return show(renderJoin());
+
+    const me = state.players.find((p) => p.id === id);
+    if (state.phase === 'lobby') return show(renderLobby(me));
+    if (state.phase === 'game') return show(GAMES[state.gameId].renderPlayer(pc), 'in-game');
+    return show(renderFinal(me));
+  }
+
+  function show(html, mode = '') {
+    document.body.className = `player ${mode}`;
+    app.innerHTML = html;
+  }
+
+  function renderJoin() {
+    return `
+      <form class="join" autocomplete="off">
+        <p class="room-label">Soba <b>${esc(code)}</b></p>
+        <label for="name">Kako se zoveš?</label>
+        <input id="name" name="name" maxlength="14" value="${esc(profile.name)}" placeholder="Ime" ${joining ? 'disabled' : ''}>
+        <p class="label">Izaberi lika</p>
+        <div class="avatar-grid">
+          ${AVATARS.map((a) => `<button type="button" class="avatar-pick ${a === profile.avatar ? 'selected' : ''}" data-action="avatar" data-value="${a}">${a}</button>`).join('')}
+        </div>
+        ${error ? `<p class="error">${esc(error)}</p>` : ''}
+        <button class="btn primary big" type="submit" ${joining ? 'disabled' : ''}>${joining ? 'Ulazim…' : 'Uđi u igru'}</button>
+      </form>`;
+  }
+
+  function renderLobby(me) {
+    const isVip = state.vip === id;
+    const active = state.players.filter((p) => p.connected).length;
+    const vip = state.players.find((p) => p.id === state.vip);
+    return `
+      <section class="center-card">
+        <div class="huge">${me.avatar}</div>
+        <h2>${esc(me.name)}, unutra si!</h2>
+        <p>Gledaj u glavni ekran. U sobi: <b>${active}</b></p>
+        ${isVip
+          ? (active >= 2
+            ? '<button class="btn primary big" data-action="start">Svi su tu, kreni! ▶</button>'
+            : '<p class="muted">Čekamo bar još jednog igrača…</p>')
+          : `<p class="muted">${esc(vip?.name ?? 'Prvi igrač')} pokreće igru 👑</p>`}
+      </section>`;
+  }
+
+  function renderFinal(me) {
+    const ranked = [...state.players].sort((a, b) => b.score - a.score);
+    const place = ranked.findIndex((p) => p.id === id) + 1;
+    const medal = ['🥇', '🥈', '🥉'][place - 1] ?? '🎉';
+    const isVip = state.vip === id;
+    return `
+      <section class="center-card">
+        <div class="huge">${medal}</div>
+        <h2>${place}. mesto</h2>
+        <p>${me?.score ?? 0} poena</p>
+        ${isVip ? `
+          <button class="btn primary big" data-action="start">Još jednom 🔁</button>
+          <button class="btn" data-action="lobby">Nazad u sobu</button>` : ''}
+      </section>`;
+  }
+
+  // Ako se kartica osvežila usred igre, vrati se automatski.
+  if (store.get(`guzva:joined:${code}`, 'session') && profile.name) join();
+  else render();
+}

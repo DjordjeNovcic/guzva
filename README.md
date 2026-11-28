@@ -54,13 +54,13 @@ Party igre za društvo. Igraju se na dva načina:
   - Timovi se mešaju svake runde. Tim sa manje igrača nije u nepovoljnijem položaju, jer se snaga deli brojem igrača.
   - Pobednički tim dobija +3 svako, a 💪 najjače ruke runde +2.
   - Igraju se 3 runde po 20 s, a pobeda je i nokautom, kad se mašna izvuče do kraja.
-- **🕵️ Sabotër** (bar 3 igrača): svake runde jedan igrač je tajni sabotër, a uloga mu stiže privatno na telefon.
+- **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
-  - Sabotër za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
-  - Posle zadataka svi glasaju ko je sabotër.
-  - Poeni: tačan odgovor +1, pogodiš sabotera +2. Sabotër dobija +1 po sabotaži i +3 ako se izvuče.
-  - Da se sabotër ne bi odao: TV ne pokazuje ko je odgovorio, brojač sabotaža se vidi tek na kraju, a i sam TV ponekad nasumično sabotira nekoga (često baš sabotera). Telefon sabotera izgleda isto kao ostali.
-  - Igra ima onoliko rundi koliko ima igrača (najviše 4), a svako je sabotër najviše jednom.
+  - Saboter za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
+  - Posle zadataka svi glasaju ko je saboter.
+  - Poeni: tačan odgovor +1, pogodiš sabotera +2. Saboter dobija +1 po sabotaži i +3 ako se izvuče.
+  - Da se saboter ne bi odao: TV ne pokazuje ko je odgovorio, brojač sabotaža se vidi tek na kraju, a i sam TV ponekad nasumično sabotira nekoga (često baš sabotera). Telefon sabotera izgleda isto kao ostali.
+  - Igra ima onoliko rundi koliko ima igrača (najviše 4), a svako je saboter najviše jednom.
 - **🎡 Točak kazne**: na kraju igre poslednji vrti točak. Pokreće ga glavni ekran ili prvi igrač sa telefona.
   - Kazne može da upiše društvo sa telefona, u sobi pre igre. Ostatak točka (8 polja) dopunjuju podrazumevane: „Imitiraj nekog iz sobe…“, „10 čučnjeva, odmah!“…
   - Žrtva dobija kaznu i na svoj telefon.
@@ -121,7 +121,7 @@ node tests/clock.cjs http://localhost:4180 [folder-za-slike]   # Unutrašnji sat
 node tests/duel.cjs http://localhost:4180 [folder-za-slike]    # Dvoboj, jedan bot senzorom, dva prstom, jedan se trgne
 node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan miran prst, jedan mrdne, jedan protrese senzor
 node tests/rope.cjs http://localhost:4180 [folder-za-slike]    # Konopac + Točak kazne (i upis kazne usred osvežavanja)
-node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Sabotër, provera da TV otkriva pravog sabotera
+node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Saboter, provera da TV otkriva pravog sabotera
 node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba bez TV-a: Refleks i Bomba, tabla na telefonima
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
@@ -153,7 +153,7 @@ js/games/clock.js   ⏱️ Unutrašnji sat
 js/games/duel.js    🤠 Dvoboj
 js/games/statue.js  🗿 Statua
 js/games/rope.js    🪢 Konopac
-js/games/sabotage.js 🕵️ Sabotër
+js/games/sabotage.js 🕵️ Saboter
 js/wheel.js         🎡 Točak kazne
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)
 vendor/firebase/    Firebase JS SDK 10.12.2, samo app + database (Apache-2.0)

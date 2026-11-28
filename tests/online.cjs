@@ -45,6 +45,9 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   if (SHOTS) for (const p of players) await p.page.screenshot({ path: `${SHOTS}/o1-${p.name}.png` });
 
   // --- Refleks (kreator pokreće) ---
+  // Prva igra: Refleks (ostale idu nasumično posle nje).
+  await creator.click('[data-action=pick][data-game=reflex]');
+  await creator.waitForSelector('.game-pick .btn.primary[data-game=reflex]');
   await creator.click('[data-action=start]');
   for (const p of players) await p.page.click('[data-action=ready]');
   const reflex = async ({ page }, i) => {

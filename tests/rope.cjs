@@ -75,6 +75,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   const rowing = Promise.all(bots.map(row));
 
   if (SHOTS) {
+    await host.waitForSelector('.rope-live h1:has-text("Jedan na jedan")', { timeout: 30000 });
     await host.waitForSelector('.rope-go', { timeout: 30000 });
     await host.waitForTimeout(3000);
     await host.screenshot({ path: `${SHOTS}/r1-vuci.png` });
@@ -89,8 +90,8 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   const podium = await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
   console.log('postolje:', podium.join(' | '));
   const total = podium.reduce((s, t) => s + Number(t.match(/(-?\d+) p/)?.[1] ?? 0), 0);
-  // Po rundi: pobednički tim (1 ili 2 igrača) × 3 + 2 za najjače ruke → 5 ili 8 po rundi
-  if (total < 15 || total > 24) errors.push(`zbir poena ${total} van očekivanog (15–24)`);
+  // Sa troje: tri dvoboja jedan na jedan (A–B, B–C, C–A), pobednik +3, bez „najjačih ruku“ → 9.
+  if (total !== 9) errors.push(`zbir poena ${total}, a sa troje igrača treba 9 (3 dvoboja × 3)`);
 
   // Točak kazne: pokreće ga prvi igrač sa telefona.
   await bots[0].page.click('[data-action=spin]');

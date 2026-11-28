@@ -593,7 +593,7 @@ body.player.in-game { overscroll-behavior: none; }
 .penalty-text { font-size: 28px; color: var(--accent); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- sabotër ---------- */
+/* ---------- saboter ---------- */
 .sab-live {
   max-width: 1200px; margin: 0 auto; text-align: center;
   min-height: calc(100dvh - 80px);
@@ -697,3 +697,7 @@ body.board-body .ready-strip { position: absolute; }
 }
 .ready-bar p { margin: 0; font-weight: 700; }
 .ready-bar .btn { max-width: 420px; }
+
+/* ---------- zvuk ---------- */
+.sound-line { margin: 0 0 10px; }
+.sound-hint { display: inline-block; background: #4a1a3a; color: #ffd0e0; padding: 8px 16px; border-radius: 999px; font-weight: 700; animation: throb 1.6s infinite; }

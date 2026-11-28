@@ -28,12 +28,18 @@ let flushTimer = null;
 // Glavni ekran
 // ---------------------------------------------------------------------------
 
+// Sa troje igrača timovi bi bili 2 na 1, pa umesto toga igraju dvoboji jedan na jedan,
+// naizmenično (A–B, B–C, C–A), dok treći navija.
 export function start(ctx) {
+  const ids = shuffle(ctx.activePlayers().map((p) => p.id));
+  const duels = ids.length === 3;
   ctx.state.game = {
     id: 'rope',
     nonce: Math.random().toString(36).slice(2, 7),
     round: 0,
     rounds: ROUNDS,
+    duels,
+    order: duels ? ids : null,
     step: 'intro',
     teams: { red: [], blue: [] },
     pos: 0,
@@ -48,8 +54,15 @@ function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   const ids = shuffle(ctx.activePlayers().map((p) => p.id));
-  const half = Math.ceil(ids.length / 2);
-  g.teams = { red: ids.slice(0, half), blue: ids.slice(half) };
+  const order = g.duels ? g.order.filter((id) => ctx.player(id)?.connected) : [];
+  if (order.length === 3) {
+    const a = order[(g.round - 1) % 3];
+    const b = order[g.round % 3];
+    g.teams = { red: [a], blue: [b] };
+  } else {
+    const half = Math.ceil(ids.length / 2);
+    g.teams = { red: ids.slice(0, half), blue: ids.slice(half) };
+  }
   g.pos = 0;
   g.taps = Object.fromEntries(ids.map((id) => [id, 0]));
   g.result = null;
@@ -96,7 +109,9 @@ function finishRound(ctx, round) {
   flushTimer = null;
 
   const winner = g.pos < 0 ? 'red' : g.pos > 0 ? 'blue' : null;
-  const [mvp, mvpTaps] = Object.entries(g.taps).sort((a, b) => b[1] - a[1])[0] ?? [];
+  // U dvoboju jedan na jedan nema „najjačih ruku“ — pobednik je već najjači.
+  const solo = g.teams.red.length === 1 && g.teams.blue.length === 1;
+  const [mvp, mvpTaps] = solo ? [] : Object.entries(g.taps).sort((a, b) => b[1] - a[1])[0] ?? [];
   const gained = {};
   for (const id of winner ? g.teams[winner] : []) gained[id] = (gained[id] ?? 0) + WIN;
   if (mvp && mvpTaps > 0) gained[mvp] = (gained[mvp] ?? 0) + MVP;
@@ -136,13 +151,13 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.rounds} runde · timovi se mešaju svake runde · ${PULL_MS / 1000} s po rundi</p>
+        <p class="muted">${g.duels ? `${g.rounds} runde · sa troje: jedan na jedan, naizmenično — treći navija` : `${g.rounds} runde · timovi se mešaju svake runde`} · ${PULL_MS / 1000} s po rundi</p>
       </section>`;
   }
 
   const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
   const knot = 50 + g.pos / 2; // 0..100 %
-  let title = '<h1>Timovi!</h1>';
+  let title = g.duels ? '<h1>Jedan na jedan!</h1>' : '<h1>Timovi!</h1>';
   if (g.step === 'pull') title = '<h1 class="rope-go">VUCI! 💪</h1>';
   if (g.step === 'result') {
     const r = g.result;
@@ -204,7 +219,12 @@ export function renderPlayer(pc) {
 
   const team = teamOf(g, id);
   if (!team) {
-    return '<section class="tap-zone intro"><div class="huge">📣</div><h2>Navijaj!</h2><p class="muted">Igraš od sledeće runde</p></section>';
+    const P = (pid) => pc.state.players.find((p) => p.id === pid);
+    const [a] = g.teams.red;
+    const [b] = g.teams.blue;
+    return g.duels && g.step !== 'result'
+      ? `<section class="tap-zone intro"><div class="huge">📣</div><h2>Navijaj!</h2><p>Sad vuku ${P(a)?.avatar ?? ''} ${esc(P(a)?.name ?? '')} i ${P(b)?.avatar ?? ''} ${esc(P(b)?.name ?? '')}</p><p class="muted">Ti si u sledećoj rundi</p></section>`
+      : '<section class="tap-zone intro"><div class="huge">📣</div><h2>Navijaj!</h2><p class="muted">Igraš od sledeće runde</p></section>';
   }
   const t = TEAMS[team];
 

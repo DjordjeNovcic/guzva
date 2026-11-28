@@ -10,3 +10,8 @@ import * as sabotage from './sabotage.js';
 
 export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage };
 export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage'];
+
+// U sobi se bira „prva igra“; podrazumevano je 🎲 — sve igre nasumičnim redom.
+export const RANDOM = { id: 'random', name: 'Nasumično', emoji: '🎲', rules: 'Sve igre, <b>svaki put drugim redom</b>.' };
+export const PICKS = ['random', ...GAME_ORDER];
+export const metaOf = (id) => GAMES[id]?.meta ?? RANDOM;

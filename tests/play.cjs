@@ -41,6 +41,9 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   }
 
   // Igru pokreće prvi igrač (VIP) sa telefona.
+  // Prva igra: Refleks (ostale idu nasumično posle nje).
+  await players[0].page.click('[data-action=pick][data-game=reflex]');
+  await players[0].page.waitForSelector('.game-pick .btn.primary[data-game=reflex]');
   await players[0].page.click('[data-action=start]');
 
   // Đorđe uvek čeka SAD!, Mika je nestrpljiv u 1. rundi, Žika malo kasni.
@@ -97,16 +100,16 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
 
   const scores = await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
   console.log('pobedničko postolje:', scores.join(' | '));
-  // Žurka ide dalje: posle Refleksa sledi Bomba, a prvi igrač ima „Dalje ▶“.
+  // Žurka ide dalje: posle Refleksa sledi nasumična druga igra, a prvi igrač ima „Dalje ▶“.
   const vipSees = await players[0].page.locator('[data-action=next]').count();
-  const nextGame = await host.locator('.next-up').innerText();
-  console.log('VIP vidi „Dalje“:', vipSees === 1, '|', nextGame.replace(/\s+/g, ' '));
-  if (vipSees !== 1 || !nextGame.includes('Bomba')) errors.push('posle Refleksa nije ponuđena sledeća igra (Bomba)');
+  const nextGame = (await host.locator('.next-up b').innerText()).replace(/^\S+\s/, '').trim();
+  console.log('VIP vidi „Dalje“:', vipSees === 1, '| sledeća:', nextGame);
+  if (vipSees !== 1 || !nextGame || nextGame === 'Refleks') errors.push('posle Refleksa nije ponuđena druga igra');
   // „Dalje ▶“ sa telefona odmah pokreće Bombu, a ukupni poeni ostaju.
   const totalBefore = await host.locator('.totals').innerText();
   await players[0].page.click('[data-action=next]');
-  await host.waitForSelector('.game-intro h1:has-text("Bomba")', { timeout: 10000 });
-  console.log('sledeća igra krenula: Bomba ✅');
+  await host.waitForSelector(`.game-intro h1:has-text("${nextGame}")`, { timeout: 10000 });
+  console.log(`sledeća igra krenula: ${nextGame} ✅`);
   if (!/\d/.test(totalBefore)) errors.push('nema ukupnih poena posle igre');
 
   await browser.close();

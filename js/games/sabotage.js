@@ -1,18 +1,18 @@
-// 🕵️ Sabotër
-// Svake runde jedan igrač je tajni sabotër (samo on to zna, poruka mu stiže privatno).
+// 🕵️ Saboter
+// Svake runde jedan igrač je tajni saboter (samo on to zna, poruka mu stiže privatno).
 // Ostali rešavaju brze zadatke: na TV-u piše boja (namerno drugom bojom napisana), a na
-// telefonu tapneš to dugme. Sabotër za to vreme kvari ekrane drugima: zamrzne, izmeša,
-// smanji ili okrene naopačke. Na kraju svi glasaju ko je bio sabotër.
+// telefonu tapneš to dugme. Saboter za to vreme kvari ekrane drugima: zamrzne, izmeša,
+// smanji ili okrene naopačke. Na kraju svi glasaju ko je bio saboter.
 //
-// Poeni: tačan odgovor +1 · pogodio/la sabotera +2 · sabotër +1 po sabotaži i +3 ako se izvukao.
+// Poeni: tačan odgovor +1 · pogodio/la sabotera +2 · saboter +1 po sabotaži i +3 ako se izvukao.
 import { esc, shuffle } from '../ui.js';
 
 export const meta = {
   id: 'sabotage',
-  name: 'Sabotër',
+  name: 'Saboter',
   emoji: '🕵️',
   min: 3,
-  rules: 'Jedan od vas je <b>tajni sabotër</b> i kvari ekrane ostalima dok rešavaju zadatke. Na kraju runde — <b>glasajte ko je to bio</b>. (I TV ponekad nasumično sabotira — da se sabotër ne izvuče time što ga niko ne dira 😈)',
+  rules: 'Jedan od vas je <b>tajni saboter</b> i kvari ekrane ostalima dok rešavaju zadatke. Na kraju runde — <b>glasajte ko je to bio</b>. (I TV ponekad nasumično sabotira — da se saboter ne izvuče time što ga niko ne dira 😈)',
 };
 
 const TASKS = 6;
@@ -39,7 +39,7 @@ export const POWERS = {
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-// Tajna glavnog ekrana: ko je sabotër u kojoj rundi.
+// Tajna glavnog ekrana: ko je saboter u kojoj rundi.
 let secret = { order: [], uses: 0, lastUse: 0 };
 
 // ---------------------------------------------------------------------------
@@ -215,7 +215,7 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.rounds} runde · tačan odgovor +1 · pogodiš sabotera +${CATCH} · sabotër +1 po sabotaži, +${ESCAPE} ako se izvuče<br>Ne pokazuj nikome svoj telefon 🤫</p>
+        <p class="muted">${g.rounds} runde · tačan odgovor +1 · pogodiš sabotera +${CATCH} · saboter +1 po sabotaži, +${ESCAPE} ako se izvuče<br>Ne pokazuj nikome svoj telefon 🤫</p>
       </section>`;
   }
 
@@ -227,13 +227,13 @@ export function renderHost(ctx) {
         ${label}
         <div class="huge">🤫</div>
         <h1>Pogledaj svoj telefon — krišom</h1>
-        <p class="rules">Jedan od vas je upravo postao sabotër…</p>
+        <p class="rules">Jedan od vas je upravo postao saboter…</p>
       </section>`;
   }
 
   if (g.step === 'tasks') {
     const t = g.task;
-    // Namerno NE pokazujemo ko je odgovorio: sabotër nikad ne odgovara, pa bi ga to odalo.
+    // Namerno NE pokazujemo ko je odgovorio: saboter nikad ne odgovara, pa bi ga to odalo.
     const chips = g.ids.map((id) => {
       const p = P(id);
       const fx = g.effects[id];
@@ -261,7 +261,7 @@ export function renderHost(ctx) {
       <section class="sab-live">
         ${label}
         <div class="huge">🗳️</div>
-        <h1>Ko je sabotër?</h1>
+        <h1>Ko je saboter?</h1>
         <p class="rules">Glasajte na telefonu · glasalo: <b>${voted}/${g.ids.length}</b></p>
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${id in g.votes ? 'cashed' : ''}"><span class="avatar">${P(id)?.avatar}</span><span class="name">${esc(P(id)?.name ?? '?')}</span><span>${id in g.votes ? '✅' : '🤔'}</span></li>`).join('')}</ul>
       </section>`;
@@ -276,7 +276,7 @@ export function renderHost(ctx) {
   return `
     <section class="sab-live">
       ${label}
-      <p class="muted">Sabotër je bio/la…</p>
+      <p class="muted">Saboter je bio/la…</p>
       <div class="sab-unmask"><span class="avatar">${sab?.avatar ?? '❔'}</span> ${esc(sab?.name ?? '?')} 🕵️</div>
       <h1 class="${r.caught ? 'caught' : 'escaped'}">${r.caught ? 'UHVAĆEN/A! 🚨' : `Izvukao/la se! 😎 (+${ESCAPE})`}</h1>
       <p class="muted">Sabotaža u rundi: ${r.uses}</p>
@@ -370,7 +370,7 @@ export function renderPlayer(pc) {
     return sab
       ? `<section class="tap-zone sab-phone secret evil">
           <div class="huge">🕵️</div>
-          <h2>TI SI SABOTËR</h2>
+          <h2>TI SI SABOTER</h2>
           <p>Kvari ekrane ostalima dok rešavaju zadatke. Ne dozvoli da te provale. 😈</p>
           <p class="muted">Pravi se da igraš normalno…</p>
         </section>`
@@ -422,7 +422,7 @@ export function renderPlayer(pc) {
     }
     return `
       <section class="tap-zone intro bet-zone">
-        <h2>${sab ? 'Glasaj — da ne bude sumnjivo 😏' : 'Ko je sabotër? 🕵️'}</h2>
+        <h2>${sab ? 'Glasaj — da ne bude sumnjivo 😏' : 'Ko je saboter? 🕵️'}</h2>
         <div class="throw-grid">
           ${g.ids.filter((pid) => pid !== id).map((pid) => `
             <button class="throw-target" data-sab="vote" data-v="${pid}">
@@ -438,7 +438,7 @@ export function renderPlayer(pc) {
   let big = '🤷'; let line = '';
   if (r.saboteur === id) { big = r.caught ? '🚨' : '😎'; line = r.caught ? 'Provalili su te!' : 'Izvukao/la si se!'; }
   else if (g.votes[id] === r.saboteur) { big = '🎯'; line = 'Pogodio/la si sabotera!'; }
-  else { big = '🙈'; line = `Sabotër je bio/la ${esc(P(r.saboteur)?.name ?? '?')}`; }
+  else { big = '🙈'; line = `Saboter je bio/la ${esc(P(r.saboteur)?.name ?? '?')}`; }
   return `
     <section class="tap-zone result">
       <div class="huge">${big}</div>
@@ -459,7 +459,7 @@ function renderPowers(pc) {
   return `
     <section class="tap-zone sab-phone powers fx-${fx ?? 'none'}">
       ${fx === 'freeze' ? '<div class="freeze-overlay">🧊<br>Zamrznut/a si!</div>' : ''}
-      <p class="muted">🕵️ Sabotër · preostalo: <b>${left}</b>${cooling ? ' · ⏳ punjenje…' : ''}</p>
+      <p class="muted">🕵️ Saboter · preostalo: <b>${left}</b>${cooling ? ' · ⏳ punjenje…' : ''}</p>
       <div class="power-row">
         ${Object.entries(POWERS).map(([key, p]) => `
           <button class="power ${local.power === key ? 'on' : ''}" data-sab="power" data-v="${key}">${p.emoji}<span>${p.name}</span></button>`).join('')}

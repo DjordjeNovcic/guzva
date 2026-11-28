@@ -833,3 +833,18 @@ body.board-body .ready-strip { position: absolute; }
 .palette { flex-wrap: wrap; justify-content: center; max-width: 100%; gap: 6px; }
 .palette .swatch { width: 32px; height: 32px; }
 .palette .btn { padding: 6px 12px; }
+
+/* niski telefoni (npr. iPhone SE) u online sobi: tabla gore zauzima mesto */
+@media (max-height: 700px) {
+  body.player.online .bomb-holder-phone { padding-top: 8px; }
+  body.player.online .bomb-banner { margin-bottom: 6px; font-size: 18px; }
+  body.player.online .bomb-task { gap: 10px; }
+  body.player.online .bomb-task h2 { font-size: 22px; margin: 0; }
+  body.player.online .tap-bomb { width: 150px; height: 150px; font-size: 76px; }
+  body.player.online .wire { height: 36px; }
+  body.player.online .wires { gap: 10px; }
+  body.player.online .option { padding: 14px 0; font-size: 28px; }
+  body.player.online .math { font-size: 40px !important; }
+  body.player.online .throw-target { padding: 10px 6px; }
+  body.player.online .throw-target .avatar { font-size: 34px; }
+}

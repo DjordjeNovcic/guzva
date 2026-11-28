@@ -1,9 +1,7 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
 import { connect } from './net.js';
 import { AVATARS, esc, store, uid } from './ui.js';
-import * as reflex from './games/reflex.js';
-
-const GAMES = { reflex };
+import { GAMES, GAME_ORDER } from './games/index.js';
 
 export function startPlayer(app, code) {
   // Id po kartici (sessionStorage), da više kartica = više igrača.
@@ -96,13 +94,14 @@ export function startPlayer(app, code) {
     }
     if (action === 'start') net.send('start');
     if (action === 'lobby') net.send('lobby');
+    if (action === 'pick') net.send('pick', { game: target.dataset.game });
   });
 
   // Dodir u igri: pointerdown je brži od click-a (bitno za refleks).
   app.addEventListener('pointerdown', (event) => {
     if (!joined || state?.phase !== 'game') return;
     event.preventDefault();
-    GAMES[state.gameId].playerTap(pc);
+    GAMES[state.gameId].playerTap(pc, event);
   });
   app.addEventListener('contextmenu', (event) => { if (state?.phase === 'game') event.preventDefault(); });
 
@@ -148,11 +147,20 @@ export function startPlayer(app, code) {
     const isVip = state.vip === id;
     const active = state.players.filter((p) => p.connected).length;
     const vip = state.players.find((p) => p.id === state.vip);
+    const game = GAMES[state.gameId].meta;
+    const picker = isVip ? `
+      <div class="game-pick">
+        ${GAME_ORDER.map((gid) => {
+          const m = GAMES[gid].meta;
+          return `<button class="btn ${gid === state.gameId ? 'primary' : ''}" data-action="pick" data-game="${gid}">${m.emoji} ${m.name}</button>`;
+        }).join('')}
+      </div>` : `<p class="game-now">${game.emoji} ${game.name}</p>`;
     return `
       <section class="center-card">
         <div class="huge">${me.avatar}</div>
         <h2>${esc(me.name)}, unutra si!</h2>
         <p>Gledaj u glavni ekran. U sobi: <b>${active}</b></p>
+        ${picker}
         ${isVip
           ? (active >= 2
             ? '<button class="btn primary big" data-action="start">Svi su tu, kreni! ▶</button>'

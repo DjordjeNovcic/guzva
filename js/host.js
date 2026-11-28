@@ -1,11 +1,10 @@
 // Glavni ekran (TV / laptop). Drži stanje sobe i igre, i šalje ga telefonima.
 import { connect } from './net.js';
 import { AVATARS, esc, joinUrl, makeCode, qrSvg } from './ui.js';
-import * as reflex from './games/reflex.js';
+import { GAMES, GAME_ORDER } from './games/index.js';
 
 const MAX_PLAYERS = 10;
 const MIN_PLAYERS = 2;
-const GAMES = { reflex };
 
 export function startHost(app, { speed = 1 } = {}) {
   document.body.className = 'host';
@@ -15,11 +14,13 @@ export function startHost(app, { speed = 1 } = {}) {
   const net = connect(code, 'host');
   const state = { code, phase: 'lobby', players: [], vip: null, gameId: 'reflex', game: null };
   const lastSeen = new Map();
+  const shown = new Set(); // ko je već prikazan u sobi (animacija samo za nove)
   let timers = [];
   let audio = null;
 
   const ctx = {
     state,
+    speed,
     broadcast,
     sound,
     finish,
@@ -55,6 +56,12 @@ export function startHost(app, { speed = 1 } = {}) {
     ctx.clearTimers();
     state.phase = 'final';
     sound('end');
+    broadcast();
+  }
+
+  function pickGame(gameId) {
+    if (!GAMES[gameId] || state.phase !== 'lobby') return;
+    state.gameId = gameId;
     broadcast();
   }
 
@@ -98,6 +105,9 @@ export function startHost(app, { speed = 1 } = {}) {
       case 'lobby':
         if (from === state.vip && state.phase === 'final') toLobby();
         return;
+      case 'pick':
+        if (from === state.vip && state.phase === 'lobby') pickGame(payload.game);
+        return;
       default:
         if (state.phase === 'game' && player) GAMES[state.gameId].onMessage(ctx, from, type, payload);
     }
@@ -121,6 +131,7 @@ export function startHost(app, { speed = 1 } = {}) {
   app.addEventListener('click', (event) => {
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'start') startGame();
+    if (action === 'pick') pickGame(event.target.closest('[data-game]')?.dataset.game);
     if (action === 'lobby') toLobby();
     if (action === 'open-player') window.open(url, '_blank');
     if (action === 'copy') navigator.clipboard?.writeText(url);
@@ -142,7 +153,10 @@ export function startHost(app, { speed = 1 } = {}) {
       go: [[880, 0.12], [1320, 0.2]],
       out: [[140, 0.25]],
       end: [[523, 0.15], [659, 0.15], [784, 0.15], [1047, 0.35]],
+      tick: [[1500, 0.025]],
+      pass: [[420, 0.05], [760, 0.07]],
     }[kind] ?? [];
+    if (kind === 'boom') return boom();
     let t = audio.currentTime;
     for (const [freq, len] of tones) {
       const osc = audio.createOscillator();
@@ -158,6 +172,30 @@ export function startHost(app, { speed = 1 } = {}) {
     }
   }
 
+  // Eksplozija: kratak šum koji se gasi + dubok ton koji pada.
+  function boom() {
+    const t = audio.currentTime;
+    const length = audio.sampleRate * 1.2;
+    const buffer = audio.createBuffer(1, length, audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+    const noise = audio.createBufferSource();
+    noise.buffer = buffer;
+    const noiseGain = audio.createGain();
+    noiseGain.gain.value = 0.5;
+    noise.connect(noiseGain).connect(audio.destination);
+    noise.start(t);
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.frequency.setValueAtTime(120, t);
+    osc.frequency.exponentialRampToValueAtTime(30, t + 0.8);
+    gain.gain.setValueAtTime(0.4, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + 0.9);
+  }
+
   // --- prikaz ---------------------------------------------------------------
   function render() {
     if (state.phase === 'lobby') app.innerHTML = renderLobby();
@@ -167,12 +205,16 @@ export function startHost(app, { speed = 1 } = {}) {
 
   function renderLobby() {
     const active = ctx.activePlayers().length;
-    const slots = state.players.map((p) => `
-      <li class="player-chip ${p.connected ? '' : 'away'} pop">
+    const slots = state.players.map((p) => {
+      const isNew = !shown.has(p.id);
+      shown.add(p.id);
+      return `
+      <li class="player-chip ${p.connected ? '' : 'away'} ${isNew ? 'pop' : ''}">
         <span class="avatar">${p.avatar}</span>
         <span class="name">${esc(p.name)}</span>
         ${p.id === state.vip ? '<span class="tag">👑 bira</span>' : ''}
-      </li>`).join('');
+      </li>`;
+    }).join('');
     const empty = Array.from({ length: Math.max(0, 4 - state.players.length) }, () => '<li class="player-chip ghost"><span class="avatar">?</span><span class="name">čeka se…</span></li>').join('');
 
     return `
@@ -192,9 +234,17 @@ export function startHost(app, { speed = 1 } = {}) {
           <h2>Igrači <small>${state.players.length}/${MAX_PLAYERS}</small></h2>
           <ul class="player-grid">${slots}${empty}</ul>
 
-          <div class="next-game">
-            <span class="game-badge">${reflex.meta.emoji} ${reflex.meta.name}</span>
-            <p>${reflex.meta.rules}</p>
+          <h2 class="games-title">Igra</h2>
+          <div class="game-cards">
+            ${GAME_ORDER.map((gid) => {
+              const { meta } = GAMES[gid];
+              const on = gid === state.gameId;
+              return `
+                <button class="game-card ${on ? 'selected' : ''}" data-action="pick" data-game="${gid}" aria-pressed="${on}">
+                  <span class="game-badge">${meta.emoji} ${meta.name}</span>
+                  <span class="game-rules">${meta.rules}</span>
+                </button>`;
+            }).join('')}
           </div>
 
           <button class="btn primary big" data-action="start" ${active < MIN_PLAYERS ? 'disabled' : ''}>

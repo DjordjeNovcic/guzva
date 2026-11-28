@@ -5,12 +5,18 @@ Party igre za društvo. Laptop ili TV je **glavni ekran**, a telefoni su **kontr
 ## Šta radi
 
 - **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
-- **Prvi igrač** (👑) može sa telefona da pokrene igru i da je pokrene ponovo.
+- **Prvi igrač** (👑) može sa telefona da izabere igru, da je pokrene i da je pokrene ponovo. Igra može da se izabere i na glavnom ekranu.
 - **⚡ Refleks**: telefon je mračan, a kad pozeleni i piše **SAD!**, tapni što brže.
   - Poeni: prvi 3, drugi 2, treći 1.
   - Ako tapneš prerano ili na lažni signal (PUŽ!, SAT!, SAĐ!…), dobijaš −1 i ispadaš iz runde.
   - Igra ima 5 rundi, a zamki je sve više. U poslednjoj rundi postoji i zelena zamka „STOJ!“ 😈
   - Vreme reakcije meri sam telefon, pa kašnjenje mreže ne utiče na rezultat.
+- **💣 Bomba**: kod koga je bomba, mora da reši zadatak na telefonu i tek onda bira kome će je baciti.
+  - Zadaci su nasumični: preseci pravu žicu (reč je napisana drugom bojom 😈), izračunaj ili tapni bombu N puta.
+  - Ko pogreši, ima sekund kazne i dobija novi zadatak.
+  - Bomba ne sme odmah nazad onome ko ti ju je dao.
+  - Fitilj je tajan (18–35 s). Tiktakanje se ubrzava, bomba se trese sve jače, a telefon vibrira.
+  - Kod koga pukne: −2, svi ostali +1. Igraju se 3 runde, a sledeću počinje onaj kod koga je puklo.
 - **Kraj igre**: postolje sa poenima, pa nova partija ili povratak u sobu.
 
 ## Pokretanje
@@ -25,11 +31,12 @@ Otvori http://localhost:4180 i klikni **📺 Napravi sobu**. Zatim klikni **➕ 
 
 ## Automatska proba
 
-Proba igra celu partiju sa tri igrača. Jedan od njih namerno tapne prerano.
+Probe igraju celu partiju sa tri igrača.
 
 ```bash
 python3 -m http.server 4180 &
-node tests/play.cjs http://localhost:4180 [folder-za-slike]
+node tests/play.cjs http://localhost:4180 [folder-za-slike]   # Refleks, jedan igrač namerno tapne prerano
+node tests/bomb.cjs http://localhost:4180 [folder-za-slike]   # Bomba, botovi rešavaju zadatke i bacaju
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
@@ -42,15 +49,17 @@ js/main.js          početna stranica i usmeravanje (?host / ?room=ABCD)
 js/net.js           mrežni sloj (lokalni sada, Firebase sledeće — isti interfejs)
 js/host.js          glavni ekran: soba, igrači, poeni, kraj igre, zvuk
 js/player.js        telefon: ulazak u sobu, prikaz, dodiri
+js/games/index.js   spisak igara
 js/games/reflex.js  ⚡ Refleks (logika za glavni ekran + prikaz za telefon)
+js/games/bomb.js    💣 Bomba
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)
 ```
 
-Nova igra je novi fajl u `js/games/` sa istim funkcijama: `start`, `onMessage`, `renderHost`, `renderPlayer` i `playerTap`.
+Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMessage`, `renderHost`, `renderPlayer` i `playerTap`) i jedan red u `js/games/index.js`.
 
 ## Sledeće
 
 1. Firebase Realtime Database, da telefoni stvarno mogu da uđu preko QR koda.
 2. Hosting na GitHub Pages.
-3. Nove igre: 💣 Bomba, 🐔 Kukavica, ⏱️ Unutrašnji sat, 🤠 Dvoboj, 🗿 Statua, 🕵️ Sabotër, 🪢 Konopac…
+3. Nove igre: 🐔 Kukavica, ⏱️ Unutrašnji sat, 🤠 Dvoboj, 🗿 Statua, 🕵️ Sabotër, 🪢 Konopac…
 4. 🎡 Točak kazne između igara.

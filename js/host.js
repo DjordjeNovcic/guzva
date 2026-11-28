@@ -1,5 +1,5 @@
 // Glavni ekran (TV / laptop). Drži stanje sobe i igre, i šalje ga telefonima.
-import { connect } from './net.js';
+import { NET_MODE, connect, netFlags } from './net.js';
 import { AVATARS, esc, joinUrl, makeCode, qrSvg } from './ui.js';
 import { GAMES, GAME_ORDER } from './games/index.js';
 import { DEFAULT_PENALTIES, SPIN_MS, animateWheel, makeSpin, renderWheelHost } from './wheel.js';
@@ -11,7 +11,7 @@ const MAX_PENALTIES = 40;
 export function startHost(app, { speed = 1 } = {}) {
   document.body.className = 'host';
   const code = makeCode();
-  const url = joinUrl(code);
+  const url = joinUrl(code, netFlags());
   const qr = qrSvg(url);
   const net = connect(code, 'host');
   const state = { code, phase: 'lobby', players: [], vip: null, gameId: 'reflex', game: null, penalties: [], wheel: null };
@@ -271,7 +271,9 @@ export function startHost(app, { speed = 1 } = {}) {
           <div class="room-code" aria-label="Šifra sobe">${code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
           <div class="qr">${qr}</div>
           <p class="local-note">
-            Lokalni režim: igrači za sada ulaze iz <b>istog browsera</b>.
+            ${NET_MODE === 'local'
+              ? 'Lokalni režim: igrači ulaze iz <b>istog browsera</b> (Firebase još nije podešen).<br>'
+              : `<span class="join-url">${esc(url.replace(/^https?:\/\//, ''))}</span><br>`}
             <button class="link" data-action="open-player">➕ Otvori igrača u novoj kartici</button>
           </p>
         </div>

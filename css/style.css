@@ -295,7 +295,7 @@ body.player.in-game { overscroll-behavior: none; }
 }
 .game-card:hover { border-color: var(--line); }
 .game-card.selected { border-color: var(--accent); background: var(--card); }
-.game-card .game-rules { color: var(--muted); font-size: 15px; line-height: 1.4; }
+.game-card .game-rules { color: var(--muted); font-size: 15px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .game-pick { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 4px 0 8px; }
 .game-now { font-weight: 800; color: var(--accent); font-size: 20px; }
 .small { font-size: 14px; }
@@ -636,3 +636,4 @@ body.player.in-game { overscroll-behavior: none; }
 .power span { font: 700 12px var(--font); }
 .power.on { border-color: var(--hot); background: #4a1a3a; }
 .throw-target.dim { opacity: .4; }
+.join-url { font-weight: 800; color: var(--text); word-break: break-all; }

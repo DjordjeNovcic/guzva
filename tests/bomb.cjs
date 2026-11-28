@@ -5,6 +5,8 @@ const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
 const SHOTS = process.argv[3] || null;
+// GUZVA_NET=emu → probe idu preko Firebase emulatora umesto lokalnog kanala
+const FLAG = process.env.GUZVA_NET ? `&${process.env.GUZVA_NET}` : '';
 const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 'yellow' };
 
 (async () => {
@@ -16,7 +18,7 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host&speed=0.3`);
+  await host.goto(`${BASE}/?host${FLAG}&speed=0.3`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const players = [];
@@ -24,7 +26,7 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
     const page = await context.newPage();
     await page.setViewportSize({ width: 390, height: 844 });
     watch(page, name);
-    await page.goto(`${BASE}/?room=${code}`);
+    await page.goto(`${BASE}/?room=${code}${FLAG}`);
     await page.fill('input[name=name]', name);
     await page.locator('.avatar-pick').nth(players.length + 4).click();
     await page.click('button[type=submit]');

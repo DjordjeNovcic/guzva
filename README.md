@@ -66,7 +66,32 @@ python3 -m http.server 4180
 
 Otvori http://localhost:4180 i klikni **📺 Napravi sobu**. Zatim klikni **➕ Otvori igrača u novoj kartici** dva ili više puta.
 
-> Za sada je ovo **lokalni režim**: igrači se povezuju preko `BroadcastChannel`-a, pa moraju biti kartice istog browsera. Telefoni preko QR koda proradiće kad povežemo Firebase.
+### Mrežni režimi
+
+| Režim | Kada | Kako igrači ulaze |
+|---|---|---|
+| **Firebase** | `js/firebase-config.js` je popunjen | pravi telefoni, preko QR koda ili šifre |
+| **Lokalni** | config je `null`, ili je u adresi `?local` | kartice istog browsera (`BroadcastChannel`) |
+| **Emulator** | u adresi je `?emu` | Firebase emulator na ovom računaru, za probe |
+
+## Podešavanje Firebase-a (jednom)
+
+1. Na [console.firebase.google.com](https://console.firebase.google.com) napravi projekat, npr. `guzva`. Google Analytics nije potreban.
+2. **Build → Realtime Database → Create database**. Lokacija može biti `europe-west1`. Počni u *locked mode*.
+3. U istoj bazi otvori karticu **Rules**, zameni sadržaj onim iz [`database.rules.json`](database.rules.json) i klikni **Publish**.
+   - Pravila dozvoljavaju samo sobe sa šifrom od 4 velika slova i samo poznata polja, uz ograničenu veličinu poruka. Sve ostalo je zabranjeno.
+4. **Project settings → General → Your apps → Web (`</>`)**: registruj aplikaciju (Hosting nije potreban) i kopiraj `firebaseConfig`.
+5. Nalepi ga u [`js/firebase-config.js`](js/firebase-config.js) umesto `null`.
+
+Sobu briše sam glavni ekran kad se zatvori (`onDisconnect`), pa se baza ne puni.
+
+## Objavljivanje (GitHub Pages)
+
+Workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) objavljuje sajt pri svakom push-u na `main`.
+
+Jednom podesi: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+Adresa sajta je `https://<korisnik>.github.io/guzva/`. Senzori (Dvoboj, Statua) traže HTTPS, a GitHub Pages ga ima.
 
 ## Automatska proba
 
@@ -86,12 +111,20 @@ node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Sabotër, prov
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
 
+Iste probe mogu da idu i **preko Firebase-a**, kroz lokalni emulator sa pravim pravilima baze (treba Java i `firebase-tools`):
+
+```bash
+npx firebase-tools emulators:start --only database --project demo-guzva &
+GUZVA_NET=emu node tests/play.cjs http://localhost:4180
+```
+
 ## Struktura
 
 ```
 index.html          jedna stranica, sama prepozna da li je glavni ekran ili telefon
 js/main.js          početna stranica i usmeravanje (?host / ?room=ABCD)
-js/net.js           mrežni sloj (lokalni sada, Firebase sledeće — isti interfejs)
+js/net.js           mrežni sloj: Firebase ili lokalni (isti interfejs)
+js/firebase-config.js  ovde ide Firebase config
 js/host.js          glavni ekran: soba, igrači, poeni, kraj igre, zvuk
 js/player.js        telefon: ulazak u sobu, prikaz, dodiri
 js/games/index.js   spisak igara
@@ -105,13 +138,14 @@ js/games/rope.js    🪢 Konopac
 js/games/sabotage.js 🕵️ Sabotër
 js/wheel.js         🎡 Točak kazne
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)
+vendor/firebase/    Firebase JS SDK 10.12.2, samo app + database (Apache-2.0)
+database.rules.json pravila baze
 ```
 
 Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMessage`, `renderHost`, `renderPlayer`, `playerTap` i, po potrebi, `playerRelease` i `playerMove`) i jedan red u `js/games/index.js`.
 
 ## Sledeće
 
-1. Firebase Realtime Database, da telefoni stvarno mogu da uđu preko QR koda.
-2. Hosting na GitHub Pages.
-3. Doterivanje na pravim telefonima: osetljivost Statue, nagib u Dvoboju, brzina Konopca.
-4. Još igara?
+1. Popuniti `js/firebase-config.js` i uključiti GitHub Pages (vidi gore).
+2. Doterivanje na pravim telefonima: osetljivost Statue, nagib u Dvoboju, brzina Konopca.
+3. Još igara?

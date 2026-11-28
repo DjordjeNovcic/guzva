@@ -18,9 +18,9 @@ export function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-export function joinUrl(code) {
+export function joinUrl(code, flags = '') {
   const url = new URL(location.href);
-  url.search = `?room=${code}`;
+  url.search = `?room=${code}${flags}`;
   url.hash = '';
   return url.toString();
 }

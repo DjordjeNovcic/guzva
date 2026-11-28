@@ -1,0 +1,4 @@
+# Firebase emulator
+*-debug.log
+.firebase/
+node_modules/

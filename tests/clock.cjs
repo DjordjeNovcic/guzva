@@ -6,6 +6,8 @@ const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
 const SHOTS = process.argv[3] || null;
+// GUZVA_NET=emu → probe idu preko Firebase emulatora umesto lokalnog kanala
+const FLAG = process.env.GUZVA_NET ? `&${process.env.GUZVA_NET}` : '';
 const TARGETS = [5000, 10000, 7500, 12000, 10000];
 
 (async () => {
@@ -17,7 +19,7 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host&speed=0.4`);
+  await host.goto(`${BASE}/?host${FLAG}&speed=0.4`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const bots = [
@@ -29,7 +31,7 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
     bot.page = await context.newPage();
     await bot.page.setViewportSize({ width: 390, height: 844 });
     watch(bot.page, bot.name);
-    await bot.page.goto(`${BASE}/?room=${code}`);
+    await bot.page.goto(`${BASE}/?room=${code}${FLAG}`);
     await bot.page.fill('input[name=name]', bot.name);
     await bot.page.locator('.avatar-pick').nth(i + 10).click();
     await bot.page.click('button[type=submit]');

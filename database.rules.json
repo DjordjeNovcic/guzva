@@ -1,0 +1,25 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".validate": "$code.matches(/^[A-Z]{4}$/)",
+        ".read": true,
+        ".write": true,
+        "state": { ".validate": "newData.isString() && newData.val().length < 200000" },
+        "toHost": {
+          "$msg": { ".validate": "newData.isString() && newData.val().length < 4000" }
+        },
+        "inbox": {
+          "$player": {
+            "$msg": { ".validate": "newData.isString() && newData.val().length < 4000" }
+          }
+        },
+        "closed": { ".validate": "newData.isBoolean()" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

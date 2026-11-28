@@ -158,7 +158,7 @@ export function startHost(app, { speed = 1 } = {}) {
       blip: [[opts.freq ?? 600, 0.03]],
       cash: [[988, 0.06], [1319, 0.14]],
     }[kind] ?? [];
-    if (kind === 'boom') return boom();
+    if (kind === 'boom' || kind === 'bang') return boom();
     let t = audio.currentTime;
     for (const [freq, len] of tones) {
       const osc = audio.createOscillator();

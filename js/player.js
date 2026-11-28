@@ -103,6 +103,13 @@ export function startPlayer(app, code) {
     event.preventDefault();
     GAMES[state.gameId].playerTap(pc, event);
   });
+  // Pušten prst — neke igre (Dvoboj) reaguju na to, a iOS samo tad daje dozvolu za senzore.
+  const release = (event) => {
+    if (!joined || state?.phase !== 'game') return;
+    GAMES[state.gameId].playerRelease?.(pc, event);
+  };
+  app.addEventListener('pointerup', release);
+  app.addEventListener('pointercancel', release);
   app.addEventListener('contextmenu', (event) => { if (state?.phase === 'game') event.preventDefault(); });
 
   // --- prikaz ---------------------------------------------------------------

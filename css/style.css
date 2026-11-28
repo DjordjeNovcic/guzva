@@ -445,3 +445,45 @@ body.player.in-game { overscroll-behavior: none; }
   box-shadow: 0 10px 0 #a32a2a;
 }
 .clock-phone:active .stop-btn { transform: translateY(6px); box-shadow: 0 4px 0 #a32a2a; }
+
+/* ---------- dvoboj ---------- */
+.duel-live {
+  max-width: 1300px; margin: 0 auto; text-align: center;
+  min-height: calc(100dvh - 80px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.arena { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: clamp(16px, 4vw, 60px); width: 100%; margin: 10px 0 26px; }
+.fighter { width: min(380px, 100%); justify-self: end; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px; border-radius: 28px; background: var(--card); border: 3px solid var(--line); transition: transform .3s, opacity .3s; }
+.fighter .avatar { font-size: clamp(80px, 11vw, 140px); line-height: 1; }
+.fighter.right { justify-self: start; }
+.fighter.right .avatar { transform: scaleX(-1); }
+.fighter .name { font-size: 30px; font-weight: 900; }
+.fighter .ready { font-weight: 800; color: var(--muted); font-size: 20px; }
+.fighter .ready.yes { color: var(--good); }
+.fighter .ready.no { color: var(--bad); }
+.fighter .bets { background: var(--bg-2); padding: 4px 12px; border-radius: 999px; font-weight: 800; }
+.fighter .crown { font-size: 40px; }
+.fighter.won { border-color: var(--accent); transform: scale(1.06); }
+.fighter.lost { opacity: .45; transform: rotate(-6deg) scale(.94); }
+.vs { font-size: clamp(48px, 7vw, 96px); font-weight: 900; color: var(--hot); transform: rotate(-8deg); }
+.duel-signal {
+  min-width: 3.2em; padding: 10px 24px; border-radius: 28px;
+  font-size: clamp(56px, 9vw, 130px); font-weight: 900; color: #fff;
+}
+.duel-signal.signal-wait { background: transparent; animation: wobble 2s ease-in-out infinite; }
+.duel-signal.signal-go { animation: shake .3s; }
+.color-red { background: #e11d48 !important; }
+.duel-line { font-size: clamp(30px, 4.5vw, 56px); }
+
+.duel-phone { background: #2a1a0e; }
+.duel-phone.ready { background: #102a1a; }
+.duel-phone.standoff { background: #0c0818; }
+.duel-phone.standoff .tap-word { color: #fff; }
+.duel-intro .btn { width: min(320px, 90%); margin: 8px 0; }
+.bet-zone .throw-grid { max-width: 420px; }
+
+@media (max-width: 820px) {
+  .arena { grid-template-columns: 1fr; }
+  .fighter.right .avatar { transform: none; }
+  .fighter, .fighter.right { justify-self: center; }
+}

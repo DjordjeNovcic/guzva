@@ -3,6 +3,7 @@ import * as reflex from './reflex.js';
 import * as bomb from './bomb.js';
 import * as chicken from './chicken.js';
 import * as clock from './clock.js';
+import * as duel from './duel.js';
 
-export const GAMES = { reflex, bomb, chicken, clock };
-export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock'];
+export const GAMES = { reflex, bomb, chicken, clock, duel };
+export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel'];

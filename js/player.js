@@ -109,6 +109,10 @@ export function startPlayer(app, code) {
     GAMES[state.gameId].playerRelease?.(pc, event);
   };
   app.addEventListener('pointerup', release);
+  app.addEventListener('pointermove', (event) => {
+    if (!joined || state?.phase !== 'game') return;
+    GAMES[state.gameId].playerMove?.(pc, event);
+  });
   app.addEventListener('pointercancel', release);
   app.addEventListener('contextmenu', (event) => { if (state?.phase === 'game') event.preventDefault(); });
 

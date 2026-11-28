@@ -35,6 +35,13 @@ Party igre za društvo. Laptop ili TV je **glavni ekran**, a telefoni su **kontr
   - Telefon meri nagib (`deviceorientation`). Na iPhone-u se senzori uključuju dugmetom, jer iOS traži dozvolu.
   - Bez senzora se igra **prstom**: drži prst na ekranu i pusti ga na PUC!
   - Parovi se biraju tako da svi igraju podjednako. Sa 2 ili 3 igrača igraju se 3 dvoboja, inače onoliko koliko ima igrača (najviše 8).
+- **🗿 Statua**: svi drže telefon, a na njemu je čaša vode. Svaki pokret prosipa vodu, a ko je prospe svu, ispada.
+  - TV za to vreme izdaje zadatke („Podigni jednu nogu 🦩“, „Zatvori oči 🙈“, „Napravi facu kao da si zagrizao/la limun 🍋“…).
+  - Ko ispadne, sme da zasmejava ostale 🤡
+  - TV uživo pokazuje svačiju čašu.
+  - Poeni: koliko igrača si nadživeo/la. Ko izdrži do kraja, dobija još +2.
+  - Igraju se 3 runde, najviše 45 s svaka.
+  - Pokret se meri senzorom (`devicemotion`), a bez senzora se igra prstom: drži ga mirno na tački. Ko pomeri ili pusti prst, prosipa vodu.
 - **Kraj igre**: postolje sa poenima, pa nova partija ili povratak u sobu.
 
 ## Pokretanje
@@ -58,6 +65,7 @@ node tests/bomb.cjs http://localhost:4180 [folder-za-slike]   # Bomba, botovi re
 node tests/chicken.cjs http://localhost:4180 [folder-za-slike] # Kukavica, jedan izlazi rano, jedan kasno, jedan nikad
 node tests/clock.cjs http://localhost:4180 [folder-za-slike]   # Unutrašnji sat, proverava i preciznost merenja
 node tests/duel.cjs http://localhost:4180 [folder-za-slike]    # Dvoboj, jedan bot senzorom, dva prstom, jedan se trgne
+node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan miran prst, jedan mrdne, jedan protrese senzor
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
@@ -76,14 +84,15 @@ js/games/bomb.js    💣 Bomba
 js/games/chicken.js 🐔 Kukavica
 js/games/clock.js   ⏱️ Unutrašnji sat
 js/games/duel.js    🤠 Dvoboj
+js/games/statue.js  🗿 Statua
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)
 ```
 
-Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMessage`, `renderHost`, `renderPlayer`, `playerTap` i, po potrebi, `playerRelease`) i jedan red u `js/games/index.js`.
+Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMessage`, `renderHost`, `renderPlayer`, `playerTap` i, po potrebi, `playerRelease` i `playerMove`) i jedan red u `js/games/index.js`.
 
 ## Sledeće
 
 1. Firebase Realtime Database, da telefoni stvarno mogu da uđu preko QR koda.
 2. Hosting na GitHub Pages.
-3. Nove igre: 🗿 Statua, 🕵️ Sabotër, 🪢 Konopac…
+3. Nove igre: 🕵️ Sabotër, 🪢 Konopac…
 4. 🎡 Točak kazne između igara.

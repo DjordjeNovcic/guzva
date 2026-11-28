@@ -98,8 +98,10 @@ const SHOTS = process.argv[3] || null;
     const line = host.locator('.duel-line');
     if (await line.count()) {
       const text = await line.innerText().catch(() => '');
-      if (text && !lines.has(text)) {
-        lines.add(text);
+      const n = await host.locator('.round-label').innerText().catch(() => '');
+      const key = `${n.toLowerCase()} — ${text}`;
+      if (text && !lines.has(key)) {
+        lines.add(key);
         if (SHOTS && !shot.result) { shot.result = 1; await host.screenshot({ path: `${SHOTS}/d4-rezultat.png` }); }
       }
     }

@@ -17,6 +17,12 @@ Party igre za društvo. Laptop ili TV je **glavni ekran**, a telefoni su **kontr
   - Bomba ne sme odmah nazad onome ko ti ju je dao.
   - Fitilj je tajan (18–35 s). Tiktakanje se ubrzava, bomba se trese sve jače, a telefon vibrira.
   - Kod koga pukne: −2, svi ostali +1. Igraju se 3 runde, a sledeću počinje onaj kod koga je puklo.
+- **🐔 Kukavica**: balon na TV-u se naduvava, a poeni rastu sve brže. Tapni **IZLAZIM!** i uzmi koliko piše.
+  - Ako balon pukne dok si unutra, dobijaš 0.
+  - Mesto pucanja je tajno: ponekad pukne već na 5, a retko ide preko 120.
+  - Prvi koji izađe je 🐔 Kukavica runde. Poslednji koji je izašao pre pucanja je 🦁 Lav i dobija +10.
+  - Ako svi izađu pre nego što pukne, ekran otkriva dokle je moglo 😱
+  - Igraju se 4 runde. Telefon sam broji uživo, a glavni ekran odlučuje koliko si stvarno uzeo.
 - **Kraj igre**: postolje sa poenima, pa nova partija ili povratak u sobu.
 
 ## Pokretanje
@@ -37,6 +43,7 @@ Probe igraju celu partiju sa tri igrača.
 python3 -m http.server 4180 &
 node tests/play.cjs http://localhost:4180 [folder-za-slike]   # Refleks, jedan igrač namerno tapne prerano
 node tests/bomb.cjs http://localhost:4180 [folder-za-slike]   # Bomba, botovi rešavaju zadatke i bacaju
+node tests/chicken.cjs http://localhost:4180 [folder-za-slike] # Kukavica, jedan izlazi rano, jedan kasno, jedan nikad
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
@@ -52,6 +59,7 @@ js/player.js        telefon: ulazak u sobu, prikaz, dodiri
 js/games/index.js   spisak igara
 js/games/reflex.js  ⚡ Refleks (logika za glavni ekran + prikaz za telefon)
 js/games/bomb.js    💣 Bomba
+js/games/chicken.js 🐔 Kukavica
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)
 ```
 
@@ -61,5 +69,5 @@ Nova igra je novi fajl u `js/games/` sa istim funkcijama (`meta`, `start`, `onMe
 
 1. Firebase Realtime Database, da telefoni stvarno mogu da uđu preko QR koda.
 2. Hosting na GitHub Pages.
-3. Nove igre: 🐔 Kukavica, ⏱️ Unutrašnji sat, 🤠 Dvoboj, 🗿 Statua, 🕵️ Sabotër, 🪢 Konopac…
+3. Nove igre: ⏱️ Unutrašnji sat, 🤠 Dvoboj, 🗿 Statua, 🕵️ Sabotër, 🪢 Konopac…
 4. 🎡 Točak kazne između igara.

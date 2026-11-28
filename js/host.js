@@ -145,7 +145,7 @@ export function startHost(app, { speed = 1 } = {}) {
     } catch { audio = null; }
   }
 
-  function sound(kind) {
+  function sound(kind, opts = {}) {
     if (!audio) return;
     const tones = {
       join: [[660, 0.07], [990, 0.09]],
@@ -155,6 +155,8 @@ export function startHost(app, { speed = 1 } = {}) {
       end: [[523, 0.15], [659, 0.15], [784, 0.15], [1047, 0.35]],
       tick: [[1500, 0.025]],
       pass: [[420, 0.05], [760, 0.07]],
+      blip: [[opts.freq ?? 600, 0.03]],
+      cash: [[988, 0.06], [1319, 0.14]],
     }[kind] ?? [];
     if (kind === 'boom') return boom();
     let t = audio.currentTime;

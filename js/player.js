@@ -117,6 +117,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'pick') net.send('pick', { game: target.dataset.game });
     if (action === 'spin') net.send('spin');
     if (action === 'next') net.send('next');
+    if (action === 'ready') { local.readyKey = gateKey(); net.send('ready'); render(); }
+    if (action === 'go') net.send('go');
     if (action === 'share') share();
   });
 
@@ -156,7 +158,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
     const me = state.players.find((p) => p.id === id);
     if (state.phase === 'lobby') return show(renderLobby(me));
-    if (state.phase === 'game') return show(GAMES[state.gameId].renderPlayer(pc), 'in-game');
+    if (state.phase === 'game') return show(GAMES[state.gameId].renderPlayer(pc) + readyBar(), 'in-game');
     return show(renderFinal(me));
   }
 
@@ -267,6 +269,25 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${next ? `<p class="next-phone">Sledeća: <b>${next.emoji} ${next.name}</b></p>` : ''}
         ${isVip ? '<button class="btn primary big" data-action="next">Dalje ▶</button>' : '<p class="muted">Kreće za par sekundi…</p>'}
       </section>`;
+  }
+
+  // --- „Spreman“ pre svake igre --------------------------------------------
+  const gateKey = () => `${state.gameId}:${state.game?.nonce ?? ''}`;
+
+  function readyBar() {
+    const gate = state.gate;
+    if (!gate || gate.open) return '';
+    const mine = gate.ready?.[id] || local.readyKey === gateKey();
+    const players = state.players.filter((p) => p.connected);
+    const waiting = players.filter((p) => !gate.ready?.[p.id]);
+    const isVip = state.vip === id;
+    return `
+      <div class="ready-bar">
+        ${mine
+          ? `<p>✅ Spreman/na si · čekamo: ${waiting.map((p) => esc(p.name)).join(', ') || 'još sekund…'}</p>`
+          : '<button class="btn primary big" data-action="ready">Spreman ✋</button>'}
+        ${isVip && mine && waiting.length ? '<button class="link" data-action="go">Kreni bez čekanja ▶</button>' : ''}
+      </div>`;
   }
 
   // --- online: poziv drugih i tabla umesto TV-a -----------------------------

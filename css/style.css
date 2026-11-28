@@ -674,3 +674,25 @@ body.player.online .huge { font-size: clamp(48px, 12vw, 90px); }
 .next-phone b { color: var(--accent); }
 .btn small { font-weight: 600; opacity: .75; font-size: 15px; }
 @media (max-width: 820px) { .final-split { grid-template-columns: 1fr; } .next-up { flex-wrap: wrap; justify-content: center; border-radius: 22px; } }
+
+/* ---------- „Spreman“ pre igre ---------- */
+.ready-strip {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: center;
+  background: var(--card); border: 2px solid var(--accent); border-radius: 999px;
+  padding: 10px 14px 10px 26px; font-size: 20px; max-width: calc(100% - 32px);
+}
+.ready-strip.go { padding: 12px 30px; font-weight: 900; color: var(--accent); font-size: 26px; }
+.ready-chips { display: flex; gap: 10px; }
+.ready-chips span { opacity: .55; }
+.ready-chips span.ok { opacity: 1; }
+body.board-body .ready-strip { position: absolute; }
+.ready-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--bg) 35%);
+  text-align: center;
+}
+.ready-bar p { margin: 0; font-weight: 700; }
+.ready-bar .btn { max-width: 420px; }

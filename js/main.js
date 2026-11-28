@@ -7,13 +7,14 @@ const params = new URLSearchParams(location.search);
 
 const speed = Number(params.get('speed')) || 1;
 const only = params.has('only');
+const autoready = params.has('autoready');
 
 if (params.has('host')) {
-  startHost(app, { speed, only });
+  startHost(app, { speed, only, autoready });
 } else if (params.has('online')) {
   // Online soba bez TV-a: glavni ekran radi nevidljivo na ovom telefonu,
   // a ovaj telefon je ujedno i prvi igrač.
-  const code = startHost(document.createElement('div'), { speed, online: true, only });
+  const code = startHost(document.createElement('div'), { speed, online: true, only, autoready });
   startPlayer(app, code, { creator: true });
 } else if (params.get('room')) {
   startPlayer(app, params.get('room').toUpperCase().slice(0, 4));

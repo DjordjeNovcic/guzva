@@ -17,7 +17,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host${FLAG}&speed=0.5`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.5`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const bots = [

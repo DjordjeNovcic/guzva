@@ -44,6 +44,22 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   await players[0].page.click('[data-action=start]');
 
   // Đorđe uvek čeka SAD!, Mika je nestrpljiv u 1. rundi, Žika malo kasni.
+  // „Spreman“: igra ne sme da krene dok svi ne stisnu.
+  await host.waitForSelector('.ready-strip:has-text("0/3")');
+  await players[0].page.click('[data-action=ready]');
+  await players[1].page.click('[data-action=ready]');
+  await host.waitForSelector('.ready-strip:has-text("2/3")');
+  await players[2].page.waitForTimeout(1500);
+  if (await players[2].page.locator('.round-label').count()) errors.push('igra je krenula pre nego što su svi bili spremni');
+  if (SHOTS) {
+    await host.screenshot({ path: `${SHOTS}/0-spreman.png` });
+    await players[0].page.screenshot({ path: `${SHOTS}/0-telefon-spreman.png` });
+    await players[2].page.screenshot({ path: `${SHOTS}/0-telefon-nije-spreman.png` });
+  }
+  await players[2].page.click('[data-action=ready]');
+  await host.waitForSelector('.ready-strip.go');
+  console.log('svi spremni → igra kreće ✅');
+
   const play = async ({ name, page }, i) => {
     for (let round = 1; round <= 5; round++) {
       await page.waitForSelector(`.round-label:has-text("Runda ${round}/5")`, { timeout: 30000 });

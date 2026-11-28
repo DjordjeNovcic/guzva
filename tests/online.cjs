@@ -46,6 +46,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
 
   // --- Refleks (kreator pokreće) ---
   await creator.click('[data-action=start]');
+  for (const p of players) await p.page.click('[data-action=ready]');
   const reflex = async ({ page }, i) => {
     for (let round = 1; round <= 5; round++) {
       await page.waitForSelector(`.tap-zone .round-label:text-matches("Runda ${round}/5", "i")`, { timeout: 30000 });
@@ -68,6 +69,9 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   await creator.click('[data-action=pick][data-game=bomb]');
   await creator.waitForSelector('.game-pick .btn.primary[data-game=bomb]');
   await creator.click('[data-action=start]');
+  // Ovaj put kreator ne čeka ostale: „Kreni bez čekanja“.
+  await creator.click('[data-action=ready]');
+  await creator.click('[data-action=go]');
   let done = false;
   const bomb = async ({ page }) => {
     while (!done) {

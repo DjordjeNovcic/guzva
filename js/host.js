@@ -11,7 +11,8 @@ const MAX_PENALTIES = 40;
 // online = glavni ekran bez TV-a: radi „u pozadini“ na telefonu onoga ko je napravio sobu,
 // a umesto na TV, svoju tablu šalje svim telefonima (polje `board` u stanju).
 // only = igra se samo izabrana igra (za probe); inače žurka ide redom kroz sve igre.
-export function startHost(app, { speed = 1, online = false, only = false } = {}) {
+// autoready = bez čekanja na „Spreman“ (za automatske probe).
+export function startHost(app, { speed = 1, online = false, only = false, autoready = false } = {}) {
   if (!online) document.body.className = 'host';
   const code = makeCode();
   const url = joinUrl(code, netFlags());
@@ -21,6 +22,7 @@ export function startHost(app, { speed = 1, online = false, only = false } = {})
   const lastSeen = new Map();
   const shown = new Set(); // ko je već prikazan u sobi (animacija samo za nove)
   let timers = [];
+  let gateQueue = [];
   let audio = null;
 
   const ctx = {
@@ -30,7 +32,11 @@ export function startHost(app, { speed = 1, online = false, only = false } = {})
     sound,
     finish,
     sendTo: (id, type, payload) => net.send(type, payload, id),
-    after(ms, fn) { timers.push(setTimeout(fn, ms * speed)); },
+    after(ms, fn) {
+      // Dok svi ne stisnu „Spreman“, igra ne kreće: tajmeri sa uvodnog ekrana čekaju.
+      if (state.gate && !state.gate.open) { gateQueue.push(fn); return; }
+      timers.push(setTimeout(fn, ms * speed));
+    },
     clearTimers() { timers.forEach(clearTimeout); timers = []; },
     player: (id) => state.players.find((p) => p.id === id),
     activePlayers: () => state.players.filter((p) => p.connected),
@@ -50,6 +56,7 @@ export function startHost(app, { speed = 1, online = false, only = false } = {})
       game: state.game,
       wheel: state.wheel,
       party: state.party,
+      gate: state.gate,
       penaltyCount: state.penalties.length,
     });
     render(board);
@@ -81,7 +88,29 @@ export function startHost(app, { speed = 1, online = false, only = false } = {})
     state.players.forEach((p) => { p.score = 0; });
     state.wheel = null;
     state.phase = 'game';
+    gateQueue = [];
+    state.gate = autoready ? null : { open: false, ready: {} };
     GAMES[state.gameId].start(ctx);
+  }
+
+  // „Spreman“ pre igre: kad su svi spremni (ili prvi igrač kaže „kreni“), igra kreće.
+  function markReady(id) {
+    const gate = state.gate;
+    if (state.phase !== 'game' || !gate || gate.open) return;
+    gate.ready[id] = true;
+    if (ctx.activePlayers().every((p) => gate.ready[p.id])) openGate();
+    else broadcast();
+  }
+
+  function openGate() {
+    const gate = state.gate;
+    if (!gate || gate.open) return;
+    gate.open = true;
+    sound('go');
+    broadcast();
+    const queued = gateQueue;
+    gateQueue = [];
+    for (const fn of queued) timers.push(setTimeout(fn, 2500 * speed));
   }
 
   function finish() {
@@ -186,6 +215,12 @@ export function startHost(app, { speed = 1, online = false, only = false } = {})
       case 'next':
         if (from === state.vip) nextGame();
         return;
+      case 'ready':
+        if (player) markReady(from);
+        return;
+      case 'go':
+        if (from === state.vip) openGate();
+        return;
       case 'lobby':
         if (from === state.vip && state.phase === 'final' && state.party?.done) toLobby();
         return;
@@ -226,6 +261,7 @@ export function startHost(app, { speed = 1, online = false, only = false } = {})
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'start') startParty();
     if (action === 'next') nextGame();
+    if (action === 'go') openGate();
     if (action === 'pick') pickGame(event.target.closest('[data-game]')?.dataset.game);
     if (action === 'lobby' && state.party?.done) toLobby();
     if (action === 'spin') spinWheel();
@@ -298,8 +334,22 @@ export function startHost(app, { speed = 1, online = false, only = false } = {})
   // --- prikaz ---------------------------------------------------------------
   function boardHtml() {
     if (state.phase === 'lobby') return renderLobby();
-    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx);
+    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx) + readyStrip();
     return renderFinal();
+  }
+
+  function readyStrip() {
+    const gate = state.gate;
+    if (!gate) return '';
+    if (gate.open) return '<div class="ready-strip go">Kreće! 🚀</div>';
+    const players = ctx.activePlayers();
+    const count = players.filter((p) => gate.ready[p.id]).length;
+    return `
+      <div class="ready-strip">
+        <span>Pročitajte pravila i stisnite <b>Spreman</b> na telefonu · ${count}/${players.length}</span>
+        <span class="ready-chips">${players.map((p) => `<span class="${gate.ready[p.id] ? 'ok' : ''}">${p.avatar} ${gate.ready[p.id] ? '✅' : '⏳'}</span>`).join('')}</span>
+        <button class="btn" data-action="go">Kreni odmah ▶</button>
+      </div>`;
   }
 
   function render(html = boardHtml()) {

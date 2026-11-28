@@ -142,6 +142,12 @@ node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u onli
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
 
+Provera rasporeda na drugim veličinama ekrana: svaka proba sa `--require ./tests/audit-hook.cjs` prijavi ekran koji ne staje (širina, ili visina na telefonu u igri):
+
+```bash
+VIEW_PHONE=320x568 VIEW_HOST=1920x1080 node --require ./tests/audit-hook.cjs tests/play.cjs http://localhost:4180
+```
+
 Iste probe mogu da idu i **preko Firebase-a**, kroz lokalni emulator sa pravim pravilima baze (treba Java i `firebase-tools`):
 
 ```bash

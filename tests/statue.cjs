@@ -65,7 +65,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
         const m = label.match(/runda (\d)/i);
         if (m && Number(m[1]) !== round) {
           round = Number(m[1]);
-          if (!bot.sensor) { await p.mouse.move(195, 640); await p.mouse.down(); }
+          if (!bot.sensor) { { const vs = p.viewportSize(); await p.mouse.move(vs.width / 2, vs.height * 0.75); await p.mouse.down(); } }
           await p.waitForSelector('.statue-phone:not(.ready)', { timeout: 30000 });
           if (round === 1 && SHOTS && bot.name === 'Mika') await p.screenshot({ path: `${SHOTS}/t2-telefon.png` });
           if (bot.outAfter != null) {
@@ -75,7 +75,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
               await p.waitForSelector('.done.out', { timeout: 10000 });
               await p.evaluate(() => { window.__shake = false; });
             } else {
-              for (let i = 0; i < 30 && !(await p.locator('.done.out').count()); i++) await p.mouse.move(195 + (i % 2 ? 25 : -25), 640);
+              for (let i = 0; i < 30 && !(await p.locator('.done.out').count()); i++) await p.mouse.move(p.viewportSize().width / 2 + (i % 2 ? 25 : -25), p.viewportSize().height * 0.75);
             }
           }
           if (!bot.sensor) {

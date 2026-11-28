@@ -14,9 +14,9 @@ const MAX_PENALTIES = 40;
 // only = igra se samo izabrana igra (za probe); inače žurka ide redom kroz sve igre.
 // autoready = bez čekanja na „Spreman“ (za automatske probe).
 // order = tačan redosled igara (za probe), npr. ['reflex', 'bomb'].
-export function startHost(app, { speed = 1, online = false, only = false, autoready = false, order: fixedOrder = null } = {}) {
+export function startHost(app, { speed = 1, online = false, only = false, autoready = false, order: fixedOrder = null, code: chosenCode = null } = {}) {
   if (!online) document.body.className = 'host';
-  const code = makeCode();
+  const code = chosenCode ?? makeCode();
   const url = joinUrl(code, netFlags());
   const qr = qrSvg(url);
   const net = connect(code, 'host');

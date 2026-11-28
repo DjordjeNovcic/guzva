@@ -178,7 +178,10 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (state.phase === 'lobby') return show(renderLobby(me));
     if (state.phase === 'game') {
       const html = GAMES[state.gameId].renderPlayer(pc);
-      if (html === null) return undefined; // igra traži da ekran ostane kakav jeste (npr. dok se crta)
+      if (html === null) { // igra traži da ekran ostane kakav jeste (npr. dok se crta)
+        document.body.className = `player in-game ${state.online ? 'online' : ''}`;
+        return undefined;
+      }
       return show(html + readyBar(), 'in-game');
     }
     return show(renderFinal(me));

@@ -41,7 +41,6 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (type === 'state') {
       state = payload;
       hostGone = false;
-      if (state.online) updateBoard(state.board);
       const me = state.players.find((p) => p.id === id);
       if (me && !joined) {
         joined = true;
@@ -50,6 +49,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
         clearInterval(retry);
         store.set(`guzva:joined:${code}`, '1', 'session');
       }
+      // Tabla tek kad si u sobi — inače bi prekrila polje za ime (Firebase odmah šalje
+      // trenutno stanje sobe i onome ko tek otvara link).
+      if (state.online && joined) updateBoard(state.board);
       if (joined) render();
     }
     if (type === 'full') { error = 'Soba je puna (max 10 igrača).'; joining = false; clearInterval(retry); render(); }

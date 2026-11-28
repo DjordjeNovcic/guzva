@@ -123,6 +123,7 @@ node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan m
 node tests/rope.cjs http://localhost:4180 [folder-za-slike]    # Konopac + Točak kazne (i upis kazne usred osvežavanja)
 node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Sabotër, provera da TV otkriva pravog sabotera
 node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba bez TV-a: Refleks i Bomba, tabla na telefonima
+node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).

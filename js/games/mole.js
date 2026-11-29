@@ -1,0 +1,207 @@
+// 🔨 Krtica
+// Na telefonu je 9 rupa, a krtice iskaču — svima ISTIM redom i u isto vreme od početka runde,
+// da bude fer. Tapni krticu 🐹 (+1) ili zlatnu ⭐ (+3), ali ne tapni bombu 💣 (−2).
+// Krtice su sve brže kako runda odmiče. Na TV-u se poeni vide uživo.
+import { esc } from '../ui.js';
+import { P, intro, introPhone } from './common.js';
+
+export const meta = {
+  id: 'mole',
+  name: 'Krtica',
+  emoji: '🔨',
+  blitz: true,
+  rules: 'Tapni krticu 🐹 <b>+1</b> i zlatnu ⭐ <b>+3</b> — ali <b>ne bombu</b> 💣 <b>−2</b>! Svima iskaču istim redom.',
+};
+
+const ROUNDS = 2;
+const ROUND_MS = 22000;
+const HOLES = 9;
+const KINDS = { mole: { emoji: '🐹', pts: 1 }, gold: { emoji: '⭐', pts: 3 }, bomb: { emoji: '💣', pts: -2 } };
+
+// Raspored iskakanja: [kada (ms), rupa, vrsta, koliko traje (ms)] — isti za sve.
+function makeSchedule() {
+  const events = [];
+  let t = 900;
+  while (t < ROUND_MS - 900) {
+    const progress = t / ROUND_MS;
+    const r = Math.random();
+    const kind = r < 0.16 ? 'bomb' : r < 0.24 ? 'gold' : 'mole';
+    const busy = events.filter((e) => e[0] + e[3] > t).map((e) => e[1]);
+    let hole;
+    do { hole = Math.floor(Math.random() * HOLES); } while (busy.includes(hole) && busy.length < HOLES);
+    events.push([Math.round(t), hole, kind, Math.round(1100 - progress * 500)]);
+    t += 380 + Math.random() * (520 - progress * 300);
+  }
+  return events;
+}
+
+const visibleAt = (schedule, t) => schedule
+  .map((e, i) => ({ i, at: e[0], hole: e[1], kind: e[2], len: e[3] }))
+  .filter((e) => t >= e.at && t < e.at + e.len);
+
+// ---------------------------------------------------------------------------
+// Glavni ekran
+// ---------------------------------------------------------------------------
+
+let hostStart = 0;
+let flush = null;
+
+export function start(ctx) {
+  ctx.state.game = { id: 'mole', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro' };
+  ctx.broadcast();
+  ctx.after(6000, () => nextRound(ctx));
+}
+
+function nextRound(ctx) {
+  const g = ctx.state.game;
+  g.round += 1;
+  g.ids = ctx.activePlayers().map((p) => p.id);
+  Object.assign(g, { step: 'run', schedule: makeSchedule(), hits: {}, scores: {}, length: ROUND_MS });
+  for (const id of g.ids) { g.hits[id] = []; g.scores[id] = 0; }
+  hostStart = performance.now();
+  ctx.sound('go');
+  ctx.broadcast();
+  startHostLoop(ctx);
+  // Malo vremena posle kraja, da stignu poslednji tapovi.
+  ctx.after((ROUND_MS + 800) / ctx.speed, () => endRound(ctx, g.round));
+}
+
+export function onMessage(ctx, from, type, payload) {
+  const g = ctx.state.game;
+  if (type !== 'whack' || !g || g.step !== 'run' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  const i = Math.floor(Number(payload.i));
+  const e = g.schedule[i];
+  if (!e || g.hits[from].includes(i)) return;
+  g.hits[from].push(i);
+  g.scores[from] += KINDS[e[2]].pts;
+  ctx.sound(e[2] === 'bomb' ? 'out' : 'tick');
+  flush ??= setTimeout(() => { flush = null; ctx.broadcast(); }, 200);
+}
+
+function endRound(ctx, round) {
+  const g = ctx.state.game;
+  if (g.round !== round || g.step !== 'run') return;
+  ctx.clearTimers();
+  clearTimeout(flush);
+  flush = null;
+  for (const id of g.ids) {
+    const p = ctx.player(id);
+    if (p) p.score += g.scores[id];
+  }
+  g.step = 'result';
+  ctx.sound('end');
+  ctx.broadcast();
+  ctx.after(6000, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
+}
+
+// TV prikazuje iste krtice (svoje vreme), da gledaoci prate.
+function startHostLoop(ctx) {
+  const frame = () => {
+    const g = ctx.state.game;
+    if (!g || g.id !== 'mole' || g.step !== 'run' || ctx.state.phase !== 'game') return;
+    paintHoles(g.schedule, performance.now() - hostStart, []);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function paintHoles(schedule, t, hit) {
+  const holes = document.querySelectorAll('.mole-hole');
+  if (!holes.length) return;
+  const now = visibleAt(schedule, t);
+  holes.forEach((el, h) => {
+    const e = now.find((x) => x.hole === h);
+    const kind = e && !hit.includes(e.i) ? e.kind : '';
+    if (el.dataset.kind !== kind || el.dataset.i !== String(e?.i ?? '')) {
+      el.dataset.kind = kind;
+      el.dataset.i = e?.i ?? '';
+      el.className = `mole-hole ${kind}`;
+      el.querySelector('span').textContent = kind ? KINDS[kind].emoji : '';
+    }
+  });
+  const bar = document.getElementById('mole-time');
+  if (bar) bar.style.transform = `scaleX(${Math.max(0, 1 - t / ROUND_MS)})`;
+}
+
+const grid = () => `
+  <div class="mole-grid">${Array.from({ length: HOLES }, (_, h) => `<button class="mole-hole" data-hole="${h}"><span></span></button>`).join('')}</div>
+  <div class="mole-time"><div id="mole-time"></div></div>`;
+
+export function renderHost(ctx) {
+  const g = ctx.state.game;
+  const players = ctx.state.players;
+  if (g.step === 'intro') return intro(meta, `${g.rounds} runde po ${ROUND_MS / 1000} s · sve brže · pazi na 💣`);
+  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  const rows = [...g.ids].sort((a, b) => g.scores[b] - g.scores[a]);
+  const board = `<ol class="results">${rows.map((id, i) => `
+    <li class="result-row" style="--i:${i}"><span class="place">${i + 1}</span><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span class="ms">${g.hits[id].length} udaraca</span><span class="pts ${g.scores[id] > 0 ? 'plus' : g.scores[id] < 0 ? 'minus' : ''}">${g.scores[id] > 0 ? '+' : ''}${g.scores[id]}</span></li>`).join('')}</ol>`;
+  return `
+    <section class="draw-live mole-live">
+      <div class="draw-side">${label}<h2>${g.step === 'run' ? '🔨 Udri krticu!' : '🔨 Rezultat runde'}</h2>${board}</div>
+      ${g.step === 'run' ? `<div class="mole-board">${grid()}</div>` : ''}
+    </section>`;
+}
+
+// ---------------------------------------------------------------------------
+// Telefon
+// ---------------------------------------------------------------------------
+
+function startPhoneLoop(pc) {
+  if (pc.local.loop) return;
+  pc.local.loop = true;
+  const frame = () => {
+    const g = pc.state?.game;
+    if (!g || g.id !== 'mole' || g.step !== 'run') { pc.local.loop = false; return; }
+    paintHoles(g.schedule, performance.now() - pc.local.startAt, pc.local.hit);
+    const score = document.getElementById('mole-score');
+    if (score) score.textContent = pc.local.score;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+export function renderPlayer(pc) {
+  const g = pc.state.game;
+  const { local, id } = pc;
+  if (g.step === 'intro') return introPhone(meta, 'Krtice iskaču sve brže. Prst spreman! 🔨');
+  const key = `${g.nonce}:${g.round}`;
+  if (local.key !== key) {
+    local.key = key;
+    local.hit = [];
+    local.score = 0;
+    local.startAt = performance.now();
+    requestAnimationFrame(() => { local.startAt = performance.now(); });
+  }
+  if (g.step === 'result') {
+    const pts = g.scores[id] ?? 0;
+    const rank = [...g.ids].sort((a, b) => g.scores[b] - g.scores[a]).indexOf(id) + 1;
+    return `
+      <section class="tap-zone result">
+        <div class="huge">${rank === 1 ? '🏆' : pts > 0 ? '🔨' : '💥'}</div>
+        <h2>${rank}. mesto</h2>
+        <p class="pts-big">${pts > 0 ? '+' : ''}${pts}</p>
+      </section>`;
+  }
+  if (!g.ids.includes(id)) return '<section class="tap-zone intro"><div class="huge">🍿</div><h2>Igraš od sledeće runde</h2></section>';
+  startPhoneLoop(pc);
+  return `
+    <section class="tap-zone mole-phone">
+      <div class="mole-head"><span class="round-label">Runda ${g.round}/${g.rounds}</span><b>Poeni: <span id="mole-score">${local.score}</span></b></div>
+      ${grid()}
+    </section>`;
+}
+
+export function playerTap(pc, event) {
+  const hole = event?.target?.closest?.('[data-hole]');
+  const g = pc.state.game;
+  if (!hole || g.step !== 'run') return;
+  const { local } = pc;
+  const t = performance.now() - local.startAt;
+  const e = visibleAt(g.schedule, t).find((x) => x.hole === Number(hole.dataset.hole) && !local.hit.includes(x.i));
+  if (!e) return;
+  local.hit.push(e.i);
+  local.score += KINDS[e.kind].pts;
+  navigator.vibrate?.(e.kind === 'bomb' ? [120, 50, 120] : 15);
+  hole.classList.add(e.kind === 'bomb' ? 'boom' : 'whacked');
+  pc.send('whack', { nonce: g.nonce, round: g.round, i: e.i });
+}

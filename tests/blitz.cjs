@@ -1,7 +1,7 @@
 // Automatske probe za blic igre: Lavirint, Zaustavi u okviru, Kamen-papir-makaze.
 //   python3 -m http.server 4180 &
 //   node tests/blitz.cjs <igra> [http://localhost:4180] [folder-za-slike]
-//   igra: maze | stopper | rps | all
+//   igra: maze | stopper | rps | mole | straws | all
 const { chromium } = require('playwright');
 
 const GAME = process.argv[2] || 'all';
@@ -61,6 +61,63 @@ function solve(maze) {
 }
 
 const scenarios = {
+  // Đorđe udara samo krtice i zlatne, Mika tapka sve (i bombe), Žika ništa.
+  async mole({ host, bots }) {
+    for (let r = 1; r <= 2; r++) {
+      await host.waitForSelector(`.mole-live .round-label:text-matches("Runda ${r}/", "i")`, { timeout: 30000 });
+      await Promise.all(bots.slice(0, 2).map((b, i) => b.page.evaluate((careful) => new Promise((resolve) => {
+        let started = false;
+        const tick = () => {
+          const phone = document.querySelector('.mole-phone');
+          if (!phone) { if (started) return resolve(); return requestAnimationFrame(tick); }
+          started = true;
+          for (const hole of phone.querySelectorAll('.mole-hole')) {
+            const kind = hole.dataset.kind;
+            if (kind && (!careful || kind !== 'bomb') && !hole.dataset.hitBy) {
+              hole.dataset.hitBy = hole.dataset.i;
+              hole.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+            }
+            if (hole.dataset.hitBy && hole.dataset.hitBy !== hole.dataset.i) delete hole.dataset.hitBy;
+          }
+          return requestAnimationFrame(tick);
+        };
+        tick();
+      }), i === 0)));
+      if (SHOTS && r === 1) await host.screenshot({ path: `${SHOTS}/b-mole.png` });
+      await host.waitForSelector('.mole-live .results', { timeout: 30000 });
+    }
+    return { min: { 'Đorđe': 15 }, exact: { 'Žika': 0 }, more: ['Đorđe', 'Mika'] };
+  },
+
+  // 1. i 3. runda: svi zadrže. 2. runda: onaj sa najkraćom menja sa onim sa najdužom.
+  async straws({ host, bots }) {
+    const expected = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
+    for (let r = 1; r <= 3; r++) {
+      const lens = {};
+      for (const b of bots) {
+        await b.page.waitForSelector(`.straws-phone .round-label:text-matches("Runda ${r}/", "i")`, { timeout: 30000 });
+        await b.page.waitForFunction(() => document.querySelector('.my-stick')?.dataset.len, null, { timeout: 10000 });
+        lens[b.name] = Number(await b.page.locator('.my-stick').getAttribute('data-len'));
+      }
+      const final = { ...lens };
+      const shortest = Object.keys(lens).find((n) => lens[n] === 1);
+      const longest = Object.keys(lens).find((n) => lens[n] === 3);
+      for (const b of bots) {
+        if (r === 2 && b.name === shortest) {
+          await b.page.locator('[data-g=swap]', { hasText: longest }).click();
+          [final[shortest], final[longest]] = [final[longest], final[shortest]];
+        } else {
+          await b.page.click('[data-g=keep]');
+        }
+      }
+      for (const n of Object.keys(final)) expected[n] += final[n] === 3 ? 3 : final[n] === 1 ? -1 : 1;
+      await host.waitForSelector('.swap-log', { timeout: 20000 });
+      if (SHOTS && r === 2) { await host.waitForTimeout(900); await host.screenshot({ path: `${SHOTS}/b-straws.png` }); await bots[0].page.screenshot({ path: `${SHOTS}/b-straws-phone.png` }); }
+      console.log(`  runda ${r}: ${JSON.stringify(lens)}${r === 2 ? ` → ${shortest} menja sa ${longest}` : ''}`);
+    }
+    return expected;
+  },
+
   // Đorđe vozi brzo najkraćim putem, Mika sporije, Žika stoji.
   async maze({ host, bots }) {
     for (let r = 1; r <= 2; r++) {
@@ -151,9 +208,10 @@ const scenarios = {
       await ctx.host.waitForSelector('.final', { timeout: 60000 });
       await ctx.host.waitForTimeout(900);
       const got = await podium(ctx.host);
-      const exact = expected.exact ?? (expected.min ? {} : expected);
+      const exact = expected.exact ?? (expected.min || expected.more ? {} : expected);
       for (const [n, pts] of Object.entries(exact)) if (got[n] !== pts) ctx.errors.push(`${n}: očekivano ${pts}, dobijeno ${got[n]}`);
       for (const [n, pts] of Object.entries(expected.min ?? {})) if (!(got[n] >= pts)) ctx.errors.push(`${n}: očekivano bar ${pts}, dobijeno ${got[n]}`);
+      if (expected.more && !(got[expected.more[0]] > got[expected.more[1]])) ctx.errors.push(`${expected.more[0]} treba da ima više od ${expected.more[1]}`);
       console.log(`${game}: ${JSON.stringify(got)} ${ctx.errors.length ? '❌' : 'OK ✅'}`);
     } catch (e) {
       ctx.errors.push(e.message.split('\n')[0]);

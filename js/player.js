@@ -504,10 +504,10 @@ export function startPlayer(app, code, { creator = false } = {}) {
     render();
   }
 
-  // Tabla: ono što bi bilo na TV-u, umanjeno na vrh telefona. Iframe širine 1280 px
-  // da bi raspored bio isti kao na pravom TV-u, pa se samo skalira.
-  const BOARD_W = 1280;
-  const BOARD_H = 720;
+  // Tabla: ono što bi bilo na TV-u, umanjeno na vrh telefona. Iframe je „mali TV“ (854×480),
+  // da tekst posle skaliranja na širinu telefona ostane čitljiv.
+  const BOARD_W = 854;
+  const BOARD_H = 480;
   let boardFrame = null;
   let boardReady = false;
   let boardPending = null;
@@ -548,7 +548,15 @@ export function startPlayer(app, code, { creator = false } = {}) {
     boardPending = null;
     const doc = boardFrame.contentDocument;
     const root = doc?.getElementById('app');
-    if (root && html != null && html !== lastBoard) { lastBoard = html; morph(root, html); }
+    if (root && html != null && html !== lastBoard) { lastBoard = html; morph(root, html); fitBoard(root); }
+  }
+
+  // Tabla je krupna da bi se čitala na telefonu; ako neki ekran igre ne stane po visini,
+  // samo taj ekran se malo umanji (umesto da bude odsečen).
+  function fitBoard(root) {
+    root.style.zoom = '';
+    const need = root.scrollHeight;
+    if (need > BOARD_H + 2) root.style.zoom = Math.max(0.6, BOARD_H / need).toFixed(3);
   }
 
   // Ekran ne sme da se ugasi usred igre (posebno kod onog ko vodi igru).

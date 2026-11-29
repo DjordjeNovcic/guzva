@@ -654,9 +654,9 @@ body.player.in-game { overscroll-behavior: none; }
   overflow: hidden; border-radius: 0 0 18px 18px;
   box-shadow: 0 6px 24px #0008; background: var(--bg);
 }
-.board { width: 1280px; height: 720px; border: 0; transform-origin: 0 0; pointer-events: none; display: block; }
-body.board-body { background: var(--bg); min-height: 720px; overflow: hidden; }
-body.board-body #app { padding: 24px 40px; min-height: 720px; }
+.board { width: 854px; height: 480px; border: 0; transform-origin: 0 0; pointer-events: none; display: block; }
+body.board-body { background: var(--bg); min-height: 480px; overflow: hidden; }
+body.board-body #app { padding: 12px 20px; min-height: 480px; }
 body.player.online #app { padding-top: calc(var(--board-h, 0px) + 12px); }
 body.player.online.in-game #app { padding-top: var(--board-h, 0px); }
 body.player.online .tap-zone { height: calc(100dvh - var(--board-h, 0px)); }
@@ -1594,3 +1594,14 @@ body.player.online #app:has(.ready-bar) .tap-zone.intro p { font-size: 15px; lin
 .squirt-phone .squirt-cyl .cham { width: 24px; height: 24px; }
 .squirt-buttons { display: grid; gap: 10px; width: 100%; max-width: 420px; margin-top: 10px; }
 .squirt-buttons .btn[disabled] { opacity: .4; }
+
+/* Tabla na telefonu (online): sitan tekst mora da ostane čitljiv posle umanjenja. */
+body.board-body .rules { font-size: 23px; line-height: 1.35; }
+body.board-body .muted { font-size: 19px; }
+body.board-body .round-label { font-size: 17px; }
+body.board-body .player-chip { padding: 8px 14px; }
+body.board-body .player-chip .name { font-size: 19px; }
+body.board-body .player-chip .avatar { font-size: 28px; }
+body.board-body .ready-strip { font-size: 18px; }
+body.board-body .game-intro .huge { font-size: 84px; }
+body.board-body .game-intro h1 { font-size: 52px; margin: 0 0 6px; }

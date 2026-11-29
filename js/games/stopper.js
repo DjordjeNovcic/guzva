@@ -3,14 +3,18 @@
 // što bliže sredini. Svaka runda je brža, okvir je uži, a u poslednjim rundama se i okvir pomera.
 // Poeni: u okviru 5–10 (sredina = 10), van okvira 0.
 import { esc } from '../ui.js';
+import { L } from '../i18n.js';
 import { P, intro, introPhone } from './common.js';
 
 export const meta = {
   id: 'stopper',
-  name: 'Zaustavi u okviru',
+  get name() { return L('Zaustavi u okviru', 'Stop in the Box'); },
   emoji: '🎯',
   blitz: true,
-  rules: 'Kvadratić leti — <b>tapni da stane u okvir</b>, što bliže sredini. Sredina <b>10</b>, ivica okvira <b>5</b>, promašaj <b>0</b>.',
+  get rules() {
+    return L('Kvadratić leti — <b>tapni da stane u okvir</b>, što bliže sredini. Sredina <b>10</b>, ivica okvira <b>5</b>, promašaj <b>0</b>.',
+      'A little square zips back and forth — <b>tap to stop it in the box</b>, as close to the middle as you can. Dead centre <b>10</b>, edge of the box <b>5</b>, miss <b>0</b>.');
+  },
 };
 
 const ROUNDS = [
@@ -112,12 +116,12 @@ function track(cfg, t, stops = []) {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, `${g.rounds} runde · sve brže · u poslednjim rundama i okvir beži 😈`);
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}${g.cfg.moving ? ' · okvir se pomera!' : ''}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · sve brže · u poslednjim rundama i okvir beži 😈`, `${g.rounds} rounds · faster and faster · in the last rounds the box runs away too 😈`));
+  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}${g.cfg.moving ? L(' · okvir se pomera!', ' · the box moves!') : ''}</div>`;
   if (g.step === 'run') {
     return `
       <section class="talk-live">${label}
-        <h1>Tapni da stane u okvir! 🎯</h1>
+        <h1>${L('Tapni da stane u okvir! 🎯', 'Tap to stop it in the box! 🎯')}</h1>
         ${track(g.cfg, performance.now() - hostStart)}
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${id in g.stops ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${id in g.stops ? '✋' : '⏳'}</span></li>`).join('')}</ul>
       </section>`;
@@ -130,7 +134,7 @@ export function renderHost(ctx) {
         <li class="result-row ${r.pts ? '' : 'is-out'}" style="--i:${i}">
           <span class="place">${i + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
           <span class="name">${esc(P(players, r.id)?.name ?? '')}</span>
-          <span class="ms">${r.x == null ? '💤 nije tapnuo/la' : r.pts === 10 ? '🎯 savršeno!' : r.pts ? 'u okviru' : '❌ promašaj'}</span>
+          <span class="ms">${r.x == null ? L('💤 nije tapnuo/la', '💤 didn’t tap') : r.pts === 10 ? L('🎯 savršeno!', '🎯 perfect!') : r.pts ? L('u okviru', 'in the box') : L('❌ promašaj', '❌ miss')}</span>
           <span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span>
         </li>`).join('')}</ol>
     </section>`;
@@ -155,7 +159,7 @@ function startPhoneLoop(pc) {
 export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
-  if (g.step === 'intro') return introPhone(meta, 'Ceo ekran je dugme — imaš jedan tap po rundi!');
+  if (g.step === 'intro') return introPhone(meta, L('Ceo ekran je dugme — imaš jedan tap po rundi!', 'The whole screen is the button — one tap per round!'));
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.stopped = null; local.startAt = performance.now(); requestAnimationFrame(() => { local.startAt = performance.now(); }); }
 
@@ -164,27 +168,27 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone result">
         <div class="huge">${!s ? '💤' : s.pts === 10 ? '🎯' : s.pts ? '👍' : '❌'}</div>
-        <h2>${!s ? 'Nisi tapnuo/la' : s.pts ? `${s.pts} od 10` : 'Promašaj'}</h2>
+        <h2>${!s ? L('Nisi tapnuo/la', 'You didn’t tap') : s.pts ? L(`${s.pts} od 10`, `${s.pts} out of 10`) : L('Promašaj', 'Miss')}</h2>
         <p class="pts-big">+${s?.pts ?? 0}</p>
       </section>`;
   }
-  if (!g.ids.includes(id)) return '<section class="tap-zone intro"><div class="huge">🍿</div><h2>Igraš od sledeće runde</h2></section>';
+  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You play from next round')}</h2></section>`;
   if (local.stopped != null || g.stops?.[id]) {
     const t = local.stopped ?? g.stops[id].t;
     return `
       <section class="tap-zone stopper-phone stopped">
-        <div class="round-label">Runda ${g.round}/${g.rounds}</div>
+        <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
         ${track(g.cfg, t)}
-        <h2>${scoreFor(g.cfg, t) ? `✅ ${scoreFor(g.cfg, t)} od 10` : '❌ Promašaj'}</h2>
-        <p class="muted">Čekamo ostale…</p>
+        <h2>${scoreFor(g.cfg, t) ? L(`✅ ${scoreFor(g.cfg, t)} od 10`, `✅ ${scoreFor(g.cfg, t)} out of 10`) : L('❌ Promašaj', '❌ Miss')}</h2>
+        <p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>
       </section>`;
   }
   startPhoneLoop(pc);
   return `
     <section class="tap-zone stopper-phone" data-stopper="run">
-      <div class="round-label">Runda ${g.round}/${g.rounds}${g.cfg.moving ? ' · okvir beži!' : ''}</div>
+      <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}${g.cfg.moving ? L(' · okvir beži!', ' · the box is running!') : ''}</div>
       ${track(g.cfg, performance.now() - local.startAt)}
-      <h2>TAPNI! ✋</h2>
+      <h2>${L('TAPNI! ✋', 'TAP! ✋')}</h2>
     </section>`;
 }
 

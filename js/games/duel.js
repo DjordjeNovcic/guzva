@@ -6,24 +6,38 @@
 // Telefon meri nagib (deviceorientation, beta < −45° = u futroli, > −25° = izvučen).
 // Uređaji bez senzora (npr. računar) ne ulaze u dvoboj — samo se klade.
 import { esc, shuffle } from '../ui.js';
+import { L, byLang } from '../i18n.js';
 
 export const meta = {
   id: 'duel',
-  name: 'Dvoboj',
+  get name() { return L('Dvoboj', 'Duel'); },
   emoji: '🤠',
-  rules: 'Dvoje drže telefon spušten niz telo. Na <b>PUC!</b> ko prvi podigne telefon — pobeđuje. Trgneš se na lažni signal? <b>Gubiš.</b> Ostali se klade.',
+  get rules() {
+    return L('Dvoje drže telefon spušten niz telo. Na <b>PUC!</b> ko prvi podigne telefon — pobeđuje. Trgneš se na lažni signal? <b>Gubiš.</b> Ostali se klade.',
+      'Two players hold their phones down at their side. On <b>BANG!</b> the first to raise their phone wins. Flinch at a fake signal? <b>You lose.</b> Everyone else places bets.');
+  },
 };
 
 const WIN = 3;
 const BET = 1;
-const GO = { word: 'PUC!', color: 'red' };
-const FAKES = [
-  { word: 'PUH!', color: 'orange' },
-  { word: 'PUŽ!', color: 'blue' },
-  { word: 'PUK?', color: 'purple' },
-  { word: 'BUĆ!', color: 'pink' },
-  { word: 'PUF!', color: 'yellow' },
-];
+const goWord = () => L('PUC!', 'BANG!');
+const GO = () => ({ word: goWord(), color: 'red' });
+const FAKES = () => byLang({
+  sr: [
+    { word: 'PUH!', color: 'orange' },
+    { word: 'PUŽ!', color: 'blue' },
+    { word: 'PUK?', color: 'purple' },
+    { word: 'BUĆ!', color: 'pink' },
+    { word: 'PUF!', color: 'yellow' },
+  ],
+  en: [
+    { word: 'BONG!', color: 'orange' },
+    { word: 'BAN!', color: 'blue' },
+    { word: 'BANK?', color: 'purple' },
+    { word: 'BUNG!', color: 'pink' },
+    { word: 'BAG!', color: 'yellow' },
+  ],
+});
 const HOLSTER_BELOW = -45; // stepeni
 const DRAWN_ABOVE = -25;
 
@@ -99,7 +113,7 @@ function maybeStandoff(ctx, force = false) {
   setSignal(ctx, 'wait');
 
   let t = 0;
-  const fakes = Array.from({ length: Math.floor(rand(0, 3)) }, () => pick(FAKES));
+  const fakes = Array.from({ length: Math.floor(rand(0, 3)) }, () => pick(FAKES()));
   for (const fake of fakes) {
     t += rand(1400, 2600);
     ctx.after(t, () => { setSignal(ctx, 'fake', fake); ctx.sound('fake'); });
@@ -108,7 +122,7 @@ function maybeStandoff(ctx, force = false) {
   }
   t += rand(1500, 3500);
   ctx.after(t, () => {
-    setSignal(ctx, 'go', GO);
+    setSignal(ctx, 'go', GO());
     ctx.sound('bang');
     ctx.after(3000, () => resolve(ctx, g.n));
   });
@@ -147,7 +161,7 @@ export function onMessage(ctx, from, type, payload) {
 
   if (type === 'draw' && g.step === 'standoff' && isDuelist(g, from) && !(from in g.draws)) {
     if (payload.saw !== 'go' || g.signal?.kind !== 'go') {
-      g.draws[from] = { early: payload.saw === 'fake' ? (payload.word || 'lažnjak') : 'prerano' };
+      g.draws[from] = { early: payload.saw === 'fake' ? (payload.word || L('lažnjak', 'a fake')) : 'prerano' };
       ctx.sound('out');
       resolve(ctx, g.n);
       return;
@@ -207,25 +221,25 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.total} dvoboja · pobeda +${WIN} · tačna opklada +${BET}<br>Igra se pomeranjem telefona — na iPhone-u dozvoli senzore.</p>
+        <p class="muted">${L(`${g.total} dvoboja · pobeda +${WIN} · tačna opklada +${BET}<br>Igra se pomeranjem telefona — na iPhone-u dozvoli senzore.`, `${g.total} duels · win +${WIN} · right bet +${BET}<br>You play by moving your phone — on iPhone, allow motion sensors.`)}</p>
       </section>`;
   }
 
   const { a, b } = g.duel;
-  const label = `<div class="round-label">Dvoboj ${g.n}/${g.total}</div>`;
+  const label = `<div class="round-label">${L(`Dvoboj ${g.n}/${g.total}`, `Duel ${g.n}/${g.total}`)}</div>`;
   const betsOn = (id) => Object.values(g.bets).filter((on) => on === id).length;
 
   const fighter = (id, side) => {
     const p = P(id);
     const d = g.draws[id];
     let status = '';
-    if (g.step === 'pair') status = g.ready[id] ? '<span class="ready yes">🔫 spreman</span>' : '<span class="ready">⏳ spusti telefon</span>';
-    if (g.step === 'standoff') status = d?.ms != null ? '<span class="ready yes">💨 pucao/la!</span>' : '<span class="ready">🤫</span>';
+    if (g.step === 'pair') status = g.ready[id] ? `<span class="ready yes">🔫 ${L('spreman', 'ready')}</span>` : `<span class="ready">⏳ ${L('spusti telefon', 'lower your phone')}</span>`;
+    if (g.step === 'standoff') status = d?.ms != null ? `<span class="ready yes">💨 ${L('pucao/la!', 'fired!')}</span>` : '<span class="ready">🤫</span>';
     if (g.step === 'result') {
       const r = g.result;
-      status = d?.early ? `<span class="ready no">💀 ${d.early === 'prerano' ? 'prerano' : `pao/la na „${esc(d.early)}“`}</span>`
+      status = d?.early ? `<span class="ready no">💀 ${d.early === 'prerano' ? L('prerano', 'too early') : L(`pao/la na „${esc(d.early)}“`, `fell for “${esc(d.early)}”`)}</span>`
         : d?.ms != null ? `<span class="ready yes">${d.ms} ms</span>`
-          : r.winner === id ? '<span class="ready yes">😎 hladne glave</span>' : '<span class="ready">—</span>';
+          : r.winner === id ? `<span class="ready yes">😎 ${L('hladne glave', 'cool head')}</span>` : '<span class="ready">—</span>';
       if (r.winner === id) status += '<span class="crown">🏆</span>';
     }
     const cls = g.step === 'result' ? (g.result.winner === id ? 'won' : g.result.winner ? 'lost' : '') : '';
@@ -249,17 +263,17 @@ export function renderHost(ctx) {
   }
 
   let footer = '';
-  if (g.step === 'pair') footer = '<p class="rules">Telefon niz telo, cev ka podu 👇 · ostali: kladite se na telefonu!</p>';
-  if (g.step === 'standoff') footer = '<p class="muted">Tišina… ne mrdaj… 🤫</p>';
+  if (g.step === 'pair') footer = `<p class="rules">${L('Telefon niz telo, cev ka podu 👇 · ostali: kladite se na telefonu!', 'Phone at your side, barrel to the floor 👇 · everyone else: bet on your phone!')}</p>`;
+  if (g.step === 'standoff') footer = `<p class="muted">${L('Tišina… ne mrdaj… 🤫', 'Quiet… don’t move… 🤫')}</p>`;
   if (g.step === 'result') {
     const r = g.result;
     const w = P(r.winner);
-    const line = !r.winner ? 'Niko nije pucao 🤷'
-      : r.reason === 'early' ? `${w.avatar} ${esc(w.name)} pobeđuje — protivnik se trgnuo! 💀`
-        : `${w.avatar} ${esc(w.name)} je brži/a! 🤠`;
+    const line = !r.winner ? L('Niko nije pucao 🤷', 'Nobody fired 🤷')
+      : r.reason === 'early' ? L(`${w.avatar} ${esc(w.name)} pobeđuje — protivnik se trgnuo! 💀`, `${w.avatar} ${esc(w.name)} wins — the opponent flinched! 💀`)
+        : L(`${w.avatar} ${esc(w.name)} je brži/a! 🤠`, `${w.avatar} ${esc(w.name)} is quicker on the draw! 🤠`);
     const bet = r.bettors.length
-      ? `Tačne opklade (+${BET}): ${r.bettors.map((id) => `${P(id)?.avatar ?? ''} ${esc(P(id)?.name ?? '')}`).join(', ')}`
-      : (Object.keys(g.bets).length ? 'Niko nije pogodio opkladu 😅' : '');
+      ? `${L('Tačne opklade', 'Winning bets')} (+${BET}): ${r.bettors.map((id) => `${P(id)?.avatar ?? ''} ${esc(P(id)?.name ?? '')}`).join(', ')}`
+      : (Object.keys(g.bets).length ? L('Niko nije pogodio opkladu 😅', 'Nobody called it 😅') : '');
     footer = `<h1 class="duel-line">${line}</h1>${bet ? `<p class="muted">${bet}</p>` : ''}`;
   }
 
@@ -338,8 +352,8 @@ function setHolstered(pc, holstered) {
 }
 
 const noSensorText = () => (sensor.needsPermission && !sensor.granted
-  ? '<button class="btn primary big" data-duel="perm">🔓 Uključi senzore</button><p class="muted small">Bez senzora (npr. računar) samo se kladiš 🍿</p>'
-  : '<p class="muted">Ovaj uređaj nema senzore pokreta — u dvoboju se samo kladiš 🍿</p>');
+  ? `<button class="btn primary big" data-duel="perm">🔓 ${L('Uključi senzore', 'Turn on motion sensors')}</button><p class="muted small">${L('Bez senzora (npr. računar) samo se kladiš 🍿', 'Without sensors (e.g. a computer) you can only bet 🍿')}</p>`
+  : `<p class="muted">${L('Ovaj uređaj nema senzore pokreta — u dvoboju se samo kladiš 🍿', 'This device has no motion sensors — you can only bet in this duel 🍿')}</p>`);
 
 export function renderPlayer(pc) {
   listen();
@@ -355,7 +369,7 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        ${sensor.ok ? '<p class="muted">Senzori rade ✅ — telefon niz telo, na PUC! ga podigni.</p>' : noSensorText()}
+        ${sensor.ok ? `<p class="muted">${L('Senzori rade ✅ — telefon niz telo, na PUC! ga podigni.', 'Sensors working ✅ — phone at your side, raise it on BANG!')}</p>` : noSensorText()}
       </section>`;
   }
 
@@ -372,17 +386,17 @@ export function renderPlayer(pc) {
 
   if (g.step === 'result') {
     const r = g.result;
-    let big = '🍿'; let line = 'Dvoboj je gotov';
+    let big = '🍿'; let line = L('Dvoboj je gotov', 'The duel is over');
     let pts = 0;
     if (me) {
-      if (r.winner === id) { big = '🏆'; line = r.reason === 'early' ? 'Pobeda — protivnik se trgnuo!' : `Brži/a si! ${g.draws[id]?.ms ?? ''} ms`; pts = WIN; }
-      else if (g.draws[id]?.early) { big = '💀'; line = 'Trgao/la si se prerano!'; }
-      else if (r.winner) { big = '⚰️'; line = `${esc(foe?.name ?? '')} je bio/la brži/a`; }
-      else { big = '🤷'; line = 'Niko nije pucao'; }
+      if (r.winner === id) { big = '🏆'; line = r.reason === 'early' ? L('Pobeda — protivnik se trgnuo!', 'You win — your opponent flinched!') : L(`Brži/a si! ${g.draws[id]?.ms ?? ''} ms`, `Fastest draw! ${g.draws[id]?.ms ?? ''} ms`); pts = WIN; }
+      else if (g.draws[id]?.early) { big = '💀'; line = L('Trgao/la si se prerano!', 'You flinched too early!'); }
+      else if (r.winner) { big = '⚰️'; line = L(`${esc(foe?.name ?? '')} je bio/la brži/a`, `${esc(foe?.name ?? '')} was quicker`); }
+      else { big = '🤷'; line = L('Niko nije pucao', 'Nobody fired'); }
     } else if (id in g.bets) {
       const ok = g.bets[id] === r.winner;
       big = ok ? '💰' : '💸';
-      line = ok ? 'Pogodio/la si opkladu!' : 'Promašena opklada';
+      line = ok ? L('Pogodio/la si opkladu!', 'Your bet came in!') : L('Promašena opklada', 'Bet lost');
       pts = ok ? BET : 0;
     }
     return `
@@ -402,21 +416,21 @@ export function renderPlayer(pc) {
       return `
         <section class="tap-zone intro">
           <div class="huge">${on ? on.avatar : '🍿'}</div>
-          <h2>${on ? `Tvoja opklada: ${esc(on.name)}` : 'Gledaj dvoboj!'}</h2>
-          <p class="muted">${pc.state.online ? 'Gledaj tablu gore ⬆️' : 'Gledaj u TV 📺'}</p>
+          <h2>${on ? L(`Tvoja opklada: ${esc(on.name)}`, `Your bet: ${esc(on.name)}`) : L('Gledaj dvoboj!', 'Watch the duel!')}</h2>
+          <p class="muted">${pc.state.online ? L('Gledaj tablu gore ⬆️', 'Watch the board above ⬆️') : L('Gledaj u TV 📺', 'Watch the TV 📺')}</p>
         </section>`;
     }
     return `
       <section class="tap-zone intro bet-zone">
-        <p class="muted">Dvoboj ${g.n}/${g.total}</p>
-        <h2>Ko će pobediti?</h2>
+        <p class="muted">${L(`Dvoboj ${g.n}/${g.total}`, `Duel ${g.n}/${g.total}`)}</p>
+        <h2>${L('Ko će pobediti?', 'Who’ll win?')}</h2>
         <div class="throw-grid">
           ${[a, b].map((pid) => `
             <button class="throw-target" data-duel="bet" data-v="${pid}">
               <span class="avatar">${P(pid)?.avatar ?? '❔'}</span><span class="name">${esc(P(pid)?.name ?? '?')}</span>
             </button>`).join('')}
         </div>
-        <p class="muted small">Tačna opklada +${BET}</p>
+        <p class="muted small">${L(`Tačna opklada +${BET}`, `Right bet +${BET}`)}</p>
       </section>`;
   }
 
@@ -427,8 +441,8 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone done ${local.drew.early ? 'out' : 'ok'}">
         <div class="huge">${local.drew.early ? '💀' : '💨'}</div>
-        <h2>${local.drew.early ? 'Prerano!' : `${local.drew.ms} ms`}</h2>
-        <p>${local.drew.early ? 'Trgao/la si se pre PUC!' : pc.state.online ? 'Pucao/la si! Gledaj tablu gore…' : 'Pucao/la si! Gledaj TV…'}</p>
+        <h2>${local.drew.early ? L('Prerano!', 'Too early!') : `${local.drew.ms} ms`}</h2>
+        <p>${local.drew.early ? L('Trgao/la si se pre PUC!', 'You flinched before BANG!') : pc.state.online ? L('Pucao/la si! Gledaj tablu gore…', 'You fired! Watch the board above…') : L('Pucao/la si! Gledaj TV…', 'You fired! Watch the TV…')}</p>
       </section>`;
   }
 
@@ -441,8 +455,8 @@ export function renderPlayer(pc) {
     }
     return `
       <section class="tap-zone duel-phone standoff signal-${s.kind} color-${s.kind === 'go' ? 'red' : 'none'}" data-duel-signal="${s.kind}">
-        <div class="tap-word">${s.kind === 'go' ? 'PUC!' : '🤫'}</div>
-        <p class="muted">Podigni telefon na PUC!</p>
+        <div class="tap-word">${s.kind === 'go' ? goWord() : '🤫'}</div>
+        <p class="muted">${L('Podigni telefon na PUC!', 'Raise your phone on BANG!')}</p>
       </section>`;
   }
 
@@ -450,11 +464,11 @@ export function renderPlayer(pc) {
   const ready = local.holstered === true;
   return `
     <section class="tap-zone duel-phone ${ready ? 'ready' : ''}">
-      <div class="round-label">Dvoboj ${g.n}/${g.total}</div>
-      <p class="muted">Protiv: ${foe?.avatar ?? ''} <b>${esc(foe?.name ?? '?')}</b></p>
+      <div class="round-label">${L(`Dvoboj ${g.n}/${g.total}`, `Duel ${g.n}/${g.total}`)}</div>
+      <p class="muted">${L('Protiv', 'Versus')}: ${foe?.avatar ?? ''} <b>${esc(foe?.name ?? '?')}</b></p>
       <div class="huge">${ready ? '🔫' : '👇'}</div>
-      <h2>${ready ? 'Telefon je u futroli. Ne mrdaj…' : 'Spusti telefon niz telo, ekranom ka nozi, vrh ka podu 👇'}</h2>
-      ${ready ? `<p class="muted">Slušaj ${pc.state.online ? 'telefon' : 'TV'} 👂</p>` : sensor.ok ? '' : noSensorText()}
+      <h2>${ready ? L('Telefon je u futroli. Ne mrdaj…', 'Phone holstered. Don’t move…') : L('Spusti telefon niz telo, ekranom ka nozi, vrh ka podu 👇', 'Hold your phone down at your side, screen to your leg, top to the floor 👇')}</h2>
+      ${ready ? `<p class="muted">${pc.state.online ? L('Slušaj telefon', 'Listen to your phone') : L('Slušaj TV', 'Listen to the TV')} 👂</p>` : sensor.ok ? '' : noSensorText()}
     </section>`;
 }
 

@@ -4,14 +4,18 @@
 // Uređaj bez senzora (npr. računar): strelice na tastaturi ili prevlačenje prstom.
 // Poeni: 1. mesto +5, 2. +3, 3. +2, ostali koji stignu +1.
 import { esc } from '../ui.js';
+import { L } from '../i18n.js';
 import { P, intro, introPhone, startTimer, stopTimer, timerHost, timerPhone } from './common.js';
 
 export const meta = {
   id: 'maze',
-  name: 'Lavirint',
+  get name() { return L('Lavirint', 'Maze'); },
   emoji: '🌀',
   blitz: true,
-  rules: 'Svi imaju <b>isti lavirint</b>. Kuglicu vodiš <b>naginjanjem telefona</b> — ko prvi stigne do izlaza 🏁, nosi najviše poena.',
+  get rules() {
+    return L('Svi imaju <b>isti lavirint</b>. Kuglicu vodiš <b>naginjanjem telefona</b> — ko prvi stigne do izlaza 🏁, nosi najviše poena.',
+      'Everyone gets <b>the same maze</b>. Steer your ball by <b>tilting your phone</b> — first to the exit 🏁 scores the most points.');
+  },
 };
 
 const ROUNDS = 2;
@@ -140,19 +144,19 @@ export function mazeSvg(maze, dots = [], cls = '') {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, `${g.rounds} runde · nov lavirint svake runde · na računaru: strelice`);
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · nov lavirint svake runde · na računaru: strelice`, `${g.rounds} rounds · a new maze every round · on a computer: arrow keys`));
+  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
   const dots = g.ids.filter((id) => g.pos[id]).map((id) => ({ x: g.pos[id][0], y: g.pos[id][1], label: P(players, id)?.avatar ?? '•' }));
   const startDots = g.ids.filter((id) => !g.pos[id]).map((id) => ({ x: 0, y: 0, label: P(players, id)?.avatar ?? '•' }));
   const list = g.step === 'result'
     ? `<ol class="results">${g.ids.map((id) => ({ id, pts: g.result.gained[id] ?? 0, place: g.finish.indexOf(id) })).sort((a, b) => (a.place < 0) - (b.place < 0) || a.place - b.place).map((r, i) => `
-        <li class="result-row ${r.place < 0 ? 'is-out' : ''}" style="--i:${i}"><span class="place">${r.place < 0 ? '–' : r.place + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span><span class="name">${esc(P(players, r.id)?.name ?? '')}</span><span class="ms">${r.place < 0 ? 'nije stigao/la' : `${(g.times[r.id] / 1000).toFixed(1).replace('.', ',')} s`}</span><span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span></li>`).join('')}</ol>`
+        <li class="result-row ${r.place < 0 ? 'is-out' : ''}" style="--i:${i}"><span class="place">${r.place < 0 ? '–' : r.place + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span><span class="name">${esc(P(players, r.id)?.name ?? '')}</span><span class="ms">${r.place < 0 ? L('nije stigao/la', 'didn’t make it') : `${L((g.times[r.id] / 1000).toFixed(1).replace('.', ','), (g.times[r.id] / 1000).toFixed(1))} s`}</span><span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span></li>`).join('')}</ol>`
     : `<ul class="guess-feed">${g.finish.map((id, i) => `<li class="ok">${i + 1}. ${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} 🏁</li>`).join('')}</ul>`;
   return `
     <section class="draw-live maze-live">
       <div class="draw-side">
         ${label}
-        <h2>🌀 Ko prvi do 🏁?</h2>
+        <h2>${L('🌀 Ko prvi do 🏁?', '🌀 Who reaches 🏁 first?')}</h2>
         ${g.step === 'run' ? timerHost(g) : ''}
         ${list}
       </div>
@@ -250,9 +254,9 @@ export function renderPlayer(pc) {
   const { local, id } = pc;
   const players = pc.state.players;
   if (g.step === 'intro') {
-    return introPhone(meta, tilt.ok ? 'Drži telefon ravno ispred sebe — naginji ga da voziš kuglicu.'
-      : tilt.needsPermission && !tilt.granted ? '' : 'Bez senzora: strelice ili prevlačenje prstom.')
-      .replace('</section>', `${tilt.needsPermission && !tilt.granted ? '<button class="btn primary big" data-maze="perm">🔓 Uključi senzore</button>' : ''}</section>`);
+    return introPhone(meta, tilt.ok ? L('Drži telefon ravno ispred sebe — naginji ga da voziš kuglicu.', 'Hold your phone flat in front of you — tilt it to roll the ball.')
+      : tilt.needsPermission && !tilt.granted ? '' : L('Bez senzora: strelice ili prevlačenje prstom.', 'No sensors: use arrow keys or swipe.'))
+      .replace('</section>', `${tilt.needsPermission && !tilt.granted ? `<button class="btn primary big" data-maze="perm">🔓 ${L('Uključi senzore', 'Turn on motion sensors')}</button>` : ''}</section>`);
   }
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) {
@@ -268,21 +272,21 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone result">
         <div class="huge">${place === 0 ? '🏆' : place > 0 ? '🏁' : '🌀'}</div>
-        <h2>${place >= 0 ? `${place + 1}. mesto` : 'Nisi stigao/la do izlaza'}</h2>
+        <h2>${place >= 0 ? L(`${place + 1}. mesto`, `Place #${place + 1}`) : L('Nisi stigao/la do izlaza', 'You didn’t reach the exit')}</h2>
         <p class="pts-big">+${pts}</p>
       </section>`;
   }
-  if (!g.ids.includes(id)) return '<section class="tap-zone intro"><div class="huge">🍿</div><h2>Igraš od sledeće runde</h2></section>';
+  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You play from next round')}</h2></section>`;
   if (local.done || g.finish.includes(id)) {
-    return `<section class="tap-zone done ok"><div class="huge">🏁</div><h2>Stigao/la si! ${g.finish.indexOf(id) >= 0 ? `${g.finish.indexOf(id) + 1}. mesto` : ''}</h2><p class="muted">Gledaj ostale…</p>${timerPhone(g, local)}</section>`;
+    return `<section class="tap-zone done ok"><div class="huge">🏁</div><h2>${L('Stigao/la si!', 'You made it!')} ${g.finish.indexOf(id) >= 0 ? L(`${g.finish.indexOf(id) + 1}. mesto`, `Place #${g.finish.indexOf(id) + 1}`) : ''}</h2><p class="muted">${L('Gledaj ostale…', 'Watch the others…')}</p>${timerPhone(g, local)}</section>`;
   }
   startTiltLoop(pc);
   const others = g.ids.filter((pid) => pid !== id && g.pos?.[pid]).map((pid) => ({ x: g.pos[pid][0], y: g.pos[pid][1], label: P(players, pid)?.avatar ?? '•' }));
   return `
     <section class="tap-zone maze-phone">
-      <div class="maze-top"><span class="round-label">Runda ${g.round}/${g.rounds}</span>${timerPhone(g, local)}</div>
+      <div class="maze-top"><span class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</span>${timerPhone(g, local)}</div>
       ${mazeSvg(g.maze, [...others, { x: local.at[0], y: local.at[1], label: P(players, id)?.avatar ?? '🔵', me: true }], 'phone')}
-      <p class="muted">${tilt.ok ? 'Naginji telefon 📱' : 'Strelice ili prevlačenje 👆'}</p>
+      <p class="muted">${tilt.ok ? L('Naginji telefon 📱', 'Tilt your phone 📱') : L('Strelice ili prevlačenje 👆', 'Arrow keys or swipe 👆')}</p>
     </section>`;
 }
 

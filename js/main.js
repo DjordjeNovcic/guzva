@@ -2,7 +2,7 @@ import { startHost } from './host.js';
 import { startPlayer } from './player.js';
 import { esc, makeCode } from './ui.js';
 import { freeRoomCode } from './net.js';
-import { GAME_ORDER } from './games/index.js';
+import { GAME_ORDER, metaOf } from './games/index.js';
 import { L, LANGS, getLang, setLang } from './i18n.js';
 
 // Instalacija na telefon (PWA): service worker + dugme „Instaliraj“ kad browser to dozvoli.
@@ -65,6 +65,7 @@ function renderHome(view = 'start', error = '') {
       ${standalone() ? '' : `
         <button class="link install-btn" data-home-install ${installPrompt ? '' : 'hidden'}>📲 ${L('Instaliraj na telefon', 'Install on your phone')}</button>
         ${isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
+      <button class="link small about-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
       <a class="link small privacy-link" href="privacy.html">${L('Privatnost', 'Privacy')}</a>
       <div class="lang-pick">${Object.entries(LANGS).map(([code, l]) => `<button class="lang-btn ${code === getLang() ? 'on' : ''}" data-lang="${code}" aria-label="${l.name}">${l.flag} ${l.name}</button>`).join('')}</div>`,
     new: `
@@ -82,6 +83,30 @@ function renderHome(view = 'start', error = '') {
           <span>${L('Svako sa svog telefona — može i na daljinu, uz poziv.', 'Everyone on their own phone — even far apart, with voice chat.')}</span>
           ${touch ? `<span class="badge">${L('preporuka', 'recommended')}</span>` : ''}
         </a>
+      </div>
+      <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
+    about: `
+      <div class="about">
+        <h2>${L('Kako se igra', 'How to play')}</h2>
+        <ol class="about-steps">
+          <li>${L('<b>Nova igra</b> → izaberi gde je tabla: na <b>TV-u/laptopu</b> (svi ste zajedno) ili <b>samo telefoni</b> (i na daljinu).', '<b>New game</b> → choose where the board is: on a <b>TV/laptop</b> (you are all together) or <b>phones only</b> (even far apart).')}</li>
+          <li>${L('Ostali uđu skeniranjem QR koda ili šifrom sobe od 4 slova — ništa se ne instalira.', 'Others join by scanning the QR code or with the 4-letter room code — nothing to install.')}</li>
+          <li>${L('Prvi igrač bira igre (sve, nasumično 5 ili samo blic) i pokreće žurku. Igre idu jedna za drugom.', 'The first player picks the games (all, random 5 or quick only) and starts the party. Games follow one after another.')}</li>
+          <li>${L('Pre svake igre pročitajte pravila i stisnite <b>Spreman</b>.', 'Before each game, read the rules and tap <b>Ready</b>.')}</li>
+          <li>${L('Za žurku se broji mesto u svakoj igri: 1. mesto 10, 2. mesto 7, 3. mesto 5… Na kraju poslednji vrti 🎡 <b>Točak kazne</b>.', 'Party points go by place in each game: 1st 10, 2nd 7, 3rd 5… At the end, last place spins the 🎡 <b>Forfeit wheel</b>.')}</li>
+          <li>${L('U online sobi uključite 🎙️ <b>Glas</b> da se čujete u sobi i između igara.', 'In an online room, turn on 🎙️ <b>Voice</b> to talk in the room and between games.')}</li>
+        </ol>
+        <h2>${L('Igre', 'Games')}</h2>
+        <div class="about-games">
+          ${GAME_ORDER.map((gid) => {
+            const m = metaOf(gid);
+            return `
+              <details class="about-game">
+                <summary><span class="about-emoji">${m.emoji}</span> <b>${m.name}</b>${m.blitz ? ` <span class="about-tag">⚡ ${L('blic', 'quick')}</span>` : ''}${m.min ? ` <span class="about-tag">${m.min}+ ${L('igrača', 'players')}</span>` : ''}</summary>
+                <p>${m.rules}</p>
+              </details>`;
+          }).join('')}
+        </div>
       </div>
       <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
     join: `

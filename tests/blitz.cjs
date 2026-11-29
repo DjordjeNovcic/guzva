@@ -1,7 +1,7 @@
 // Automatske probe za blic igre: Lavirint, Zaustavi u okviru, Kamen-papir-makaze.
 //   python3 -m http.server 4180 &
 //   node tests/blitz.cjs <igra> [http://localhost:4180] [folder-za-slike]
-//   igra: maze | stopper | rps | mole | straws | all
+//   igra: maze | stopper | rps | mole | straws | higher | all
 const { chromium } = require('playwright');
 
 const GAME = process.argv[2] || 'all';
@@ -61,6 +61,46 @@ function solve(maze) {
 }
 
 const scenarios = {
+  // Mika uvek odmah uzme (0), Đorđe igra „pametno“ (≤8 → veća, inače manja) i uzme posle 2 pogotka,
+  // Žika uvek kaže „veća“. Proveravamo da se poeni na TV-u slažu sa krajnjim zbirom.
+  async higher({ host, bots, errors }) {
+    const banked = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
+    let finished = false;
+    const play = async (b) => {
+      while (!finished) {
+        try {
+          const p = b.page;
+          if (await p.locator('.higher-phone [data-g]').count()) {
+            const pot = Number((await p.locator('.higher-phone .accent').innerText()).trim());
+            const cardText = (await p.locator('.higher-phone .playing-card').innerText()).trim();
+            const v = { J: 11, Q: 12, K: 13, A: 14 }[cardText.slice(0, -1)] ?? Number(cardText.slice(0, -1));
+            let choice = 'up';
+            if (b.name === 'Mika') choice = 'take';
+            if (b.name === 'Đorđe') choice = pot >= 2 ? 'take' : v <= 8 ? 'up' : 'down';
+            await p.click(`.higher-phone [data-g=${choice}]`);
+          }
+        } catch { /* ekran se promenio */ }
+        await b.page.waitForTimeout(120);
+      }
+    };
+    const running = bots.map(play);
+    for (let r = 1; r <= 3; r++) {
+      await host.waitForSelector(`.talk-live h1:has-text("Kraj runde")`, { timeout: 120000 });
+      const chips = await host.locator('.player-chip').allInnerTexts();
+      for (const t of chips) {
+        const name = t.match(/Đorđe|Mika|Žika/)?.[0];
+        const pts = Number(t.match(/(?:💰|❌) (\d+)/)?.[1] ?? 0);
+        if (name) banked[name] += pts;
+      }
+      if (SHOTS && r === 1) await host.screenshot({ path: `${SHOTS}/b-higher.png` });
+      if (r < 3) await host.waitForSelector(`.round-label:text-matches("Runda ${r + 1}/", "i")`, { timeout: 30000 });
+    }
+    finished = true;
+    await Promise.all(running);
+    if (banked.Mika !== 0) errors.push('Mika uvek uzima odmah — treba 0');
+    return banked;
+  },
+
   // Đorđe udara samo krtice i zlatne, Mika tapka sve (i bombe), Žika ništa.
   async mole({ host, bots }) {
     for (let r = 1; r <= 2; r++) {

@@ -37,7 +37,8 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   }
 
   // Igru bira prvi igrač sa telefona.
-  await bots[0].page.click('[data-game=chicken]');
+  await bots[0].page.click('[data-action=games]');
+  await bots[0].page.click('.game-chip[data-game=chicken]');
   await host.waitForSelector('.game-card.selected[data-game=chicken]');
   if (SHOTS) await host.screenshot({ path: `${SHOTS}/k1-soba.png` });
   await bots[0].page.click('[data-action=start]');

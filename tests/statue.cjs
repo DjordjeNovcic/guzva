@@ -1,5 +1,5 @@
-// Automatska proba Statue: Mika drži prst savršeno mirno, Žika posle 2,5 s mrdne prstom,
-// Đorđe igra SENZOROM (lažni devicemotion) i posle 4 s protrese telefon.
+// Automatska proba Statue (lažni devicemotion): Mika drži telefon mirno, Žika ga protrese posle 2,5 s,
+// Đorđe posle 6,5 s.
 //   python3 -m http.server 4180 &
 //   node tests/statue.cjs [http://localhost:4180] [folder-za-slike]
 const { chromium } = require('playwright');
@@ -22,7 +22,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const bots = [
-    { name: 'Đorđe', sensor: true, outAfter: 4000 },
+    { name: 'Đorđe', outAfter: 6500 },
     { name: 'Mika', outAfter: null },
     { name: 'Žika', outAfter: 2500 },
   ];
@@ -37,22 +37,25 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
     await bot.page.waitForSelector('.center-card');
   }
 
-  // Đorđev „telefon“: stalni tok senzorskih podataka sa sitnim drhtanjem; __shake = protresi.
-  await bots[0].page.evaluate(() => {
-    window.__shake = false;
-    setInterval(() => {
-      const s = window.__shake ? 6 : 0.03;
-      const n = () => (Math.random() - 0.5) * s;
-      window.dispatchEvent(new DeviceMotionEvent('devicemotion', {
-        accelerationIncludingGravity: { x: n(), y: 9.8 + n(), z: n() },
-        rotationRate: { alpha: 0, beta: 0, gamma: 0 },
-        interval: 50,
-      }));
-    }, 50);
-  });
+  // „Telefoni“: stalni tok senzorskih podataka sa sitnim drhtanjem; __shake = protresi.
+  for (const bot of bots) {
+    await bot.page.evaluate(() => {
+      window.__shake = false;
+      setInterval(() => {
+        const s = window.__shake ? 6 : 0.03;
+        const n = () => (Math.random() - 0.5) * s;
+        window.dispatchEvent(new DeviceMotionEvent('devicemotion', {
+          accelerationIncludingGravity: { x: n(), y: 9.8 + n(), z: n() },
+          rotationRate: { alpha: 0, beta: 0, gamma: 0 },
+          interval: 50,
+        }));
+      }, 50);
+    });
+  }
 
   await host.click('[data-game=statue]');
-  await bots[0].page.waitForSelector('.game-pick .btn.primary[data-game=statue]');
+  await bots[0].page.click('[data-action=games]');
+  await bots[0].page.waitForSelector('.game-chip.on[data-game=statue]');
   await bots[0].page.click('[data-action=start]');
 
   let finished = false;
@@ -65,22 +68,13 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
         const m = label.match(/runda (\d)/i);
         if (m && Number(m[1]) !== round) {
           round = Number(m[1]);
-          if (!bot.sensor) { { const vs = p.viewportSize(); await p.mouse.move(vs.width / 2, vs.height * 0.75); await p.mouse.down(); } }
           await p.waitForSelector('.statue-phone:not(.ready)', { timeout: 30000 });
           if (round === 1 && SHOTS && bot.name === 'Mika') await p.screenshot({ path: `${SHOTS}/t2-telefon.png` });
           if (bot.outAfter != null) {
             await p.waitForTimeout(bot.outAfter);
-            if (bot.sensor) {
-              await p.evaluate(() => { window.__shake = true; });
-              await p.waitForSelector('.done.out', { timeout: 10000 });
-              await p.evaluate(() => { window.__shake = false; });
-            } else {
-              for (let i = 0; i < 30 && !(await p.locator('.done.out').count()); i++) await p.mouse.move(p.viewportSize().width / 2 + (i % 2 ? 25 : -25), p.viewportSize().height * 0.75);
-            }
-          }
-          if (!bot.sensor) {
-            await p.waitForSelector('.tap-zone.result', { timeout: 60000 });
-            await p.mouse.up();
+            await p.evaluate(() => { window.__shake = true; });
+            await p.waitForSelector('.done.out', { timeout: 10000 });
+            await p.evaluate(() => { window.__shake = false; });
           }
         }
       } catch (e) { /* ekran se promenio */ }

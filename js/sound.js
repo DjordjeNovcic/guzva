@@ -7,8 +7,19 @@ let audio = null;
 
 export function unlock() {
   try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      // Zvuk ne proradi odmah (posebno na iPhone-u) — muzika kreće čim proradi.
+      audio.onstatechange = () => { if (audio.state === 'running' && musicWanted) startMusic(); };
+    }
+    if (audio.state !== 'running') {
+      audio.resume?.().then(() => { if (musicWanted) startMusic(); }).catch(() => {});
+      // iPhone: zvuk se „otključava“ tek kad se nešto pusti tokom dodira — tih, prazan zvuk.
+      const silent = audio.createBufferSource();
+      silent.buffer = audio.createBuffer(1, 1, 22050);
+      silent.connect(audio.destination);
+      silent.start(0);
+    }
   } catch { audio = null; }
   if (musicWanted) startMusic();
 }

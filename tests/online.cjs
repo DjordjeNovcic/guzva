@@ -46,8 +46,9 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
 
   // --- Refleks (kreator pokreće) ---
   // Prva igra: Refleks (ostale idu nasumično posle nje).
-  await creator.click('[data-action=pick][data-game=reflex]');
-  await creator.waitForSelector('.game-pick .btn.primary[data-game=reflex]');
+  await creator.click('[data-action=games]');
+  await creator.click('.game-chip[data-game=reflex]');
+  await creator.waitForSelector('.game-chip.on[data-game=reflex]');
   await creator.click('[data-action=start]');
   for (const p of players) await p.page.click('[data-action=ready]');
   const reflex = async ({ page }, i) => {
@@ -69,8 +70,8 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
 
   // --- Nazad u sobu, pa Bomba izabrana sa kreatorovog telefona ---
   await creator.click('[data-action=lobby]');
-  await creator.click('[data-action=pick][data-game=bomb]');
-  await creator.waitForSelector('.game-pick .btn.primary[data-game=bomb]');
+  await creator.click('.game-chip[data-game=bomb]');
+  await creator.waitForSelector('.game-chip.on[data-game=bomb]');
   await creator.click('[data-action=start]');
   // Ovaj put kreator ne čeka ostale: „Kreni bez čekanja“.
   await creator.click('[data-action=ready]');

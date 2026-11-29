@@ -39,6 +39,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
 
   // Kazna sa telefona; kucanje ne sme da se izgubi kad se ekran osveži (npr. neko uđe).
   const mika = bots[1].page;
+  await mika.click('[data-action=penalties]');
   await mika.click('input[name=penalty]');
   await mika.keyboard.type('Pevaj kao Ce');
   await host.click('[data-game=rope]'); // osveži sve telefone usred kucanja
@@ -50,7 +51,8 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   await host.waitForSelector('.penalty-count b:text-is("1")');
   if (SHOTS) await mika.screenshot({ path: `${SHOTS}/r0-telefon-kazna.png` });
 
-  await bots[0].page.waitForSelector('.game-pick .btn.primary[data-game=rope]');
+  await bots[0].page.click('[data-action=games]');
+  await bots[0].page.waitForSelector('.game-chip.on[data-game=rope]');
   await bots[0].page.click('[data-action=start]');
 
   // Veslanje u samoj stranici: naizmenično L/R svakih `every` ms dok traje vučenje.

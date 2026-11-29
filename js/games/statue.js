@@ -10,7 +10,7 @@ export const meta = {
   id: 'statue',
   name: 'Statua',
   emoji: '🗿',
-  rules: 'Na telefonu je čaša vode — <b>ne prospi je</b>. Svaki pokret prosipa. TV izdaje zadatke, a ko ispadne, sme da zasmejava ostale. Poslednji koji stoji pobeđuje.',
+  rules: 'Na telefonu je čaša vode — <b>ne prospi je</b>. Svaki pokret telefona prosipa. TV izdaje zadatke, a ko ispadne, sme da zasmejava ostale. Poslednji koji stoji pobeđuje.',
 };
 
 const ROUNDS = 3;
@@ -102,6 +102,14 @@ export function onMessage(ctx, from, type, payload) {
   if (!g || g.step !== 'live' || payload.nonce !== g.nonce || payload.round !== g.round) return;
   if (!g.ids.includes(from) || g.out.includes(from)) return;
 
+  if (type === 'nosensor') {
+    g.ids = g.ids.filter((id) => id !== from);
+    delete g.levels[from];
+    const standing = g.ids.filter((id) => !g.out.includes(id) && ctx.player(id)?.connected);
+    ctx.broadcast();
+    if (g.ids.length >= 2 && standing.length <= 1) ctx.after(1200, () => finishRound(ctx, g.round));
+    return;
+  }
   if (type === 'lvl') {
     g.levels[from] = Math.max(0, Math.min(100, Math.round(Number(payload.level) || 0)));
     flushSoon(ctx);
@@ -161,7 +169,7 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.rounds} runde · do ${MAX_ROUND / 1000} s · na telefonu: uključi senzore ili drži prst mirno na tački</p>
+        <p class="muted">${g.rounds} runde · do ${MAX_ROUND / 1000} s · igra se pomeranjem telefona (senzori) 📱</p>
       </section>`;
   }
 
@@ -223,9 +231,7 @@ export function renderHost(ctx) {
 // Telefon
 // ---------------------------------------------------------------------------
 
-const motion = { ok: false, listening: false, needsPermission: false, granted: false, last: null };
-let mode = null; // 'sensor' | 'finger'
-let userPicked = false;
+const motion = { ok: false, listening: false, needsPermission: false, granted: false };
 let activePc = null;
 
 // Osetljivost (sve je „procenata vode u sekundi“ po jedinici preko praga):
@@ -235,8 +241,6 @@ const TILT_FREE = 10;    // ° nagiba u odnosu na početni položaj koji se ne r
 const TILT_RATE = 1.6;
 const JOLT_FREE = 0.6;   // m/s² trzaja koji se ne računa
 const JOLT_RATE = 12;
-const FINGER_NOISE = 1.5; // px
-const FINGER_RATE = 1.2;
 const GRACE = 1200;      // ms na početku runde kad se ne računa
 
 function listen() {
@@ -248,7 +252,7 @@ function listen() {
     if (!a || a.x == null) return;
     const first = !motion.ok;
     motion.ok = true;
-    if (first && !userPicked && mode !== 'sensor') { mode = 'sensor'; activePc?.render(); }
+    if (first) activePc?.render();
 
     const now = performance.now();
     const dt = Math.min(0.1, (now - (motion.t ?? now)) / 1000);
@@ -267,7 +271,7 @@ function listen() {
     const tilt = motion.base ? angle(motion.grav, motion.base) : 0;
     motion.tilt = tilt;
 
-    if (mode !== 'sensor' || !activePc) return;
+    if (!activePc) return;
     const pc = activePc;
     // Tokom početnog predaha samo pamtimo kako je telefon „mirno“ postavljen.
     if (playing(pc) && performance.now() - pc.local.liveAt < GRACE) motion.base = { ...motion.grav };
@@ -298,16 +302,8 @@ function paintLevel() {
 
 function askPermission(pc) {
   window.DeviceMotionEvent.requestPermission()
-    .then((answer) => {
-      motion.granted = answer === 'granted';
-      if (motion.granted) { mode = 'sensor'; userPicked = true; }
-      pc.render();
-    })
+    .then((answer) => { motion.granted = answer === 'granted'; pc.render(); })
     .catch(() => pc.render());
-}
-
-function ensureMode() {
-  if (!mode) mode = motion.ok ? 'sensor' : 'finger';
 }
 
 function playing(pc) {
@@ -344,14 +340,21 @@ function paint(pc) {
   document.querySelector('.cup.big')?.classList.toggle('low', pc.local.level < 35);
 }
 
-// Prst: dok prst nije na tački, voda curi.
-function startFingerLeak(pc) {
-  if (pc.local.leak) return;
-  pc.local.leak = setInterval(() => {
-    if (!playing(pc)) { clearInterval(pc.local.leak); pc.local.leak = null; return; }
-    if (mode === 'finger' && !pc.local.holding) drain(pc, 3);
-  }, 100);
+// Telefon bez senzora (npr. laptop) ne može da igra Statuu — ovu igru gleda, bez gubitka poena.
+function checkSensor(pc) {
+  const g = pc.state.game;
+  const key = `${g.nonce}:${g.round}`;
+  if (pc.local.noSensorSent === key) return;
+  setTimeout(() => {
+    if (motion.ok || pc.local.noSensorSent === key || !playing(pc)) return;
+    pc.local.noSensorSent = key;
+    pc.send('nosensor', { nonce: g.nonce, round: g.round });
+  }, GRACE);
 }
+
+const noSensorText = () => (motion.needsPermission && !motion.granted
+  ? '<button class="btn primary big" data-statue="perm">🔓 Uključi senzore</button><p class="muted small">Na računaru Statua ne radi — tad samo gledaš 🍿</p>'
+  : '<p class="muted">Ovaj uređaj nema senzore pokreta — Statuu igraš samo sa telefona. Ovu igru gledaš 🍿</p>');
 
 export function renderPlayer(pc) {
   listen();
@@ -370,15 +373,12 @@ export function renderPlayer(pc) {
   }
 
   if (g.step === 'intro') {
-    const canAsk = motion.needsPermission && !motion.granted;
     return `
       <section class="tap-zone intro duel-intro">
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        ${canAsk ? '<button class="btn primary big" data-statue="perm">🔓 Uključi senzore</button>' : ''}
-        <p class="muted">${mode === 'sensor' || motion.ok ? 'Senzori rade ✅' : 'Igraš prstom: drži ga mirno na tački.'}</p>
-        ${modeToggle()}
+        ${motion.ok ? '<p class="muted">Senzori rade ✅ Drži telefon ispred sebe.</p>' : noSensorText()}
       </section>`;
   }
 
@@ -387,14 +387,14 @@ export function renderPlayer(pc) {
     const place = g.result.findIndex((x) => x.id === id) + 1;
     return `
       <section class="tap-zone result">
-        <div class="huge">${r?.survived ? '🗿' : '💦'}</div>
+        <div class="huge">${r?.survived ? '🗿' : r ? '💦' : '🍿'}</div>
         <h2>${r ? (r.survived ? 'Izdržao/la si!' : `${place}. mesto`) : 'Gledao/la si'}</h2>
         ${r ? `<p class="pts-big">+${r.pts}</p>` : ''}
       </section>`;
   }
 
   if (!g.ids.includes(id)) {
-    return '<section class="tap-zone intro"><div class="huge">🤡</div><h2>Zasmejavaj ostale!</h2><p class="muted">Igraš od sledeće runde</p></section>';
+    return `<section class="tap-zone intro"><div class="huge">🤡</div><h2>Zasmejavaj ostale!</h2>${motion.ok ? '<p class="muted">Igraš od sledeće runde</p>' : noSensorText()}</section>`;
   }
 
   if (g.out.includes(id) || local.spilled) {
@@ -406,72 +406,30 @@ export function renderPlayer(pc) {
       </section>`;
   }
 
-  ensureMode();
-
   if (g.step === 'ready') {
     return `
       <section class="tap-zone statue-phone ready">
         <div class="round-label">Runda ${g.round}/${g.rounds}</div>
         ${cup(100, true)}
-        <h2>${mode === 'finger' ? 'Stavi prst na tačku i ne mrdaj' : 'Drži telefon ispred sebe — mirno'}</h2>
-        ${mode === 'finger' ? '<div class="finger-dot" data-statue="dot"></div>' : ''}
-        ${modeToggle()}
+        <h2>Drži telefon ispred sebe — mirno</h2>
+        ${motion.ok ? '' : noSensorText()}
       </section>`;
   }
 
   // live
   if (local.liveAt == null) local.liveAt = performance.now();
-  startFingerLeak(pc);
+  checkSensor(pc);
   return `
     <section class="tap-zone statue-phone">
       <div class="round-label">Runda ${g.round}/${g.rounds}</div>
       ${g.command ? `<p class="phone-command">${esc(g.command.text)}</p>` : '<p class="phone-command">Ni mrd… 🤫</p>'}
       ${cup(local.level, true)}
-      ${mode === 'finger'
-        ? `<div class="finger-dot ${local.holding ? 'held' : ''}" data-statue="dot"></div><p class="muted">${local.holding ? 'Drži…' : 'STAVI PRST NA TAČKU!'}</p>`
-        : '<div class="level"><div class="level-ring"></div><div id="bubble" class="bubble"></div></div><p class="muted">Mehurić u krug — drži mirno…</p>'}
+      <div class="level"><div class="level-ring"></div><div id="bubble" class="bubble"></div></div>
+      <p class="muted">Mehurić u krug — drži mirno…</p>
     </section>`;
 }
 
-function modeToggle() {
-  if (!motion.ok && !(motion.needsPermission && !motion.granted)) return '';
-  return `<button class="btn" data-statue="mode">${mode === 'sensor' ? '👆 Igraj prstom' : '📱 Igraj senzorima'}</button>`;
-}
-
-export function playerTap(pc, event) {
-  ensureMode();
-  if (event?.target?.closest?.('[data-statue="mode"],[data-statue="perm"]')) return;
-  if (mode !== 'finger') return;
-  pc.local.holding = true;
-  pc.local.lastPoint = { x: event.clientX, y: event.clientY };
-  const dot = document.querySelector('.finger-dot');
-  dot?.classList.add('held');
-}
-
-export function playerMove(pc, event) {
-  if (mode !== 'finger' || !pc.local.holding) return;
-  const last = pc.local.lastPoint;
-  pc.local.lastPoint = { x: event.clientX, y: event.clientY };
-  if (!last) return;
-  const moved = Math.hypot(event.clientX - last.x, event.clientY - last.y);
-  drain(pc, Math.max(0, moved - FINGER_NOISE) * FINGER_RATE);
-}
-
+// iOS daje dozvolu za senzore samo na „pravi“ dodir (pointerup).
 export function playerRelease(pc, event) {
-  const btn = event?.target?.closest?.('[data-statue]');
-  const what = btn?.dataset.statue;
-  if (what === 'perm') return askPermission(pc);
-  if (what === 'mode') {
-    if (mode !== 'sensor' && motion.needsPermission && !motion.granted) return askPermission(pc);
-    mode = mode === 'sensor' ? 'finger' : 'sensor';
-    userPicked = true;
-    return pc.render();
-  }
-  if (mode === 'finger' && pc.local.holding) {
-    pc.local.holding = false;
-    // Pustio prst usred runde = prosuo (u pripremi je dozvoljeno).
-    if (playing(pc) && performance.now() - pc.local.liveAt >= GRACE) drain(pc, 1000);
-    else pc.render();
-  }
-  return undefined;
+  if (event?.target?.closest?.('[data-statue="perm"]')) askPermission(pc);
 }

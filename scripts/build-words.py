@@ -20,3 +20,7 @@ out = 'vendor/words-sr.txt'
 with open(out, 'w', encoding='utf-8') as f:
     f.write('\n'.join(sorted(words)) + '\n')
 print(f'{len(words)} reči → {out}')
+
+# Engleski (vendor/words-en.txt) pravi se iz npm paketa word-list (MIT):
+#   npm pack word-list && tar -xzf word-list-*.tgz
+#   grep -x "[a-z]\{2,15\}" package/words.txt | sort -u > vendor/words-en.txt

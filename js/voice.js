@@ -3,6 +3,7 @@
 // iseckano na delove jer su opisi veze (SDP) dugački.
 // Jedno dugme: glas uključen = mikrofon + zvuk drugih. Čujete se u sobi, dok se čitaju
 // pravila (pre „Spreman“) i između igara; dok igra traje, sve je utišano.
+import { L } from './i18n.js';
 import { turnConfig } from './turn-config.js';
 import { createRelay } from './voice-relay.js';
 
@@ -244,7 +245,7 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
     try {
       stream = await getMic();
     } catch {
-      error = 'Mikrofon nije dozvoljen — dozvoli ga u podešavanjima browsera.';
+      error = L('Mikrofon nije dozvoljen — dozvoli ga u podešavanjima browsera.', 'Microphone not allowed — allow it in your browser settings.');
       onChange();
       return false;
     }

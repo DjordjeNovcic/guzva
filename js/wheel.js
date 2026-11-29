@@ -1,8 +1,9 @@
 // 🎡 Točak kazne — posle igre poslednji vrti točak.
 // Kazne može da upiše društvo sa telefona (u sobi), a ostatak dopunjuju podrazumevane.
 import { esc, shuffle } from './ui.js';
+import { L, byLang } from './i18n.js';
 
-export const DEFAULT_PENALTIES = [
+const PENALTIES_SR = [
   'Imitiraj nekog iz sobe dok ne pogode koga 🎭',
   'Otpevaj refren pesme koju izabere pobednik 🎤',
   'Pričaj sa stranim akcentom do sledeće igre 🗣️',
@@ -17,6 +18,24 @@ export const DEFAULT_PENALTIES = [
   'Sledeću igru igraš slabijom rukom ✋',
 ];
 
+const PENALTIES_EN = [
+  'Impersonate someone in the room until they guess who 🎭',
+  'Sing the chorus of a song the winner picks 🎤',
+  'Talk in a foreign accent until the next game 🗣️',
+  '10 squats, right now! 🏋️',
+  'Give everyone in the room an honest compliment 💐',
+  'Show us a 10-second dance move 💃',
+  'Tell a joke — someone has to laugh 😂',
+  'Speak only in rhymes until the next game 📜',
+  'The winner picks your nickname for the night 🏷️',
+  'Act like a robot for 30 seconds 🤖',
+  'Say it three times fast: "Red lorry, yellow lorry" 🚚',
+  'Play the next game with your weaker hand ✋',
+];
+
+// Podrazumevane kazne na jeziku sobe.
+export const defaultPenalties = () => byLang({ sr: PENALTIES_SR, en: PENALTIES_EN });
+
 export const SLICES = 8;
 export const SPIN_MS = 5200;
 const COLORS = ['#ff4f8b', '#ffcf3f', '#3b82f6', '#22c55e', '#a855f7', '#f97316', '#06b6d4', '#ef4444'];
@@ -24,7 +43,7 @@ const COLORS = ['#ff4f8b', '#ffcf3f', '#3b82f6', '#22c55e', '#a855f7', '#f97316'
 export function makeSpin(players, custom, seq) {
   const lowest = Math.min(...players.map((p) => p.score));
   const victim = shuffle(players.filter((p) => p.score === lowest))[0];
-  const pool = [...new Set([...shuffle(custom), ...shuffle(DEFAULT_PENALTIES)])].slice(0, SLICES);
+  const pool = [...new Set([...shuffle(custom), ...shuffle(defaultPenalties())])].slice(0, SLICES);
   const pick = Math.floor(Math.random() * pool.length);
   const slice = 360 / SLICES;
   // Strelica je gore; okrećemo tako da sredina izabranog polja stane ispod nje.
@@ -42,12 +61,12 @@ export function renderWheelHost(wheel, player) {
     <span class="slice-label" style="transform: rotate(${(i + 0.5) * slice}deg)"><span>${esc(short(text))}</span></span>`).join('');
   return `
     <section class="wheel-stage">
-      <h1>🎡 Točak kazne za ${victim?.avatar ?? ''} <b>${esc(victim?.name ?? '?')}</b></h1>
+      <h1>🎡 ${L('Točak kazne za', 'Forfeit wheel for')} ${victim?.avatar ?? ''} <b>${esc(victim?.name ?? '?')}</b></h1>
       <div class="wheel-wrap">
         <div class="wheel-pointer">▼</div>
         <div class="wheel" id="wheel" data-seq="${wheel.seq}" data-angle="${wheel.angle}" style="background: conic-gradient(${gradient})">${labels}</div>
       </div>
-      <div class="wheel-result ${wheel.done ? 'show' : ''}">${wheel.done ? esc(wheel.items[wheel.pick]) : 'Vrti se… 😱'}</div>
+      <div class="wheel-result ${wheel.done ? 'show' : ''}">${wheel.done ? esc(wheel.items[wheel.pick]) : L('Vrti se… 😱', 'Spinning… 😱')}</div>
     </section>`;
 }
 
@@ -77,10 +96,10 @@ export function renderWheelPlayer(wheel, me, players) {
   if (!wheel.done) {
     return `
       <div class="huge spin-emoji">🎡</div>
-      <h2>${mine ? 'Točak se vrti… za TEBE 😱' : `Točak se vrti za ${esc(victim?.name ?? '?')}`}</h2>`;
+      <h2>${mine ? L('Točak se vrti… za TEBE 😱', 'The wheel spins… for YOU 😱') : L(`Točak se vrti za ${esc(victim?.name ?? '?')}`, `The wheel spins for ${esc(victim?.name ?? '?')}`)}</h2>`;
   }
   return `
     <div class="huge">${mine ? '😬' : '😈'}</div>
-    <p class="muted">${mine ? 'Tvoja kazna:' : `Kazna za ${esc(victim?.name ?? '?')}:`}</p>
+    <p class="muted">${mine ? L('Tvoja kazna:', 'Your forfeit:') : L(`Kazna za ${esc(victim?.name ?? '?')}:`, `Forfeit for ${esc(victim?.name ?? '?')}:`)}</p>
     <h2 class="penalty-text">${esc(wheel.items[wheel.pick])}</h2>`;
 }

@@ -17,7 +17,7 @@
   </style>
 </head>
 <body>
-<main>
+<main data-lang="sr">
   <h1>Privatnost</h1>
   <p class="muted">Ludnica! — igre za žurku · važi od 30. novembra 2026.</p>
 
@@ -55,5 +55,58 @@
 
   <p><a href="./">← Nazad na igru</a></p>
 </main>
+
+<main data-lang="en" hidden>
+  <h1>Privacy</h1>
+  <p class="muted">Ludnica! — party games · effective 30 November 2026.</p>
+
+  <p>In short: <b>no accounts, no ads, no tracking.</b> The game only keeps what it needs so you can play together, and only while the room exists.</p>
+
+  <h2>What you enter</h2>
+  <p>The name (nickname) and character you pick are stored only on your phone so you don't have to type them every time. During a game, others in the same room can see them.</p>
+
+  <h2>Rooms and game messages</h2>
+  <p>While you play, the game state (who is in the room, points, answers in games, drawings, forfeits you type) passes through <b>Firebase Realtime Database</b> (Google, servers in Europe). The room is deleted when the screen running the game is closed. Messages between phones are deleted as soon as they arrive.</p>
+
+  <h2>🎙️ Microphone (voice)</h2>
+  <p>The microphone is used <b>only if you turn on "Voice"</b> in an online room, and only so others in the room can hear you. Voice is never recorded or stored.</p>
+  <ul>
+    <li>When possible, audio goes directly from phone to phone (WebRTC). To find each other, phones use a Google STUN server, which sees the phone's IP address.</li>
+    <li>If a direct connection fails, voice is sent in short chunks through Firebase to the other phones in the room and deleted as soon as it arrives.</li>
+    <li>The microphone is off during games. You can turn voice off at any time.</li>
+  </ul>
+
+  <h2>Phone sensors</h2>
+  <p>Some games (Duel, Statue, Maze) use your phone's tilt and movement. This data is processed on your phone; only the outcome (e.g. "drew" or "moved") is sent to others.</p>
+
+  <h2>What we don't do</h2>
+  <ul>
+    <li>No accounts, passwords, email addresses or phone numbers.</li>
+    <li>No ads, no tracking or analytics tools.</li>
+    <li>Data is not sold or shared, except with the services listed above that the game needs to work.</li>
+  </ul>
+
+  <h2>Children</h2>
+  <p>The game is meant for friends and family. We don't ask for personal data, so we don't collect it from children either.</p>
+
+  <h2>Questions</h2>
+  <p>For privacy questions, get in touch via the project page: <a href="https://github.com/DjordjeNovcic/guzva/issues">github.com/DjordjeNovcic/guzva</a>.</p>
+
+  <p><a href="./">← Back to the game</a></p>
+</main>
+<script>
+  // Jezik kao u igri (izbor na početnoj), ili ?lang=en
+  (function () {
+    var q = new URLSearchParams(location.search).get('lang');
+    var saved = null; try { saved = localStorage.getItem('ludnica:lang'); } catch (e) {}
+    var nav = (navigator.language || '').toLowerCase();
+    var lang = q || saved || (/^(sr|hr|bs|me|sh)/.test(nav) ? 'sr' : 'en');
+    if (lang !== 'en') return;
+    document.documentElement.lang = 'en';
+    document.title = 'Privacy — Ludnica!';
+    document.querySelector('main[data-lang="sr"]').hidden = true;
+    document.querySelector('main[data-lang="en"]').hidden = false;
+  })();
+</script>
 </body>
 </html>

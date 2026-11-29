@@ -4,13 +4,14 @@
 // Na kraju: najduža +3, najkraća −1, ostali +1. Blef i psihologija — da li Mika menja jer ima kratku? 😏
 import { esc, shuffle } from '../ui.js';
 import { P, intro, introPhone, startTimer, stopTimer, timerHost, timerPhone } from './common.js';
+import { L } from '../i18n.js';
 
 export const meta = {
   id: 'straws',
-  name: 'Šibice',
+  get name() { return L('Šibice', 'Matchsticks'); },
   emoji: '🔥',
   min: 3,
-  rules: 'Svako vidi samo <b>svoju šibicu</b>. Zadrži je ili je <b>zameni naslepo</b> sa nekim. Najduža <b>+3</b>, najkraća <b>−1</b>, ostali <b>+1</b>.',
+  get rules() { return L('Svako vidi samo <b>svoju šibicu</b>. Zadrži je ili je <b>zameni naslepo</b> sa nekim. Najduža <b>+3</b>, najkraća <b>−1</b>, ostali <b>+1</b>.', 'Everyone sees only <b>their own matchstick</b>. Keep it or <b>swap it blind</b> with someone. Longest <b>+3</b>, shortest <b>−1</b>, everyone else <b>+1</b>.'); },
 };
 
 const ROUNDS = 3;
@@ -85,13 +86,13 @@ const stick = (pct, cls = '') => `<div class="stick ${cls}"><div class="stick-he
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, `${g.rounds} runde · zamene idu redom kojim su poslate — i one mogu da se ukrste 😈`);
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · zamene idu redom kojim su poslate — i one mogu da se ukrste 😈`, `${g.rounds} rounds · swaps happen in the order they're sent — and they can cross 😈`));
+  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
   if (g.step === 'choose') {
     return `
       <section class="talk-live">${label}
-        <h1>🔥 Zadržati ili zameniti?</h1>
-        <p class="rules">Gledaj svoju šibicu na telefonu — i lica ostalih 😏 · odlučilo ${Object.keys(g.decided).length}/${g.ids.length}</p>
+        <h1>${L('🔥 Zadržati ili zameniti?', '🔥 Keep or swap?')}</h1>
+        <p class="rules">${L('Gledaj svoju šibicu na telefonu — i lica ostalih 😏 · odlučilo', 'Check your matchstick on your phone — and everyone\'s faces 😏 · decided')} ${Object.keys(g.decided).length}/${g.ids.length}</p>
         ${timerHost(g)}
         <div class="sticks-row">${g.ids.map((id) => `<div class="stick-col">${stick(60, 'hidden')}<span>${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} ${g.decided[id] ? '✅' : '🤔'}</span></div>`).join('')}</div>
       </section>`;
@@ -105,7 +106,7 @@ export function renderHost(ctx) {
           <span>${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}</span>
           <b class="pts ${r.gained[id] > 0 ? 'plus' : 'minus'}">${r.gained[id] > 0 ? '+' : ''}${r.gained[id]}</b>
         </div>`).join('')}</div>
-      <p class="muted swap-log">${r.swaps.length ? r.swaps.map(([a, b]) => `${P(players, a)?.avatar ?? ''} ${esc(P(players, a)?.name ?? '')} ⇄ ${P(players, b)?.avatar ?? ''} ${esc(P(players, b)?.name ?? '')}`).join(' · ') : 'Niko nije menjao 🤝'}</p>
+      <p class="muted swap-log">${r.swaps.length ? r.swaps.map(([a, b]) => `${P(players, a)?.avatar ?? ''} ${esc(P(players, a)?.name ?? '')} ⇄ ${P(players, b)?.avatar ?? ''} ${esc(P(players, b)?.name ?? '')}`).join(' · ') : L('Niko nije menjao 🤝', 'Nobody swapped 🤝')}</p>
     </section>`;
 }
 
@@ -119,23 +120,23 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const players = pc.state.players;
-  if (g.step === 'intro') return introPhone(meta, 'Krij svoju šibicu od drugih 🤫');
+  if (g.step === 'intro') return introPhone(meta, L('Krij svoju šibicu od drugih 🤫', 'Hide your matchstick from the others 🤫'));
   const key = `${g.nonce}:${g.round}`;
   const mine = local.stick?.key === key ? local.stick : null;
 
   if (g.step === 'choose') {
-    if (!g.ids.includes(id)) return '<section class="tap-zone intro"><div class="huge">🍿</div><h2>Igraš od sledeće runde</h2></section>';
+    if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You\'re in from the next round')}</h2></section>`;
     const done = g.decided?.[id] || local.decidedKey === key;
     return `
       <section class="tap-zone talk-phone straws-phone">
-        <div class="round-label">Runda ${g.round}/${g.rounds}</div>
-        <p class="muted">Tvoja šibica${mine ? ` (od ${mine.n})` : ''}:</p>
+        <div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>
+        <p class="muted">${L('Tvoja šibica', 'Your matchstick')}${mine ? L(` (od ${mine.n})`, ` (of ${mine.n})`) : ''}:</p>
         <div class="my-stick" data-len="${mine?.len ?? ''}">${mine ? stick(stickPct(mine.len, mine.n)) : '⏳'}</div>
         ${timerPhone(g, local)}
         ${done
-          ? `<h2>${local.choice ? `Menjaš sa ${esc(P(players, local.choice)?.name ?? '')} ⇄` : 'Zadržavaš 🤞'}</h2><p class="muted">Čekamo ostale…</p>`
-          : `<button class="btn primary big" data-g="keep">🤞 Zadrži</button>
-             <p class="muted">ili zameni naslepo sa:</p>
+          ? `<h2>${local.choice ? L(`Menjaš sa ${esc(P(players, local.choice)?.name ?? '')} ⇄`, `Swapping with ${esc(P(players, local.choice)?.name ?? '')} ⇄`) : L('Zadržavaš 🤞', 'Keeping it 🤞')}</h2><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>`
+          : `<button class="btn primary big" data-g="keep">🤞 ${L('Zadrži', 'Keep')}</button>
+             <p class="muted">${L('ili zameni naslepo sa:', 'or swap blind with:')}</p>
              <div class="throw-grid">${g.ids.filter((pid) => pid !== id).map((pid) => `<button class="throw-target" data-g="swap" data-v="${pid}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}</span></button>`).join('')}</div>`}
       </section>`;
   }
@@ -146,7 +147,7 @@ export function renderPlayer(pc) {
   return `
     <section class="tap-zone result">
       <div class="my-stick">${stick(stickPct(r.sticks[id], r.n))}</div>
-      <h2>${r.sticks[id] === r.n ? '🔥 Najduža!' : r.sticks[id] === 1 ? '😬 Najkraća…' : 'Sredina'}${changed ? ' (posle zamene)' : ''}</h2>
+      <h2>${r.sticks[id] === r.n ? L('🔥 Najduža!', '🔥 Longest!') : r.sticks[id] === 1 ? L('😬 Najkraća…', '😬 Shortest…') : L('Sredina', 'In the middle')}${changed ? L(' (posle zamene)', ' (after swapping)') : ''}</h2>
       <p class="pts-big">${pts > 0 ? '+' : ''}${pts}</p>
     </section>`;
 }

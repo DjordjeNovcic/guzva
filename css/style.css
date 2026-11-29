@@ -963,6 +963,7 @@ body.board-body .skip-tv { display: none; }
 .stick.hidden .stick-head { background: #3d3170; }
 .my-stick .stick { height: 200px; transform: scale(1.1); }
 .straws-phone { gap: 8px; }
+.straws-phone .round-label { position: static; margin: 0; }
 .swap-log { font-size: 18px; }
 .my-stick { height: 230px; display: flex; align-items: flex-end; justify-content: center; margin: 6px 0 10px; }
 .my-stick .stick { transform: none; height: 220px; }
@@ -1077,3 +1078,6 @@ body.board-body .skip-tv { display: none; }
 .install-btn[hidden] { display: none; }
 .install-ios { margin: 12px 0 0; }
 .privacy-link { display: inline-block; margin-top: 18px; opacity: .7; }
+.lang-pick { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+.lang-btn { background: none; border: 2px solid var(--line); color: var(--muted); border-radius: 999px; padding: 6px 12px; font: 700 14px var(--font); cursor: pointer; }
+.lang-btn.on { border-color: var(--accent); color: var(--text); }

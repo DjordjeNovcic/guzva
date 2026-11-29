@@ -164,6 +164,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
   // Svaki dodir „otključava“ zvuk na telefonu (browser ga inače ne pušta).
   document.addEventListener('pointerdown', () => { unlockSound(); voice?.resume(); }, { capture: true });
+  // iPhone priznaje „dodir“ za zvuk tek kad se prst podigne (touchend/click), ne na pointerdown.
+  for (const ev of ['touchend', 'click']) document.addEventListener(ev, () => { unlockSound(); voice?.resume(); }, { capture: true, passive: true });
 
   // Dodir u igri: pointerdown je brži od click-a (bitno za refleks).
   app.addEventListener('pointerdown', (event) => {

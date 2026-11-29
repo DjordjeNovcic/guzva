@@ -347,6 +347,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       if (!before && state.phase === 'lobby') setTimeout(() => render(), 50);
     };
     document.addEventListener('pointerdown', wake, true);
+    document.addEventListener('click', wake, true);
     document.addEventListener('keydown', wake, true);
   }
 

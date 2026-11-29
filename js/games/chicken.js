@@ -14,17 +14,17 @@ export const meta = {
 };
 
 const ROUNDS = 4;
-const LION_BONUS = 10;
+const LION_BONUS = 3;
 
 // Vrednost u zavisnosti od vremena igre (ms): sporo kreće, pa sve brže.
-// 10 s ≈ 21, 15 s ≈ 47, 20 s ≈ 98
-export const valueAt = (ms) => Math.max(0, Math.floor(8 * (Math.exp(0.13 * ms / 1000) - 1)));
-const msFor = (value) => (Math.log(value / 8 + 1) / 0.13) * 1000;
+// 10 s ≈ 4, 15 s ≈ 9, 20 s ≈ 19 (utegnuto — ranije je nosilo i preko 100)
+export const valueAt = (ms) => Math.max(0, Math.floor(1.6 * (Math.exp(0.13 * ms / 1000) - 1)));
+const msFor = (value) => (Math.log(value / 1.6 + 1) / 0.13) * 1000;
 
-// Gde balon puca: ponekad baš rano, uglavnom 15–80, retko preko 120.
+// Gde balon puca: ponekad baš rano, uglavnom 3–16, retko preko 25.
 function rollBust() {
-  if (Math.random() < 0.12) return 3 + Math.floor(Math.random() * 12);
-  return Math.min(180, 15 + Math.floor(-Math.log(1 - Math.random()) * 35));
+  if (Math.random() < 0.12) return 1 + Math.floor(Math.random() * 3);
+  return Math.min(36, 3 + Math.floor(-Math.log(1 - Math.random()) * 7));
 }
 
 // Tajne glavnog ekrana.
@@ -82,7 +82,7 @@ export function onMessage(ctx, from, type, payload) {
   const value = valueAt(gameMs(ctx));
   if (value >= secret.bust) return pop(ctx, g.round);
   g.cashed[from] = value;
-  ctx.sound('cash');
+  // Bez zvuka i bez oznake na tabli — niko ne sme da zna da je neko izašao (inače svi odmah za njim).
 
   // Svi su izašli — nema svrhe čekati, otkrij gde bi puklo.
   if (g.ids.every((id) => id in g.cashed)) return pop(ctx, g.round, true);
@@ -129,9 +129,9 @@ function startHostLoop(ctx) {
     }
     const value = Math.min(valueAt(gameMs(ctx)), secret.bust - 1);
     paintBalloon(value);
-    if (value >= secret.lastBlip + 3) {
+    if (value >= secret.lastBlip + 1) {
       secret.lastBlip = value;
-      ctx.sound('blip', { freq: 300 + Math.min(value, 150) * 9 });
+      ctx.sound('blip', { freq: 300 + Math.min(value, 30) * 45 });
     }
     requestAnimationFrame(frame);
   };
@@ -139,7 +139,7 @@ function startHostLoop(ctx) {
 }
 
 function balloonStyle(value) {
-  const grow = Math.min(value, 150) / 150;
+  const grow = Math.min(value, 30) / 30;
   return `transform: scale(${1 + grow * 1.6}); filter: hue-rotate(${-grow * 40}deg) saturate(${1 + grow});`;
 }
 
@@ -149,7 +149,7 @@ function paintBalloon(value) {
   if (number) number.textContent = value;
   if (balloon) {
     balloon.style.cssText = balloonStyle(value);
-    balloon.classList.toggle('nervous', value > 40);
+    balloon.classList.toggle('nervous', value > 8);
   }
 }
 
@@ -194,26 +194,25 @@ export function renderHost(ctx) {
       </section>`;
   }
 
+  // Ko je izašao je tajna do pucanja — svi izgledaju isto.
   const chips = g.ids.map((id) => {
     const p = ctx.player(id);
-    const out = id in g.cashed;
     return `
-      <li class="player-chip ${out ? 'cashed' : 'inside'}">
+      <li class="player-chip inside">
         <span class="avatar">${p?.avatar ?? '❔'}</span>
         <span class="name">${esc(p?.name ?? '?')}</span>
-        <span>${out ? `✅ ${g.cashed[id]}` : '😬'}</span>
+        <span>❓</span>
       </li>`;
   }).join('');
-  const inside = g.ids.filter((id) => !(id in g.cashed)).length;
   // Prikaz odmah sa trenutnom vrednošću, da balon ne „skoči“ nazad pri osvežavanju.
   const now = Math.min(valueAt(gameMs(ctx)), secret.bust - 1);
 
   return `
     <section class="chicken-live">
       ${roundLabel}
-      <div class="balloon-stage"><div id="crash-balloon" class="balloon ${now > 40 ? 'nervous' : ''}" style="${balloonStyle(now)}">🎈</div></div>
+      <div class="balloon-stage"><div id="crash-balloon" class="balloon ${now > 8 ? 'nervous' : ''}" style="${balloonStyle(now)}">🎈</div></div>
       <div id="crash-value" class="crash-value">${now}</div>
-      <p class="muted">Još unutra: <b>${inside}</b></p>
+      <p class="muted">Ko je još unutra? 🤫</p>
       <ul class="player-row">${chips}</ul>
     </section>`;
 }
@@ -288,12 +287,11 @@ export function renderPlayer(pc) {
 
   const mine = g.cashed?.[id];
   if (mine != null) {
-    const left = g.ids.filter((x) => !(x in g.cashed)).length;
     return `
       <section class="tap-zone done ok">
         <div class="huge">💰</div>
         <h2>Uzeo/la si ${mine}</h2>
-        <p>${left ? `Još ${left} unutra… gledaj na TV 🍿` : 'Svi su izašli!'}</p>
+        <p>Pssst 🤫 ne odaj nikome da si izašao/la!</p>
       </section>`;
   }
 

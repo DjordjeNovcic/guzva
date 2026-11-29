@@ -1,6 +1,6 @@
 // Glavni ekran (TV / laptop). Drži stanje sobe i igre, i šalje ga telefonima.
 import { NET_MODE, connect, netFlags } from './net.js';
-import { AVATARS, esc, joinUrl, makeCode, qrSvg, shuffle } from './ui.js';
+import { AVATARS, esc, joinUrl, makeCode, morph, qrSvg, shuffle } from './ui.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { isRunning, musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock } from './sound.js';
 import { DEFAULT_PENALTIES, SPIN_MS, animateWheel, makeSpin, renderWheelHost } from './wheel.js';
@@ -375,7 +375,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   }
 
   function render(html = boardHtml()) {
-    app.innerHTML = html;
+    morph(app, html);
     syncMusic();
     if (state.phase === 'final' && state.wheel && !online) animateWheel();
   }

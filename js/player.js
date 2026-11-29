@@ -1,7 +1,7 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
 import { connect, netFlags } from './net.js';
-import { AVATARS, esc, joinUrl, store, uid } from './ui.js';
-import { musicMuted, musicVolume, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound } from './sound.js';
+import { AVATARS, esc, joinUrl, morph, store, uid } from './ui.js';
+import { musicMuted, musicVolume, needsTap, onSoundState, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound, wake as wakeSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { renderWheelPlayer } from './wheel.js';
 import { createVoice } from './voice.js';
@@ -502,13 +502,14 @@ export function startPlayer(app, code, { creator = false } = {}) {
     keepAwake();
   }
 
+  let lastBoard = null;
   function updateBoard(html) {
     ensureBoard();
     if (!boardReady) { boardPending = html; return; }
     boardPending = null;
     const doc = boardFrame.contentDocument;
     const root = doc?.getElementById('app');
-    if (root && html != null) root.innerHTML = html;
+    if (root && html != null && html !== lastBoard) { lastBoard = html; morph(root, html); }
   }
 
   // Ekran ne sme da se ugasi usred igre (posebno kod onog ko vodi igru).
@@ -521,7 +522,19 @@ export function startPlayer(app, code, { creator = false } = {}) {
       }
     } catch { /* nije podržano ili odbijeno */ }
   }
-  document.addEventListener('visibilitychange', () => { if (boardFrame) keepAwake(); });
+  document.addEventListener('visibilitychange', () => {
+    if (boardFrame) keepAwake();
+    // Vratio/la se u igru (npr. posle poziva) — vrati zvuk i glas.
+    if (document.visibilityState === 'visible') { wakeSound(); voice?.revive(); }
+  });
+  window.addEventListener('pageshow', () => { wakeSound(); voice?.revive(); });
+  // Ako zvuk i dalje ne radi, pokaži „tapni za zvuk“ (dodir ga vraća).
+  const soundHint = document.createElement('div');
+  soundHint.className = 'sound-wake';
+  soundHint.hidden = true;
+  soundHint.textContent = '🔇 Zvuk je pauziran — tapni bilo gde';
+  document.body.append(soundHint);
+  onSoundState(() => { soundHint.hidden = !needsTap(); });
 
   window.__guzvaVoice = () => (voice ? { ...voice.debug(), musicVolume: musicVolume() } : null);
 

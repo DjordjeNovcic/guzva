@@ -197,13 +197,52 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
   function resume() {
     actx?.resume?.().catch(() => {});
     peers.forEach((p) => { if (p.audio?.paused) p.audio.play().catch(() => {}); });
+    revive();
+  }
+
+  // Posle telefonskog poziva mikrofon se ugasi (iPhone), a zvuk ostane „prekinut“.
+  // Ponovo uzmemo mikrofon, ubacimo ga u postojeće veze i napravimo nov zvuk ako treba.
+  let reviving = false;
+  async function revive() {
+    if (!enabled || reviving) return;
+    const deadMic = !stream || stream.getAudioTracks().every((t) => t.readyState === 'ended');
+    const deadCtx = !actx || ['closed', 'interrupted'].includes(actx.state);
+    if (!deadMic && !deadCtx) return;
+    reviving = true;
+    try {
+      if (deadMic) {
+        const fresh = await getMic();
+        stream?.getTracks().forEach((t) => t.stop());
+        stream = fresh;
+        const track = stream.getAudioTracks()[0];
+        await Promise.all([...peers.values()].map((p) => {
+          const sender = p.pc.getSenders().find((x) => !x.track || x.track.kind === 'audio');
+          return sender ? sender.replaceTrack(track).catch(() => {}) : null;
+        }));
+      }
+      if (deadCtx) {
+        try { actx?.close(); } catch { /* */ }
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        actx.resume?.().catch(() => {});
+      }
+      relay.start(stream);
+      apply();
+      onChange();
+    } catch { /* bez mikrofona — pokušaćemo pri sledećem dodiru */ }
+    reviving = false;
+  }
+
+  async function getMic() {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    s.getAudioTracks().forEach((t) => { t.onended = () => revive(); });
+    return s;
   }
 
   async function enable() {
     if (enabled) return true;
     error = '';
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      stream = await getMic();
     } catch {
       error = 'Mikrofon nije dozvoljen — dozvoli ga u podešavanjima browsera.';
       onChange();
@@ -264,6 +303,7 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
   return {
     onSignal,
     onRelay: (from, data) => { if (enabled) relay.receive(from, data); },
+    revive,
     sync,
     enable,
     disable,

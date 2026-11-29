@@ -21,8 +21,8 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const bots = [
-    { name: 'Đorđe', at: 6 },
-    { name: 'Mika', at: 20 },
+    { name: 'Đorđe', at: 1 },
+    { name: 'Mika', at: 4 },
     { name: 'Žika', at: Infinity },
   ];
   for (const [i, bot] of bots.entries()) {
@@ -64,7 +64,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
 
   if (SHOTS) {
     await host.waitForSelector('.chicken-live');
-    await host.waitForFunction(() => Number(document.getElementById('crash-value')?.textContent) >= 8, null, { timeout: 30000 }).catch(() => {});
+    await host.waitForFunction(() => Number(document.getElementById('crash-value')?.textContent) >= 3, null, { timeout: 30000 }).catch(() => {});
     await host.screenshot({ path: `${SHOTS}/k2-balon.png` });
     await bots[2].page.screenshot({ path: `${SHOTS}/k2-telefon.png` });
     await host.waitForSelector('.pop-title', { timeout: 60000 });

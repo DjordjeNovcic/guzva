@@ -1038,3 +1038,7 @@ body.board-body .skip-tv { display: none; }
   body.player.online .arrow-pad { grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); }
   body.player.online .cool-btn { width: 130px; height: 130px; font-size: 56px; }
 }
+
+/* Zvuk pauziran (npr. posle poziva) — dodir ga vraća */
+.sound-wake { position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 50; background: var(--hot, #e5395a); color: #fff; font-weight: 800; font-size: 14px; padding: 8px 14px; border-radius: 999px; box-shadow: 0 6px 20px #0006; pointer-events: none; white-space: nowrap; }
+.sound-wake[hidden] { display: none; }

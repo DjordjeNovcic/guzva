@@ -37,8 +37,9 @@ Party igre za društvo. Igraju se na dva načina:
   - Kod koga pukne: −2, svi ostali +1. Igraju se 3 runde, a sledeću počinje onaj kod koga je puklo.
 - **🐔 Kukavica**: balon na TV-u se naduvava, a poeni rastu sve brže. Tapni **IZLAZIM!** i uzmi koliko piše.
   - Ako balon pukne dok si unutra, dobijaš 0.
-  - Mesto pucanja je tajno: ponekad pukne već na 5, a retko ide preko 120.
-  - Prvi koji izađe je 🐔 Kukavica runde. Poslednji koji je izašao pre pucanja je 🦁 Lav i dobija +10.
+  - Dok balon raste, niko ne vidi ko je izašao: nema oznake na tabli ni zvuka, sve se otkriva tek kad pukne.
+  - Mesto pucanja je tajno: ponekad pukne već na 1–3, uglavnom do 16, a retko preko 25.
+  - Prvi koji izađe je 🐔 Kukavica runde. Poslednji koji je izašao pre pucanja je 🦁 Lav i dobija +3.
   - Ako svi izađu pre nego što pukne, ekran otkriva dokle je moglo 😱
   - Igraju se 4 runde. Telefon sam broji uživo, a glavni ekran odlučuje koliko si stvarno uzeo.
 - **⏱️ Unutrašnji sat**: svi istovremeno pokreću štopericu i pokušavaju da je zaustave tačno na cilju.

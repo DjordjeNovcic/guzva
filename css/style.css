@@ -967,3 +967,21 @@ body.board-body .skip-tv { display: none; }
 .my-stick .stick { transform: none; height: 220px; }
 /* mesto za ⏭ u gornjem desnom ćošku */
 .mole-head, .maze-top { padding-right: 44px; }
+
+/* ---------- veća ili manja ---------- */
+.card-row { display: flex; gap: 12px; align-items: flex-end; justify-content: center; margin: 14px 0; flex-wrap: wrap; }
+.playing-card {
+  width: 110px; height: 154px; border-radius: 14px; background: #fffdf7; color: #111;
+  display: grid; place-items: center; font: 900 44px var(--font); box-shadow: 0 8px 0 #0004, 0 0 0 3px #fff3 inset;
+}
+.playing-card.red { color: #d62839; }
+.playing-card.big { width: 150px; height: 210px; font-size: 60px; }
+.playing-card.small { width: 64px; height: 90px; font-size: 24px; opacity: .55; box-shadow: none; }
+.playing-card.flip { width: 150px; height: 210px; font-size: 60px; animation: flipin .5s ease-out; }
+@keyframes flipin { from { transform: rotateY(90deg) scale(.9); } }
+.player-chip.shake { animation: shake .4s; }
+.higher-phone { gap: 10px; }
+.higher-phone .playing-card.big { width: 120px; height: 168px; font-size: 48px; }
+.higher-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 420px; }
+.higher-buttons .take-btn { grid-column: 1 / -1; }
+.higher-phone .round-label { position: static; margin: 0; }

@@ -49,7 +49,8 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   }
   await brat.click('button[type=submit]');
   await brat.waitForSelector('[data-action=ready]', { timeout: 15000 });
-  if (!(await brat.locator('iframe.board').isVisible())) errors.push('posle ulaska nema table');
+  // Dok se čitaju pravila tabla se ne prikazuje (pravila su jednom, preko celog telefona).
+  if (await brat.locator('iframe.board').isVisible()) errors.push('tabla je vidljiva dok se čitaju pravila');
   if (SHOTS) await brat.screenshot({ path: `${SHOTS}/late-join.png` });
 
   // Igra čeka i njega; kad svi stisnu „Spreman“, kreće sa troje.
@@ -58,6 +59,7 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   if (await brat.locator('.round-label').count()) errors.push('igra je krenula pre nego što je brat bio spreman');
   await brat.click('[data-action=ready]');
   await brat.waitForSelector('.tap-zone .round-label', { timeout: 20000 });
+  if (!(await brat.locator('iframe.board').isVisible())) errors.push('kad igra krene nema table');
   const chips = await brat.frameLocator('iframe.board').locator('.player-row .player-chip').count();
   console.log('brat ušao usred igre, igra krenula, igrača na tabli:', chips);
   if (chips !== 3) errors.push(`na tabli je ${chips} igrača, a treba 3`);

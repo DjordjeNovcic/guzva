@@ -53,7 +53,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
     - **🧊 ohladi bombu**: drži prst 1,5 s; ako pustiš ranije, kreće ispočetka.
   - Ko pogreši, ima sekund kazne i dobija novi zadatak.
   - Bomba ne sme odmah nazad onome ko ti ju je dao.
-  - Fitilj je tajan (18–35 s). Tiktakanje se ubrzava, bomba se trese sve jače, a telefon vibrira.
+  - Fitilj je tajan: obično 15–32 s, ali u oko 30% rundi je baš kratak (6–12 s). Tiktakanje se ubrzava, bomba se trese sve jače, a telefon vibrira.
   - Kod koga pukne: −2, svi ostali +1. Igraju se 3 runde, a sledeću počinje onaj kod koga je puklo.
 - **🐔 Kukavica**: balon na TV-u se naduvava, a poeni rastu sve brže. Tapni **IZLAZIM!** i uzmi koliko piše.
   - Ako balon pukne dok si unutra, dobijaš 0.
@@ -63,7 +63,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - Ako svi izađu pre nego što pukne, ekran otkriva dokle je moglo 😱
   - Igraju se 4 runde. Telefon sam broji uživo, a glavni ekran odlučuje koliko si stvarno uzeo.
 - **⏱️ Unutrašnji sat**: svi istovremeno pokreću štopericu i pokušavaju da je zaustave tačno na cilju.
-  - Igra ima 5 rundi sa različitim ciljevima: 5, 10, 7,5, 12 i 10 s.
+  - Igra ima 5 rundi, a ciljevi su svaki put drugi (od 3 do 15 s, na pola sekunde). U poslednjoj rundi sat na TV-u vara: ide sporije ili brže.
   - Sat se vidi samo na početku: 2 s, pa 3 s, pa 1 s, pa nimalo.
   - U poslednjoj rundi sat na TV-u se vidi sve vreme, ali ide 15% sporije 😈
   - Poeni: tačno pogođeno je 10, a svaka desetinka greške je −1. Najbliži u rundi dobija još 🎯 +3.
@@ -93,7 +93,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - **🤥 Lažov** (3+): neobično pitanje, a svako napiše uverljivu laž. Laži se pomešaju sa istinom i svi glasaju šta je tačno. Pogodiš istinu +3, a za svakog ko poveruje u tvoju laž +2. Ako neko „slaže“ tačan odgovor, igra ga odbija.
 - **🐑 Crna ovca** (3+): odgovori isto kao većina. Najpopularniji odgovor +3, ostali poklopljeni odgovori +1. Ko jedini ostane sam sa svojim odgovorom je crna ovca (−1). Odgovori se porede bez obzira na velika slova i kvačice.
 - **🎨 Nacrtaj!** (3+): jedan crta tajnu reč prstom, a crtež se uživo vidi na TV-u i na telefonima. Ostali pogađaju kucanjem: prvi +3, drugi +2, ostali +1, a crtač +1 za svakog ko pogodi. Na pola vremena stiže pomoć (prvo slovo i dužina reči).
-- **🎯 Najbliži**: pitanje čiji je odgovor broj. Procene se prikazuju na brojevnoj liniji, a najbliži dobijaju +3, +2 i +1. Ima 197 pitanja, a ista se ne ponavljaju dok se ne prođu sva (pamti uređaj koji vodi igru).
+- **🎯 Najbliži**: pitanje čiji je odgovor broj. Procene se prikazuju na brojevnoj liniji, a najbliži dobijaju +3, +2 i +1. Ima 273 pitanja, većinom „luda“ (Jugo, ćevapi, rekordi, računanje napamet), a ista se ne ponavljaju dok se ne prođu sva (pamti uređaj koji vodi igru).
 - **👀 Ko bi pre?** (3+): pitanje o društvu i tajno glasanje. Ko glasa kao većina dobija +2.
 - **🕵️‍♂️ Uljez** (3+): svi imaju istu reč, osim uljeza, koji ima sličnu i ne zna da je uljez. Redom se naglas kažu asocijacije (2 kruga), pa se glasa. Uhvaćen uljez može da pogodi reč ostalih.
 - **🧠 Memorija**: zapamti niz simbola sa table i ponovi ga. Niz je sve duži, a u poslednjoj rundi su simboli namerno slični.

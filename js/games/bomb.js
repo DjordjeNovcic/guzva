@@ -21,7 +21,10 @@ export const meta = {
 };
 
 const ROUNDS = 3;
-const FUSE = [18000, 35000]; // ms, nasumično u ovom opsegu
+const FUSE = [15000, 32000]; // ms, nasumično u ovom opsegu
+const FUSE_SHORT = [6000, 12000]; // ponekad je fitilj baš kratak — nikad ne znaš 😈
+const SHORT_CHANCE = 0.3;
+const pickFuse = () => rand(...(Math.random() < SHORT_CHANCE ? FUSE_SHORT : FUSE));
 const WIRES = [
   { color: 'red', word: () => L('CRVENU', 'RED') },
   { color: 'blue', word: () => L('PLAVU', 'BLUE') },
@@ -80,7 +83,7 @@ function nextRound(ctx) {
   g.step = 'live';
   g.token = `${g.nonce}:${g.round}`;
   const now = performance.now();
-  fuse = { start: now, length: rand(...FUSE) * ctx.speed, nextTick: now };
+  fuse = { start: now, length: pickFuse() * ctx.speed, nextTick: now };
   ctx.broadcast();
   loop(ctx, g.token);
 }

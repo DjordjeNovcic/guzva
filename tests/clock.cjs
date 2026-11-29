@@ -19,7 +19,7 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.4`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&clockfixed&only&speed=0.4`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const bots = [

@@ -19,13 +19,31 @@ export const meta = {
   },
 };
 
-const ROUNDS = [
+// Klasičan raspored (za probe: ?clockfixed). U igri se ciljevi mešaju svaki put — vidi makeRounds().
+const CLASSIC = [
   { target: 5000, visible: 2000 },
   { target: 10000, visible: 3000 },
   { target: 7500, visible: 1000 },
   { target: 12000, visible: 0 },
   { target: 10000, visible: 0, fakeTv: 0.85 }, // sat na TV-u ide sporije
 ];
+const half = (min, max) => (min * 2 + Math.floor(Math.random() * ((max - min) * 2 + 1))) * 500; // ms, na pola sekunde
+// Svaka partija ima druge ciljeve: od lakog (sat se vidi) do „na slepo“ i sata koji vara.
+function makeRounds() {
+  if (new URLSearchParams(location.search).has('clockfixed')) return CLASSIC;
+  const cheat = Math.random() < 0.5 ? 0.8 + Math.random() * 0.1 : 1.12 + Math.random() * 0.13; // sat na TV-u sporiji ili brži
+  const list = [
+    { target: half(3, 6), visible: 2000 },
+    { target: half(7, 11), visible: 3000 },
+    { target: half(5, 9) + (Math.random() < 0.5 ? 250 : 0), visible: 1000 },
+    { target: half(10, 15), visible: 0 },
+    { target: half(6, 12), visible: 0, fakeTv: cheat },
+  ];
+  // Dve srednje runde ponekad zamene mesta, da redosled nije uvek isti.
+  if (Math.random() < 0.5) [list[1], list[2]] = [list[2], list[1]];
+  return list;
+}
+let ROUNDS = CLASSIC;
 const BEST_BONUS = 3;
 const GRACE = 4000; // koliko posle cilja čekamo one koji nisu stali
 
@@ -40,6 +58,7 @@ let hostClock = { startedAt: 0, loop: false };
 // ---------------------------------------------------------------------------
 
 export function start(ctx) {
+  ROUNDS = makeRounds();
   ctx.state.game = {
     id: 'clock',
     nonce: Math.random().toString(36).slice(2, 7),

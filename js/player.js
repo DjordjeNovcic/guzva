@@ -240,8 +240,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
   }
 
   // Osvežavanje ekrana ne sme da „pojede“ polje u koje neko upravo kuca.
+  // Tabla se ne prikazuje u sobi, ni dok se čitaju pravila (tada su pravila jednom, preko celog telefona).
+  const boardHidden = () => state?.phase === 'lobby' || (state?.phase === 'game' && state.game?.step === 'intro');
+
   function show(html, mode = '') {
-    document.body.className = `player ${mode} ${state?.online && joined ? 'online' : ''} ${state?.phase === 'lobby' ? 'board-hidden' : ''}`;
+    document.body.className = `player ${mode} ${state?.online && joined ? 'online' : ''} ${boardHidden() ? 'board-hidden' : ''}`;
     const focused = document.activeElement?.name;
     stampFx(html);
     app.innerHTML = html;

@@ -1550,10 +1550,6 @@ body:not(.home) .home-deco { display: none; }
 /* Dok se čitaju pravila (traka „Spreman“ dole): tekst ne sme da ode ispod trake. */
 #app:has(.ready-bar) .tap-zone { padding-bottom: 150px; justify-content: center; overflow-y: auto; }
 body.player.online #app:has(.ready-bar) .tap-zone { padding-bottom: 130px; }
-/* Online: tabla gore već pokazuje naziv i ikonicu igre — na telefonu samo pravila, sitnije. */
-body.player.online #app:has(.ready-bar) .tap-zone.intro .huge { font-size: 40px; margin: 0; }
-body.player.online #app:has(.ready-bar) .tap-zone.intro h2 { font-size: 22px; margin: 2px 0 6px; }
-body.player.online #app:has(.ready-bar) .tap-zone.intro p { font-size: 15px; line-height: 1.4; margin: 4px 0; }
 @media (max-height: 640px) {
   .ready-bar { padding-top: 8px; gap: 4px; }
   .ready-bar .btn.big { padding: 12px 20px; font-size: 20px; }
@@ -1607,193 +1603,168 @@ body.board-body .game-intro .huge { font-size: 84px; }
 body.board-body .game-intro h1 { font-size: 52px; margin: 0 0 6px; }
 
 /* =====================================================================================
-   TEMA „STIKER“ — novi izgled: žuti papir sa tačkicama, debele tamne konture,
-   „tvrde“ senke, jarke boje. Ekrani igre na telefonu su tamne „bine“ (dobro se vide u mraku).
+   TEMA „STRIP“ — plava sa rasterom i zracima, debele crne konture, tvrde senke,
+   žuta i crvena. Kao strip: POW!
    ===================================================================================== */
 :root {
-  --ink: #1b1340;
-  --bg: #ffd23f;
-  --bg-2: #fff3c4;
+  --ink: #111118;
+  --bg: #1746d1;
+  --bg-2: #0f2f96;
   --card: #ffffff;
-  --line: #1b1340;
-  --text: #1b1340;
-  --muted: #5a4a86;
-  --accent: #ff3d7f;
-  --accent-ink: #ffffff;
-  --hot: #ff3d7f;
-  --good: #0fae6e;
-  --bad: #e02d3c;
-  --edge: #1b1340;   /* kontura */
-  --drop: #1b1340;   /* tvrda senka */
-  --sky: #7ad7ff;
-  --mint: #19d38a;
-  color-scheme: light;
+  --line: #111118;
+  --text: #ffffff;
+  --muted: #d7e2ff;
+  --accent: #ffe600;
+  --accent-ink: #111118;
+  --hot: #ff2d2d;
+  --good: #3dff9a;
+  --bad: #ffd0d0;
+  --edge: #111118;
+  --drop: #111118;
+  color-scheme: dark;
 }
 html, body {
-  background: radial-gradient(#1b134016 2px, transparent 2.6px) 0 0 / 20px 20px, var(--bg);
+  background: radial-gradient(#ffffff24 3px, transparent 3.6px) 0 0 / 18px 18px, var(--bg);
   background-attachment: fixed;
-}
-
-/* --- dugmad: nalepnice --- */
-.btn {
-  border: 3px solid var(--edge); border-radius: 18px;
-  box-shadow: 0 5px 0 var(--drop);
-  font-weight: 900;
-  transition: transform .08s, box-shadow .08s, background .15s;
-}
-.btn:hover { background: #fff8dc; }
-.btn:not(:disabled):active { transform: translateY(4px); box-shadow: 0 1px 0 var(--drop); }
-.btn.primary { background: var(--accent); border-color: var(--edge); color: #fff; }
-.btn.primary:hover { background: #ff5c94; }
-.btn.big { border-width: 4px; border-radius: 22px; box-shadow: 0 7px 0 var(--drop); }
-.btn.big:not(:disabled):active { transform: translateY(6px); box-shadow: 0 1px 0 var(--drop); }
-.btn:disabled { box-shadow: 0 3px 0 var(--drop); }
-.link { color: var(--ink); text-decoration-thickness: 2px; text-decoration-color: var(--accent); }
-input {
-  background: #fff; border: 3px solid var(--edge); box-shadow: 0 4px 0 var(--drop); color: var(--ink);
-}
-input::placeholder { color: #a79fc4; }
-
-/* --- logo --- */
-.logo {
-  color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill;
-  text-shadow: 5px 6px 0 var(--ink);
-  transform: rotate(-4deg);
-}
-.logo span { color: var(--accent); }
-.tagline {
-  display: inline-block; background: var(--ink); color: var(--bg); font-weight: 800;
-  padding: 7px 16px; border-radius: 999px; transform: rotate(1.5deg);
-}
-.home-float span { opacity: .9 !important; filter: drop-shadow(3px 4px 0 var(--ink)); }
-
-/* --- kartice --- */
-.player-chip, .lobby-box, .invite, .voice-bar, .mode-card, .about-game, .game-card, .score-chip,
-.who-chip, .totals, .next-up, .ready-strip, .guess-feed li, .result-row, .answer-card, .join {
-  background: #fff; border: 3px solid var(--edge); box-shadow: 0 5px 0 var(--drop); color: var(--ink);
-}
-.who-chip, .score-chip { box-shadow: 0 3px 0 var(--drop); }
-.who-chip.me { background: var(--sky); }
-.who-chip.talking { outline: 0; background: var(--mint); }
-.player-chip.ghost { background: #ffffff66; border-style: dashed; box-shadow: none; }
-.player-chip.cashed { background: #c9f7e2; }
-.player-chip.has-bomb { background: #ffd0dc; border-color: var(--edge); }
-.player-chip .tag { color: var(--accent); }
-.game-cards.compact .game-card { opacity: .5; box-shadow: 0 3px 0 var(--drop); }
-.game-cards.compact .game-card.selected { opacity: 1; background: #fff; border-color: var(--edge); }
-.game-card .check { color: var(--accent); }
-.game-card .game-badge { color: var(--ink); }
-.game-card .min { background: var(--ink); color: #fff; }
-.mode-card.recommended { background: #fff; border-color: var(--edge); }
-.badge { background: var(--accent); color: #fff; border: 2px solid var(--edge); }
-.toggle { background: #fff !important; border: 3px solid var(--edge) !important; box-shadow: 0 4px 0 var(--drop); color: var(--ink) !important; opacity: 1 !important; }
-.toggle.on { background: var(--mint) !important; }
-.voice-people span { border: 2px solid var(--edge); }
-.lang-btn { background: #fff; border: 3px solid var(--edge); color: var(--ink); box-shadow: 0 3px 0 var(--drop); }
-.lang-btn.on { background: var(--sky); border-color: var(--edge); color: var(--ink); }
-.chip-btn, .game-chip { background: #fff; border: 2.5px solid var(--edge); color: var(--ink); box-shadow: 0 3px 0 var(--drop); }
-.game-chip.on { background: var(--mint); }
-.avatar-pick { background: #fff; border: 3px solid var(--edge); box-shadow: 0 3px 0 var(--drop); }
-.avatar-pick.selected { background: var(--sky); transform: translateY(-2px) rotate(-4deg); }
-.sound-hint { background: var(--ink); color: #fff; }
-.toast { color: var(--ink); }
-.error { background: #fff; border: 2.5px solid var(--bad); border-radius: 12px; padding: 6px 10px; }
-.sound-wake { border: 3px solid var(--edge); box-shadow: 0 4px 0 var(--drop); }
-
-/* --- soba na TV-u --- */
-.room-code span { background: var(--accent); color: #fff; border: 4px solid var(--edge); box-shadow: 0 7px 0 var(--drop); }
-.room-code span:nth-child(2) { background: var(--sky); color: var(--ink); }
-.room-code span:nth-child(3) { background: var(--mint); color: var(--ink); }
-.room-code span:nth-child(4) { background: #fff; color: var(--ink); }
-.invite-code { color: var(--ink); -webkit-text-stroke: 0; }
-.qr { border: 4px solid var(--edge); box-shadow: 0 7px 0 var(--drop); }
-.hint, .local-note { color: var(--ink); opacity: .8; }
-
-/* --- naslovi na tabli --- */
-.game-intro h1, .final h1, .talk-live > h1, .wheel-stage h1 { color: var(--ink); }
-.game-intro h1 { color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 5px 6px 0 var(--ink); }
-.huge { filter: drop-shadow(4px 5px 0 var(--ink)); }
-.rules b { background: #fff; border-radius: 6px; padding: 0 5px; box-shadow: 0 2px 0 var(--drop); }
-.round-label { background: var(--ink); color: var(--bg) !important; padding: 5px 14px; border-radius: 999px; letter-spacing: 1.5px; }
-.pts.plus { color: #0a8f58; } .pts.minus { color: var(--bad); }
-.pts-big { color: var(--accent); -webkit-text-stroke: 1.5px var(--ink); text-shadow: 3px 3px 0 var(--ink); }
-.gain { color: #0a8f58; }
-.word-timer, .countdown { background: #fff; border: 3px solid var(--edge); height: 18px; border-radius: 999px; }
-.word-timer div, .countdown div { background: var(--accent); }
-
-/* --- postolje --- */
-.podium-spot .block { border: 4px solid var(--edge); border-bottom: 0; box-shadow: 6px 0 0 var(--drop); color: var(--ink); }
-.place-1 .block { background: var(--accent); color: #fff; }
-.place-2 .block { background: var(--sky); }
-.place-3 .block { background: var(--mint); }
-.podium-spot .score { color: var(--ink); }
-.rest li { background: #fff; border: 3px solid var(--edge); }
-
-/* --- „Spreman“ --- */
-.ready-bar { background: linear-gradient(transparent, var(--bg) 35%); }
-.ready-strip.go { background: var(--mint); }
-.skip-btn { background: #fff; border: 3px solid var(--edge); color: var(--ink); box-shadow: 0 3px 0 var(--drop); opacity: 1; }
-.skip-tv { opacity: .9; }
-.skip-confirm { background: #fff; border: 3px solid var(--edge); box-shadow: 0 5px 0 var(--drop); color: var(--ink); }
-
-/* --- telefon u igri: tamna „bina“ sa svojom paletom --- */
-.tap-zone:not(.intro):not(.result:not(.boom-me)) {
-  --text: #f8f5ff; --muted: #c0b6e6; --card: #2f2360; --line: #4a3c8a; --bg: #1b1340; --bg-2: #251a52;
-  --accent: #ffd23f; --accent-ink: #1b1340; --edge: #0b0620; --drop: #0b0620; --good: #3ee07a; --bad: #ff6b6b;
   color: var(--text);
 }
-.tap-zone:not(.intro):not(.result:not(.boom-me)) .btn { background: var(--card); color: var(--text); }
-.tap-zone:not(.intro):not(.result:not(.boom-me)) .btn.primary { background: var(--accent); color: var(--accent-ink); }
-.tap-zone:not(.intro):not(.result:not(.boom-me)) .huge { filter: drop-shadow(4px 5px 0 #0b0620); }
-.tap-zone:not(.intro):not(.result:not(.boom-me)) .round-label { background: #ffffff22; color: #fff !important; }
-.tap-zone:not(.intro):not(.result:not(.boom-me)) .word-timer { background: #ffffff22; border-color: #0b0620; }
-.tap-zone:not(.intro):not(.result:not(.boom-me)) .pts.plus { color: #3ee07a; }
-.tap-zone:not(.intro):not(.result:not(.boom-me)) input { background: #fff; color: #1b1340; }
-.tap-zone:not(.intro):not(.result:not(.boom-me)) .player-chip, .tap-zone:not(.intro):not(.result:not(.boom-me)) .toggle { color: #1b1340; }
-/* dugmad izbora u igrama: bele nalepnice */
-.choice, .option, .rps-btn, .pen-btn, .key, .odd-cell, .arrow-btn, .throw-target, .color-btn, .power {
-  border: 3px solid var(--edge) !important; box-shadow: 0 5px 0 var(--drop);
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at 50% 40%, #ffffff12 0 8deg, transparent 8deg 16deg);
 }
-.choice:active, .option:active, .rps-btn:active, .pen-btn:active, .key:active, .odd-cell:active, .arrow-btn:active, .throw-target:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--drop); }
 
-/* --- tema: ispravke po ekranima --- */
-.result-row:first-child:not(.is-out) { background: #fff6c9; border: 3px solid var(--edge); }
-.host .result-row:first-child:not(.is-out)::after { display: none; }
-.tag-pill.lion { background: var(--accent); color: #fff; border: 2px solid var(--edge); }
-.tag-pill.chick { background: var(--sky); color: var(--ink); border: 2px solid var(--edge); }
-.signal { background: var(--ink); border: 4px solid var(--edge); box-shadow: 0 7px 0 #0006; }
-.pen-verdict.goal, .chairs-live.sit .chairs-cue { color: #0fae6e; -webkit-text-stroke: 2px var(--ink); text-shadow: 4px 4px 0 var(--ink); }
-.pen-verdict.save { color: #fff; -webkit-text-stroke: 2px var(--ink); text-shadow: 4px 4px 0 var(--ink); }
-.squirt-verdict { color: #2f7df6; -webkit-text-stroke: 2px var(--ink); text-shadow: 4px 4px 0 var(--ink); }
-.pen-goal { border-color: #fff; outline: 4px solid var(--edge); box-shadow: 0 8px 0 var(--drop); }
-.player-chip.wet { background: #bfe3ff; border-color: var(--edge); }
-.squirt-cyl .cham { background: #fff; border-color: var(--edge); }
-.squirt-cyl .cham.used { background: #1b134033; border-color: var(--edge); }
-.squirt-cyl .cham.wet { border-color: var(--edge); }
-body.host [class*="ink-"] { background: var(--ink); padding: 0 .3em; border-radius: 12px; }
-.sab-alert { border: 3px solid var(--edge); box-shadow: 0 5px 0 var(--drop); }
-.hidden-clock { color: #1b134055; }
-.rope-team.red, .rope-team.blue { border-color: var(--edge); }
-.wheel-wrap .wheel { border: 6px solid var(--edge); box-shadow: 0 10px 0 var(--drop); }
-.wheel-pointer { color: var(--accent); -webkit-text-stroke: 2px var(--ink); }
-.wheel-result, .wheel-result.show { background: #fff; border: 4px solid var(--edge); box-shadow: 0 7px 0 var(--drop); color: var(--ink); border-radius: 22px; }
-.wheel-phone.victim { background: #fff; border: 4px solid var(--edge); box-shadow: 0 7px 0 var(--drop); }
-.drawing { border: 4px solid var(--edge); box-shadow: 0 7px 0 var(--drop); }
-.guess-feed li.ok { background: #c9f7e2; }
-.maze { border: 4px solid var(--edge); box-shadow: 0 7px 0 var(--drop); }
-.stick.hidden .stick-body { background: repeating-linear-gradient(#1b1340 0 10px, #4a3c8a 10px 20px); }
-.stick.hidden .stick-head { background: #1b1340; }
-.playing-card { border: 4px solid var(--edge); box-shadow: 0 7px 0 var(--drop); }
-.boom-me { background: #b3122a !important; }
-.tap-zone.done.out { background: #8f1230; }
-.tap-zone.done.ok { background: #0d7a4a; }
-.duel-phone.standoff, .chairs-phone.fake { background: #0e0926; }
-.round-label { width: fit-content; margin-left: auto; margin-right: auto; }
+/* --- dugmad --- */
+.btn {
+  border: 4px solid var(--edge); border-radius: 14px; font-weight: 900;
+  background: #fff; color: var(--ink); box-shadow: 5px 5px 0 var(--drop);
+  transition: transform .07s, box-shadow .07s, background .15s;
+}
+.btn:hover { background: #fff8c2; }
+.btn:not(:disabled):active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--drop); }
+.btn.primary { background: var(--hot); color: #fff; border-color: var(--edge); }
+.btn.primary:hover { background: #ff4b4b; }
+.btn.big { box-shadow: 7px 7px 0 var(--drop); }
+.btn.big:not(:disabled):active { transform: translate(6px, 6px); box-shadow: 1px 1px 0 var(--drop); }
+.link { color: #fff; text-decoration-color: var(--accent); text-decoration-thickness: 3px; }
+input { background: #fff; color: var(--ink); border: 4px solid var(--edge); border-radius: 14px; box-shadow: 5px 5px 0 var(--drop); }
+input::placeholder { color: #9aa0b5; }
+
+/* --- naslovi --- */
+.logo, .game-intro h1 {
+  color: var(--accent); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill;
+  text-shadow: 6px 6px 0 var(--ink); text-transform: uppercase; transform: rotate(-4deg);
+}
+.logo span { color: #fff; }
+.tagline { display: inline-block; background: #fff; color: var(--ink); font-weight: 900; border: 3px solid var(--edge); border-radius: 50% 50% 50% 12% / 60% 60% 60% 30%; padding: 10px 18px; box-shadow: 4px 4px 0 var(--drop); }
+.huge { filter: drop-shadow(5px 5px 0 var(--ink)); }
+/* velika slova samo na „plakatnim“ naslovima — imena igrača i pitanja ostaju kako su napisana */
+.pen-verdict, .chairs-cue, .squirt-verdict, .bomb-banner, .home-btn { text-transform: uppercase; }
+.final h1, .talk-live > h1, .wheel-stage h1, .big-question, .tap-zone h2, .center-card h2 {
+  color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink);
+}
+.rules b { background: var(--accent); color: var(--ink); border-radius: 6px; padding: 0 6px; border: 2px solid var(--edge); }
+.round-label { background: var(--ink); color: var(--accent) !important; padding: 5px 14px; border-radius: 8px; letter-spacing: 1.5px; width: fit-content; margin-left: auto; margin-right: auto; transform: rotate(-2deg); }
 .tap-zone .round-label { left: 0; right: 0; margin: 0 auto; white-space: nowrap; }
 .rps-phone .round-label { position: static; margin: 0 auto; }
-.board-wrap { border-bottom: 4px solid var(--ink); border-radius: 0 0 22px 22px; box-shadow: 0 6px 0 var(--ink); background: var(--bg); }
-.penalty-text { color: var(--ink); background: #fff; border: 4px solid var(--edge); box-shadow: 0 6px 0 var(--drop); border-radius: 20px; padding: 14px; }
+.pts.plus, .gain { color: #0aa85c; } .pts.minus { color: #e01b1b; }
+.pts-big { color: var(--accent); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); }
+.error { background: #fff; color: #d01515; border: 3px solid var(--edge); border-radius: 10px; padding: 6px 10px; }
+
+/* --- kartice: bele table sa crnom konturom (unutra crn tekst) --- */
+.player-chip, .lobby-box, .invite, .voice-bar, .mode-card, .about-game, .game-card, .totals, .next-up,
+.ready-strip, .guess-feed li, .result-row, .answer-card, .skip-confirm, .rest li, .penalty-text, .wheel-result, .wheel-result.show,
+.who-chip, .score-chip, .voice-people span, .wheel-phone.victim {
+  --text: #111118; --muted: #50556b; --accent: #e01b1b;
+  background: #fff; color: #111118; border: 4px solid var(--edge); box-shadow: 5px 5px 0 var(--drop);
+}
+.who-chip, .score-chip, .voice-people span, .rest li { border-width: 3px; box-shadow: 3px 3px 0 var(--drop); }
+.lobby-box, .invite, .voice-bar, .mode-card, .about-game, .totals, .next-up { border-radius: 16px; }
+.invite-code { color: #111118; -webkit-text-stroke: 0; text-shadow: none; }
+.lobby-box h2, .totals h2, .next-up b, .about-game b { -webkit-text-stroke: 0; text-shadow: none; color: #111118; }
+.player-chip.ghost { background: #ffffff33; border-style: dashed; box-shadow: none; color: #fff; --muted: #fff; }
+.player-chip.cashed { background: #b9ffd9; }
+.player-chip.has-bomb { background: var(--accent); }
+.player-chip.wet { background: #bfe3ff; }
+.result-row:first-child:not(.is-out) { background: var(--accent); border: 4px solid var(--edge); }
+.host .result-row:first-child:not(.is-out)::after { display: none; }
+.who-chip.me { background: var(--accent); }
+.who-chip.talking { outline: 0; background: #9dffc8; }
+.game-cards.compact .game-card { opacity: .55; box-shadow: 3px 3px 0 var(--drop); border-width: 3px; }
+.game-cards.compact .game-card.selected { opacity: 1; background: #fff; border-color: var(--edge); }
+.game-card .check { color: #e01b1b; } .game-card .game-badge { color: #111118; }
+.game-card .min { background: #111118; color: #fff; }
+.mode-card.recommended { background: #fff; border-color: var(--edge); }
+.badge { background: var(--hot); color: #fff; border: 3px solid var(--edge); }
+.toggle { background: #fff !important; border: 3px solid var(--edge) !important; color: #111118 !important; opacity: 1 !important; box-shadow: 3px 3px 0 var(--drop); }
+.toggle.on { background: #5dffb0 !important; }
+.lang-btn, .chip-btn, .game-chip { background: #fff; border: 3px solid var(--edge); color: #111118; box-shadow: 3px 3px 0 var(--drop); }
+.lang-btn.on, .game-chip.on { background: var(--accent); color: #111118; border-color: var(--edge); }
+.avatar-pick { background: #fff; border: 4px solid var(--edge); box-shadow: 4px 4px 0 var(--drop); }
+.avatar-pick.selected { background: var(--accent); transform: translate(-2px, -2px) rotate(-5deg); }
+.sound-hint { background: var(--ink); color: #fff; }
+.sound-wake { background: var(--accent); color: var(--ink); border: 3px solid var(--edge); box-shadow: 4px 4px 0 var(--drop); }
+.skip-btn { background: #fff; border: 3px solid var(--edge); color: #111118; box-shadow: 3px 3px 0 var(--drop); opacity: 1; }
+.home-float span { opacity: .5 !important; filter: drop-shadow(3px 3px 0 #111118); }
+.lobby-wait { color: #fff; }
+
+/* --- soba na TV-u --- */
+.room-code span { background: var(--accent); color: var(--ink); border: 5px solid var(--edge); box-shadow: 7px 7px 0 var(--drop); border-radius: 12px; }
+.room-code span:nth-child(even) { background: #fff; }
+.qr { border: 5px solid var(--edge); box-shadow: 7px 7px 0 var(--drop); border-radius: 12px; }
+
+/* --- trake vremena --- */
+.word-timer, .countdown { background: #fff; border: 4px solid var(--edge); border-radius: 10px; height: 20px; }
+.word-timer div, .countdown div { background: var(--hot); }
+
+/* --- postolje --- */
+.podium-spot .block { border: 5px solid var(--edge); border-bottom: 0; border-radius: 10px 10px 0 0; box-shadow: 7px 0 0 var(--drop); color: var(--ink); }
+.place-1 .block { background: var(--accent); }
+.place-2 .block { background: #fff; }
+.place-3 .block { background: var(--hot); color: #fff; }
+.podium-spot .score, .podium-spot .name { color: #fff; }
+
+/* --- „Spreman“ --- */
+.ready-bar { background: linear-gradient(transparent, var(--bg) 40%); }
+.ready-strip.go { background: #5dffb0; }
+
+/* --- telefon u igri: tamnoplava „bina“ --- */
+.tap-zone { background: #0b1a52; }
+.tap-zone.intro, .tap-zone.result:not(.boom-me) { background: transparent; }
+.tap-zone.done.out { background: #c01818; } .tap-zone.done.ok { background: #0b8f50; }
+.boom-me { background: #c01818 !important; }
+.bomb-watch, .clock-phone.ready, .statue-phone.ready, .rope-phone.ready { background: #0b1a52; }
+.choice, .option, .rps-btn, .pen-btn, .key, .odd-cell, .arrow-btn, .throw-target {
+  background: #fff !important; color: #111118 !important; border: 4px solid var(--edge) !important; box-shadow: 5px 5px 0 var(--drop);
+}
+.choice:active, .option:active, .rps-btn:active, .pen-btn:active, .key:active, .odd-cell:active, .arrow-btn:active, .throw-target:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--drop); }
+
+/* --- po igrama --- */
+.pen-verdict, .chairs-cue, .squirt-verdict, .chairs-verdict {
+  color: var(--accent); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink); transform: rotate(-3deg);
+}
+.pen-verdict.save { color: #fff; }
+.squirt-verdict { color: #8fd0ff; }
+.pen-goal { border-color: #fff; outline: 5px solid var(--edge); box-shadow: 8px 8px 0 var(--drop); }
+.squirt-cyl .cham { background: #fff; border-color: var(--edge); }
+.squirt-cyl .cham.used { background: #11111855; }
+.tag-pill.lion { background: var(--hot); color: #fff; border: 2px solid var(--edge); }
+.tag-pill.chick { background: #8fd0ff; color: var(--ink); border: 2px solid var(--edge); }
+.wheel-wrap .wheel { border: 6px solid var(--edge); box-shadow: 8px 8px 0 var(--drop); }
+.wheel-pointer { color: var(--accent); -webkit-text-stroke: 2px var(--ink); }
+.drawing, .maze, .playing-card { border: 5px solid var(--edge); box-shadow: 7px 7px 0 var(--drop); }
+.guess-feed li.ok { background: #b9ffd9; }
+.sab-alert { border: 4px solid var(--edge); box-shadow: 5px 5px 0 var(--drop); }
+.sab-alert.empty { border-color: transparent; box-shadow: none; }
+.signal { border: 5px solid var(--edge); box-shadow: 7px 7px 0 var(--drop); }
+.board-wrap { border-bottom: 5px solid var(--edge); border-radius: 0 0 18px 18px; box-shadow: 0 6px 0 var(--drop); background: var(--bg); }
 .join { background: transparent; border: 0; box-shadow: none; }
+/* „POW“ eksplozija iza velikih trenutaka na tabli */
+.host .pen-verdict::before, .host .final h1::before {
+  content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 4.8em; height: 2.3em; transform: translate(-50%, -50%);
+  background: var(--hot);
+  clip-path: polygon(50% 0, 61% 22%, 82% 8%, 78% 32%, 100% 36%, 82% 52%, 96% 72%, 72% 70%, 68% 96%, 50% 78%, 32% 96%, 28% 70%, 4% 72%, 18% 52%, 0 36%, 22% 32%, 18% 8%, 39% 22%);
+}
+.host .pen-verdict, .host .final h1 { position: relative; z-index: 0; display: inline-block; }
 
 /* --- vrh ekrana na telefonu (iPhone, instalirana aplikacija): ništa ne sme pod statusnu traku --- */
 :root { --safe-top: env(safe-area-inset-top, 0px); --board-top: calc(var(--board-h, 0px) + var(--safe-top)); }
@@ -1808,5 +1779,10 @@ body.player.online.board-hidden #app { padding-top: calc(16px + var(--safe-top))
 body.player.online:not(.board-hidden)::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--ink); z-index: 6; }
 /* poruka o zvuku ide dole, da ne prekriva naslov */
 .sound-wake { top: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
-.bomb-watch, .clock-phone.ready, .statue-phone.ready, .rope-phone.ready { background: #1b1340; }
-.sab-alert.empty { border-color: transparent; box-shadow: none; }
+/* strip: žuta mora biti prava žuta i unutar belih kartica */
+.who-chip.me, .game-chip.on, .player-chip.has-bomb, .result-row:first-child:not(.is-out) { background: #ffe600; }
+.penalty-text, .wheel-result, .center-card .penalty-text { -webkit-text-stroke: 0; text-shadow: none; color: #111118; text-transform: none; }
+.lobby-box .box-toggle { color: #e01b1b; }
+:root { --plus: #5dffb0; --minus: #ffd0d0; }
+.result-row, .totals, .score-chip, .player-chip, .rest li, .next-up, .lobby-box { --plus: #0aa85c; --minus: #e01b1b; }
+.pts.plus, .gain { color: var(--plus); } .pts.minus { color: var(--minus); }

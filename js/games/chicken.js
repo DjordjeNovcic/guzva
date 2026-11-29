@@ -24,8 +24,10 @@ const LION_BONUS = 3;
 
 // Vrednost u zavisnosti od vremena igre (ms): sporo kreće, pa sve brže.
 // 10 s ≈ 4, 15 s ≈ 9, 20 s ≈ 19 (utegnuto — ranije je nosilo i preko 100)
-export const valueAt = (ms) => Math.max(0, Math.floor(1.6 * (Math.exp(0.13 * ms / 1000) - 1)));
-const msFor = (value) => (Math.log(value / 1.6 + 1) / 0.13) * 1000;
+// Brzina rasta: veće = balon brže raste (i brže pukne). 10 s ≈ 10, 15 s ≈ 29.
+const RATE = 0.2;
+export const valueAt = (ms) => Math.max(0, Math.floor(1.6 * (Math.exp(RATE * ms / 1000) - 1)));
+const msFor = (value) => (Math.log(value / 1.6 + 1) / RATE) * 1000;
 
 // Gde balon puca: ponekad baš rano, uglavnom 3–16, retko preko 25.
 function rollBust() {

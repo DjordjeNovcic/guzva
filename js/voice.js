@@ -3,7 +3,23 @@
 // iseckano na delove jer su opisi veze (SDP) dugački.
 // Jedno dugme: glas uključen = mikrofon + zvuk drugih. Čujete se u sobi, dok se čitaju
 // pravila (pre „Spreman“) i između igara; dok igra traje, sve je utišano.
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+import { turnConfig } from './turn-config.js';
+
+const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+let ICE = STUN;
+let relayReady = null;
+
+// Relej (TURN) — ako je podešen u turn-config.js. Pita se jednom, kad neko uključi glas.
+function loadRelay() {
+  const { meteredApp, meteredKey } = turnConfig;
+  if (!meteredApp || !meteredKey) return Promise.resolve(false);
+  relayReady ??= fetch(`https://${meteredApp}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)}`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+    .then((servers) => { if (Array.isArray(servers) && servers.length) ICE = [...STUN, ...servers]; return true; })
+    .catch(() => { relayReady = null; return false; });
+  return relayReady;
+}
+export const hasRelay = () => ICE !== STUN;
 const CHUNK = 2800;
 
 export function createVoice({ myId, send, onChange }) {
@@ -68,7 +84,7 @@ export function createVoice({ myId, send, onChange }) {
     return new Promise((resolve) => {
       const done = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', done); resolve(); } };
       pc.addEventListener('icegatheringstatechange', done);
-      setTimeout(resolve, 2500);
+      setTimeout(resolve, 4000);
     });
   }
 
@@ -169,6 +185,7 @@ export function createVoice({ myId, send, onChange }) {
       onChange();
       return false;
     }
+    await loadRelay();
     enabled = true;
     apply();
     try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch { /* */ }
@@ -208,12 +225,14 @@ export function createVoice({ myId, send, onChange }) {
     resume,
     get enabled() { return enabled; },
     get talkTime() { return talkTime; },
+    state: (id) => peers.get(id)?.state ?? 'new',
+    get relay() { return hasRelay(); },
     get error() { return error; },
     talking: (id) => !!peers.get(id)?.talking,
     connected: (id) => peers.get(id)?.state === 'connected',
     // Za automatske probe.
     debug: () => ({
-      enabled, talkTime,
+      enabled, talkTime, relay: hasRelay(),
       micLive: !!stream?.getAudioTracks().some((t) => t.enabled),
       hearing: [...peers.values()].some((p) => p.audio && !p.audio.muted),
       peers: Object.fromEntries([...peers].map(([id, p]) => [id, { state: p.state, audio: !!p.audio, tries: p.tries ?? 0 }])),

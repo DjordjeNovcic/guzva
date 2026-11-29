@@ -87,7 +87,8 @@ Party igre za društvo. Igraju se na dva načina:
 
 ## Online soba (bez TV-a)
 
-- 🎙️ **Glas:** u online sobi su dva dugmeta: **🎙️ Glas** (mikrofon i zvuk drugih zajedno) i **🎵 Muzika**. Čujete se u sobi, dok se čitaju pravila (do „Spreman“) i između igara. Dok igra traje, tišina. Ako veza pukne, telefoni se sami ponovo povežu. Kad uključiš glas, muzika u sobi se sama utiša, a kad ga isključiš, vrati se. Zvuk ide direktno sa telefona na telefon (WebRTC), a glavni ekran samo prosleđuje kratko „upoznavanje“ telefona. Bez relejnog (TURN) servera, na nekim mobilnim mrežama veza između dva telefona možda neće uspeti.
+- 🎙️ **Glas:** u online sobi su dva dugmeta: **🎙️ Glas** (mikrofon i zvuk drugih zajedno) i **🎵 Muzika**. Čujete se u sobi, dok se čitaju pravila (do „Spreman“) i između igara. Dok igra traje, tišina. Ako veza pukne, telefoni se sami ponovo povežu. Pored glasa se vidi za svakog da li ste povezani (✅ / ⏳ / ❌).
+  - **Relej (TURN):** telefoni na različitim mrežama, a naročito na mobilnim podacima, često ne mogu da se povežu direktno, pa se niko ne čuje. Za to treba relej. Napravi besplatan nalog na [Metered Open Relay](https://www.metered.ca/tools/openrelay/), u Dashboard-u otvori TURN Server, napravi credential i upiši ime aplikacije i API ključ u `js/turn-config.js`. Kad uključiš glas, muzika u sobi se sama utiša, a kad ga isključiš, vrati se. Zvuk ide direktno sa telefona na telefon (WebRTC), a glavni ekran samo prosleđuje kratko „upoznavanje“ telefona. Bez relejnog (TURN) servera, na nekim mobilnim mrežama veza između dva telefona možda neće uspeti.
 
 - Na početnoj klikni **🌍 Online soba**, upiši ime, pa **📤 Pozovi društvo** pošalje link (ili kopira link na računaru).
 - Ostali uđu preko linka ili šifre.

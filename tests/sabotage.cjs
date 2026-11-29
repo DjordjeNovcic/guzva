@@ -118,11 +118,11 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   const podium = await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
   console.log('postolje:', podium.join(' | '));
 
-  for (let r = 1; r <= 3; r++) {
+  for (let r = 1; r <= 4; r++) {
     if (!reveals[r]) errors.push(`runda ${r} nije otkrivena`);
     else if (reveals[r].who !== saboteurs[r]) errors.push(`runda ${r}: TV kaže ${reveals[r].who}, telefon je rekao ${saboteurs[r]}`);
   }
-  if (new Set(Object.values(saboteurs)).size !== 3) errors.push('svako treba da bude saboter tačno jednom');
+  // Saboter se bira nasumično svake runde (može isti više puta) — proveravamo samo da TV i telefon kažu isto.
   if (seenFx.size < 2) errors.push(`premalo vrsta sabotaže viđeno na telefonima: ${[...seenFx]}`);
   // Kad sabotira Žika, Đorđe i Mika ga pogode → uhvaćen.
   const zr = Object.entries(saboteurs).find(([, n]) => n === 'Žika')?.[0];

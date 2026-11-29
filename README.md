@@ -77,7 +77,7 @@ Party igre za društvo. Igraju se na dva načina:
   - Posle zadataka svi glasaju ko je saboter.
   - Poeni: tačan odgovor +1, pogodiš sabotera +2. Saboter dobija +1 po sabotaži i +3 ako se izvuče.
   - Da se saboter ne bi odao: TV ne pokazuje ko je odgovorio, brojač sabotaža se vidi tek na kraju, a i sam TV ponekad nasumično sabotira nekoga (često baš sabotera). Telefon sabotera izgleda isto kao ostali.
-  - Igra ima onoliko rundi koliko ima igrača (najviše 4), a svako je saboter najviše jednom.
+  - Igraju se 4 runde, a sabotera svake runde bira sreća: isti može biti više puta (ali najviše dva puta zaredom), a neko nijednom.
 - **🎡 Točak kazne**: na kraju igre poslednji vrti točak. Pokreće ga glavni ekran ili prvi igrač sa telefona.
   - Kazne može da upiše društvo sa telefona, u sobi pre igre. Ostatak točka (8 polja) dopunjuju podrazumevane: „Imitiraj nekog iz sobe…“, „10 čučnjeva, odmah!“…
   - Žrtva dobija kaznu i na svoj telefon.

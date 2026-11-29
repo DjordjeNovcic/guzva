@@ -1,7 +1,7 @@
 // 🎯 Najbliži
 // Pitanje čiji je odgovor broj. Svako upiše procenu, a TV ih postavi na brojevnu liniju
 // oko tačnog odgovora. Najbliži +3, drugi +2, treći +1.
-import { esc, shuffle } from '../ui.js';
+import { esc, shuffle, store } from '../ui.js';
 import { P, intro, introPhone, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone } from './common.js';
 
 export const meta = {
@@ -70,17 +70,124 @@ const QUESTIONS = [
   ['Koliko država su članice Ujedinjenih nacija?', 193],
   ['Koliko kostiju ima u ljudskoj šaci (sa ručnim zglobom)?', 27],
   ['Koliko sekundi ima jedna nedelja?', 604800],
+  // --- vreme i kalendar ---
+  ['Koliko dana ima prestupna godina?', 366],
+  ['Koliko minuta ima jedan dan?', 1440],
+  ['Koliko sati ima jedna nedelja?', 168],
+  ['Koliko sati ima jedna godina (koja nije prestupna)?', 8760],
+  ['Koliko je sati vremenska razlika između Beograda i Njujorka?', 6],
+  // --- ljudsko telo ---
+  ['Koliko hromozoma ima čovek?', 46],
+  ['Koliko mlečnih zuba ima dete?', 20],
+  ['Koliko centimetara je bio visok najviši čovek ikad (Robert Vadlou)?', 272],
+  ['Koliko procenata Zemljine površine pokriva voda?', 71],
+  // --- svemir ---
+  ['Koliko planeta ima Sunčev sistem?', 8],
+  ['Koliko dana traje jedna godina na Marsu (obilazak oko Sunca)?', 687],
+  ['Koliko kilometara je prečnik Zemlje na ekvatoru?', 12756],
+  ['Na kojoj visini (u km), otprilike, leti Međunarodna svemirska stanica?', 400],
+  ['Koje godine je Gagarin prvi poleteo u svemir?', 1961],
+  ['Koliko dana je trajao let Apola 11 (prvo sletanje na Mesec)?', 8],
+  ['Koliko milijardi ljudi živi na Zemlji (2024)?', 8],
+  // --- nauka i mere ---
+  ['Koliko elemenata ima periodni sistem?', 118],
+  ['Koji je atomski broj zlata?', 79],
+  ['Na koliko stepeni Farenhajta ključa voda?', 212],
+  ['Koliko metara ima jedna milja?', 1609],
+  ['Koliko grama ima jedna funta?', 454],
+  ['Koliko mililitara ima jedan američki galon?', 3785],
+  ['Koliko je 37 × 23?', 851],
+  ['Koliko je 17 × 17?', 289],
+  ['Koliko je 2 na deseti stepen?', 1024],
+  // --- istorija ---
+  ['Koje godine je Kolumbo stigao do Amerike?', 1492],
+  ['Koje godine je počeo Drugi svetski rat?', 1939],
+  ['Koje godine je završen Prvi svetski rat?', 1918],
+  ['Koje godine je Srbija dobila nezavisnost na Berlinskom kongresu?', 1878],
+  ['Koje godine je osnovana Velika škola, preteča Beogradskog univerziteta?', 1808],
+  ['Koje godine je rođen Nikola Tesla?', 1856],
+  ['Koje godine je Ivo Andrić dobio Nobelovu nagradu?', 1961],
+  ['Koliko minuta je trajao najkraći rat u istoriji (Anglo-zanzibarski)?', 38],
+  ['Koliko godina je vladala kraljica Elizabeta II?', 70],
+  ['Koliko godina je imala kraljica Elizabeta II kad je umrla?', 96],
+  // --- tehnologija ---
+  ['Koje godine je osnovan Gugl?', 1998],
+  ['Koje godine je osnovan Fejsbuk?', 2004],
+  ['Koje godine je osnovan Jutjub?', 2005],
+  ['Koje godine je izašao prvi iPhone?', 2007],
+  ['Koje godine je u Japanu izašao prvi PlayStation?', 1994],
+  // --- sport ---
+  ['Koje godine je Crvena zvezda osvojila Kup šampiona?', 1991],
+  ['Koliko puta je Brazil bio svetski prvak u fudbalu?', 5],
+  ['Koliko puta je Jugoslavija/Srbija bila svetski prvak u košarci (muški)?', 5],
+  ['Koje godine je Jugoslavija prvi put postala prvak Evrope u košarci?', 1973],
+  ['Koliko centimetara je visok košarkaški koš?', 305],
+  ['Koliko stotinki traje svetski rekord na 100 m (Jusein Bolt, 9,…)?', 958],
+  ['Koliko nedelja je Novak Đoković ukupno bio prvi na ATP listi?', 428],
+  ['Koliko olimpijskih medalja ima Majkl Felps?', 28],
+  ['Koliko timova igra u NBA ligi?', 30],
+  ['Koliko reprezentacija igra na Svetskom prvenstvu u fudbalu 2026?', 48],
+  ['Koliko kuglica ima na stolu na početku partije snukera (sa belom)?', 22],
+  // --- igre ---
+  ['Koliko karata ima standardni špil (bez džokera)?', 52],
+  ['Koliko polja ima tabla za Monopol?', 40],
+  ['Koliko pločica ima komplet domina (do dupla šest)?', 28],
+  ['Koliko je zbir svih tačkica na jednoj kockici za igru?', 21],
+  ['Koliko malih kockica se vidi spolja na Rubikovoj kocki 3×3?', 26],
+  // --- građevine i mesta ---
+  ['Koliko metara je visok Empajer Stejt Bilding (do krova)?', 381],
+  ['Koliko metara je visok Krivi toranj u Pizi?', 56],
+  ['Koliko metara je dug most Golden Gejt?', 2737],
+  ['Koliko spratova ima Burdž Kalifa?', 163],
+  ['Koliko metara je visok hotel Burdž al Arab?', 321],
+  ['Koliko kilometara je dug Suecki kanal?', 193],
+  ['Koliko kilometara je dug Kineski zid sa svim ograncima (merenje iz 2012)?', 21196],
+  ['Koliko metara je dubok Marijanski rov, najdublje mesto u okeanu (otprilike)?', 10935],
+  ['Koliko metara je visok Hram Svetog Save zajedno sa krstom?', 82],
+  ['Koje godine je otvoren Most na Adi?', 2012],
+  ['Koliko kantona ima Švajcarska?', 26],
+  ['Koliko država ima Južna Amerika?', 12],
+  ['Koliko zemalja je u NATO savezu (2024)?', 32],
+  ['Koliko kvadratnih kilometara ima Srbija (sa Kosovom i Metohijom)?', 88499],
+  ['Koliko stanovnika ima grad Novi Sad po popisu iz 2022?', 368967],
+  ['Koliko stanovnika ima grad Niš po popisu iz 2022?', 249501],
+  ['Koliko metara je visok Triglav?', 2864],
+  ['Koliko metara je visok Olimp?', 2918],
+  ['Koliko metara je visok Vezuv?', 1281],
+  ['Koliko metara je visok Mon Blan (otprilike)?', 4806],
+  // --- kultura ---
+  ['Koliko simfonija je napisao Betoven?', 9],
+  ['Koliko epizoda ima serija Prijatelji?', 236],
+  ['Koliko minuta traje film Titanik (1997)?', 194],
+  ['Koliko Oskara je osvojio film Titanik?', 11],
+  ['Koliko slova ima srpska azbuka?', 30],
+  // --- životinje ---
+  ['Koliko srca ima hobotnica?', 3],
+  ['Koliko meseci traje trudnoća slonice, otprilike?', 22],
+  ['Kolika je najveća brzina geparda u km/h, otprilike?', 110],
 ];
 
 const fmt = (n) => Number(n).toLocaleString('sr-RS');
 
 export function start(ctx) {
-  ctx.state.game = { id: 'closest', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro', qs: shuffle(QUESTIONS).slice(0, ROUNDS) };
+  ctx.state.game = { id: 'closest', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro', qs: pickQuestions(ROUNDS) };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
 }
 
 let answer = 0;
+
+// Pitanja se ne ponavljaju dok ne prođu sva: pamtimo koja su bila (na uređaju koji vodi igru).
+function pickQuestions(n) {
+  const KEY = 'guzva:closest:seen';
+  let seen = [];
+  try { seen = JSON.parse(store.get(KEY) ?? '[]'); } catch { /* */ }
+  let fresh = QUESTIONS.filter(([q]) => !seen.includes(q));
+  if (fresh.length < n) { seen = []; fresh = QUESTIONS; } // sva su viđena — kreće ispočetka
+  const picked = shuffle(fresh).slice(0, n);
+  store.set(KEY, JSON.stringify([...seen, ...picked.map(([q]) => q)]));
+  return picked;
+}
 
 function nextRound(ctx) {
   const g = ctx.state.game;

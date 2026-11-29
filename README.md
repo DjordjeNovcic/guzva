@@ -87,7 +87,7 @@ Party igre za društvo. Igraju se na dva načina:
 
 ## Online soba (bez TV-a)
 
-- 🎙️ **Glas:** u online sobi svako može da uključi glas („🎙️ Uključi glas“) i svi se čuju. Mikrofon i zvuk se isključuju posebno. Tokom igre mikrofoni su automatski utišani, a u sobi i između igara se čujete. Kad uključiš glas, muzika u sobi se sama utiša, a kad ga isključiš, vrati se. Zvuk ide direktno sa telefona na telefon (WebRTC), a glavni ekran samo prosleđuje kratko „upoznavanje“ telefona. Bez relejnog (TURN) servera, na nekim mobilnim mrežama veza između dva telefona možda neće uspeti.
+- 🎙️ **Glas:** u online sobi su dva dugmeta: **🎙️ Glas** (mikrofon i zvuk drugih zajedno) i **🎵 Muzika**. Čujete se u sobi, dok se čitaju pravila (do „Spreman“) i između igara. Dok igra traje, tišina. Ako veza pukne, telefoni se sami ponovo povežu. Kad uključiš glas, muzika u sobi se sama utiša, a kad ga isključiš, vrati se. Zvuk ide direktno sa telefona na telefon (WebRTC), a glavni ekran samo prosleđuje kratko „upoznavanje“ telefona. Bez relejnog (TURN) servera, na nekim mobilnim mrežama veza između dva telefona možda neće uspeti.
 
 - Na početnoj klikni **🌍 Online soba**, upiši ime, pa **📤 Pozovi društvo** pošalje link (ili kopira link na računaru).
 - Ostali uđu preko linka ili šifre.
@@ -148,7 +148,7 @@ node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba be
 node tests/words.cjs http://localhost:4180 [folder-za-slike]   # Najduža reč: najduža moguća, kraća, izmišljena reč
 node tests/social.cjs all http://localhost:4180 [folder-za-slike] # Lažov, Crna ovca, Najbliži, Ko bi pre?, Uljez, Memorija, Nacrtaj!
 node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Zaustavi u okviru, Kamen-papir-makaze, Krtica, Šibice, Veća ili manja
-node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, utišano tokom igre, dugmad
+node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, čuju se uz pravila, tišina u igri, dugmad
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
 

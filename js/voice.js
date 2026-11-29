@@ -1,7 +1,8 @@
 // 🎙️ Glas u online sobi: svako sa svakim (WebRTC), zvuk ide direktno telefon ↔ telefon.
 // „Upoznavanje“ telefona (signalizacija) ide preko glavnog ekrana kao obične poruke (`rtc`),
 // iseckano na delove jer su opisi veze (SDP) dugački.
-// Tokom igre mikrofoni su utišani; u sobi i između igara se čujete.
+// Jedno dugme: glas uključen = mikrofon + zvuk drugih. Čujete se u sobi, dok se čitaju
+// pravila (pre „Spreman“) i između igara; dok igra traje, sve je utišano.
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 const CHUNK = 2800;
 
@@ -10,16 +11,21 @@ export function createVoice({ myId, send, onChange }) {
   const inbox = new Map(); // delovi poruka u prijemu
   let stream = null;
   let enabled = false;
-  let micOn = true;
-  let soundOn = true;
-  let inGame = false;
+  let talkTime = true; // da li je sad vreme za priču (soba, pravila, između igara)
   let error = '';
   let actx = null;
   let levelTimer = null;
   let msgSeq = 0;
+  let watchdog = null;
+  // Zvučnici drugih — u stranici (sakriveni), jer neki telefoni ne puštaju „lebdeći“ <audio>.
+  const speakers = document.createElement('div');
+  speakers.hidden = true;
+  document.body.append(speakers);
 
-  const applyMic = () => stream?.getAudioTracks().forEach((t) => { t.enabled = enabled && micOn && !inGame; });
-  const applySound = () => peers.forEach((p) => { if (p.audio) p.audio.muted = !soundOn; });
+  const apply = () => {
+    stream?.getAudioTracks().forEach((t) => { t.enabled = enabled && talkTime; });
+    peers.forEach((p) => { if (p.audio) p.audio.muted = !talkTime; });
+  };
 
   // --- signalizacija -------------------------------------------------------
   function signal(to, data) {
@@ -73,11 +79,14 @@ export function createVoice({ myId, send, onChange }) {
     peers.set(id, peer);
     stream?.getTracks().forEach((t) => pc.addTrack(t, stream));
     pc.ontrack = (event) => {
-      const audio = new Audio();
+      if (peer.audio) peer.audio.remove();
+      const audio = document.createElement('audio');
       audio.autoplay = true;
       audio.playsInline = true;
+      audio.setAttribute('playsinline', '');
       audio.srcObject = event.streams[0];
-      audio.muted = !soundOn;
+      audio.muted = !talkTime;
+      speakers.append(audio);
       audio.play().catch(() => {});
       peer.audio = audio;
       try {
@@ -89,19 +98,19 @@ export function createVoice({ myId, send, onChange }) {
       } catch { /* bez pokazivača ko priča */ }
       onChange();
     };
+    peer.since = Date.now();
     pc.onconnectionstatechange = () => {
       peer.state = pc.connectionState;
-      if (pc.connectionState === 'failed') {
-        // Jedan novi pokušaj (počinje onaj sa „manjim“ id-jem).
-        setTimeout(() => { if (peers.get(id) === peer && myId < id) call(id); }, 3000);
-      }
+      if (pc.connectionState === 'connected') peer.tries = 0;
       onChange();
     };
     return peer;
   }
 
   async function call(id) {
+    const tries = (peers.get(id)?.tries ?? 0) + 1;
     const peer = makePeer(id);
+    peer.tries = tries;
     await peer.pc.setLocalDescription(await peer.pc.createOffer());
     await iceDone(peer.pc);
     signal(id, { kind: 'offer', sdp: peer.pc.localDescription.sdp });
@@ -111,20 +120,43 @@ export function createVoice({ myId, send, onChange }) {
     const peer = peers.get(id);
     if (!peer) return;
     try { peer.pc.close(); } catch { /* */ }
-    if (peer.audio) { peer.audio.srcObject = null; }
+    if (peer.audio) { peer.audio.srcObject = null; peer.audio.remove(); }
     peers.delete(id);
   }
 
   // --- spolja ---------------------------------------------------------------
   // Pozove se sa svakim novim stanjem: ko je sve uključio glas i da li igra traje.
-  function sync(voiceIds, phase) {
-    inGame = phase === 'game';
-    applyMic();
+  // `talk` = da li je sad vreme za priču.
+  function sync(voiceIds, talk) {
+    talkTime = !!talk;
+    apply();
     if (!enabled) return;
-    const others = (voiceIds ?? []).filter((id) => id !== myId);
+    wanted = voiceIds ?? [];
+    const others = wanted.filter((id) => id !== myId);
     for (const id of [...peers.keys()]) if (!others.includes(id)) closePeer(id);
     // Vezu otvara onaj sa „manjim“ id-jem, da se dve strane ne zovu istovremeno.
     for (const id of others) if (!peers.has(id) && myId < id) call(id);
+  }
+
+  // Čuvar veze: ako se veza ne uspostavi ili pukne, onaj sa „manjim“ id-jem zove ponovo
+  // (sve ređe), pa se sami ponovo povežete kad mreža proradi.
+  let wanted = [];
+  function checkPeers() {
+    const now = Date.now();
+    for (const id of wanted) {
+      if (id === myId || myId > id) continue;
+      const peer = peers.get(id);
+      if (!peer) { call(id); continue; }
+      const bad = ['failed', 'closed', 'disconnected'].includes(peer.state) || (peer.state !== 'connected' && now - peer.since > 10000);
+      const wait = Math.min(30000, 4000 * 2 ** Math.min(peer.tries ?? 0, 3));
+      if (bad && now - peer.since > wait) call(id);
+    }
+  }
+
+  // Telefon ponekad ne pusti zvuk bez dodira — pokušamo ponovo na svaki dodir.
+  function resume() {
+    actx?.resume?.().catch(() => {});
+    peers.forEach((p) => { if (p.audio?.paused) p.audio.play().catch(() => {}); });
   }
 
   async function enable() {
@@ -138,8 +170,10 @@ export function createVoice({ myId, send, onChange }) {
       return false;
     }
     enabled = true;
-    micOn = true;
-    applyMic();
+    apply();
+    try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch { /* */ }
+    clearInterval(watchdog);
+    watchdog = setInterval(checkPeers, 2000);
     levelTimer = setInterval(() => {
       let changed = false;
       const buf = new Uint8Array(128);
@@ -159,6 +193,7 @@ export function createVoice({ myId, send, onChange }) {
   function disable() {
     enabled = false;
     clearInterval(levelTimer);
+    clearInterval(watchdog);
     for (const id of [...peers.keys()]) closePeer(id);
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
@@ -170,20 +205,18 @@ export function createVoice({ myId, send, onChange }) {
     sync,
     enable,
     disable,
-    toggleMic() { micOn = !micOn; applyMic(); onChange(); },
-    toggleSound() { soundOn = !soundOn; applySound(); onChange(); },
+    resume,
     get enabled() { return enabled; },
-    get micOn() { return micOn; },
-    get soundOn() { return soundOn; },
-    get inGame() { return inGame; },
+    get talkTime() { return talkTime; },
     get error() { return error; },
     talking: (id) => !!peers.get(id)?.talking,
     connected: (id) => peers.get(id)?.state === 'connected',
     // Za automatske probe.
     debug: () => ({
-      enabled, micOn, soundOn, inGame,
+      enabled, talkTime,
       micLive: !!stream?.getAudioTracks().some((t) => t.enabled),
-      peers: Object.fromEntries([...peers].map(([id, p]) => [id, { state: p.state, audio: !!p.audio }])),
+      hearing: [...peers.values()].some((p) => p.audio && !p.audio.muted),
+      peers: Object.fromEntries([...peers].map(([id, p]) => [id, { state: p.state, audio: !!p.audio, tries: p.tries ?? 0 }])),
     }),
   };
 }

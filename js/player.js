@@ -57,9 +57,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
         voice ??= createVoice({
           myId: id,
           send: (msg) => net.send('rtc', msg),
-          onChange: () => { if (state?.phase !== 'game') render(); },
+          onChange: () => { if (talkTime()) render(); },
         });
-        voice.sync(state.voice, state.phase);
+        voice.sync(state.voice, talkTime());
         updateBoard(state.board);
         playSfx();
         if (state.phase === 'lobby') startMusic();
@@ -144,10 +144,10 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'next') net.send('next');
     if (action === 'ready') { local.readyKey = gateKey(); net.send('ready'); render(); }
     if (action === 'go') net.send('go');
-    if (action === 'voice-on') voice?.enable().then((ok) => { if (ok) { setMusicDucked(true); net.send('voice', { on: true }); } });
-    if (action === 'voice-off') { voice?.disable(); setMusicDucked(false); net.send('voice', { on: false }); }
-    if (action === 'voice-mic') voice?.toggleMic();
-    if (action === 'voice-sound') voice?.toggleSound();
+    if (action === 'voice') {
+      if (!voice?.enabled) voice?.enable().then((ok) => { if (ok) { setMusicDucked(true); net.send('voice', { on: true }); voice.sync(state.voice, talkTime()); } });
+      else { voice.disable(); setMusicDucked(false); net.send('voice', { on: false }); }
+    }
     if (action === 'skip-ask') { local.skipAsk = state.game?.nonce; render(); }
     if (action === 'skip-no') { local.skipAsk = null; render(); }
     if (action === 'skip') { local.skipAsk = null; net.send('skip'); }
@@ -158,7 +158,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   });
 
   // Svaki dodir „otključava“ zvuk na telefonu (browser ga inače ne pušta).
-  document.addEventListener('pointerdown', unlockSound, { capture: true });
+  document.addEventListener('pointerdown', () => { unlockSound(); voice?.resume(); }, { capture: true });
 
   // Dodir u igri: pointerdown je brži od click-a (bitno za refleks).
   app.addEventListener('pointerdown', (event) => {
@@ -294,7 +294,6 @@ export function startPlayer(app, code, { creator = false } = {}) {
         <header class="me-row">
           <span class="me-avatar">${me.avatar}</span>
           <div class="me-text"><b>${esc(me.name)}</b><small>${isVip ? '👑 ti vodiš sobu' : 'unutra si! 🎉'}</small></div>
-          ${state.online ? `<button class="icon-btn" data-action="music" aria-label="muzika">${musicMuted() ? '🔇' : '🎵'}</button>` : ''}
         </header>
         ${state.online ? renderInvite() : '<p class="lobby-tv">📺 Gledaj u glavni ekran</p>'}
         <div class="who-row">
@@ -365,24 +364,31 @@ export function startPlayer(app, code, { creator = false } = {}) {
   }
 
   // --- 🎙️ glas ---------------------------------------------------------------
-  function voiceBar() {
+  // Vreme za priču: soba, čitanje pravila (pre „Spreman“) i između igara. Dok igra traje — tišina.
+  function talkTime() {
+    if (!state) return true;
+    if (state.phase !== 'game') return true;
+    return !!(state.gate && !state.gate.open);
+  }
+
+  // Dva prekidača: 🎙️ Glas (mikrofon + zvuk drugih zajedno) i 🎵 Muzika.
+  function voiceBar(compact = false) {
     if (!voice) return '';
-    if (!voice.enabled) {
-      return `
-        <div class="voice-bar">
-          <button class="btn" data-action="voice-on">🎙️ Uključi glas</button>
-          <span class="muted small">Čujete se u sobi i između igara — tokom igre mikrofoni su utišani.</span>
-          ${voice.error ? `<p class="error small">${esc(voice.error)}</p>` : ''}
-        </div>`;
-    }
+    const on = voice.enabled;
     const others = (state.voice ?? []).filter((pid) => pid !== id);
     const linked = others.filter((pid) => voice.connected(pid)).length;
+    let note = 'Uključi da se čujete u sobi i između igara.';
+    if (on) note = others.length ? `Čuješ ${linked}/${others.length} · tokom igre je tišina 🤫` : 'Čekamo da još neko uključi glas…';
     return `
-      <div class="voice-bar on">
-        <button class="btn ${voice.micOn ? 'primary' : ''}" data-action="voice-mic">${voice.micOn ? '🎙️ Mikrofon' : '🔇 Mikrofon'}</button>
-        <button class="btn ${voice.soundOn ? '' : 'off'}" data-action="voice-sound">${voice.soundOn ? '🔈 Zvuk' : '🔇 Zvuk'}</button>
-        <button class="link small" data-action="voice-off">Isključi glas</button>
-        <span class="muted small">${others.length ? `Povezano: ${linked}/${others.length}` : 'Čekamo da još neko uključi glas…'}</span>
+      <div class="voice-bar ${compact ? 'compact' : ''}">
+        <button class="toggle ${on ? 'on' : ''}" data-action="voice" aria-pressed="${on}">
+          <span>${on ? '🎙️' : '🔇'}</span> Glas <b>${on ? 'uključen' : 'isključen'}</b>
+        </button>
+        <button class="toggle ${musicMuted() ? '' : 'on'}" data-action="music" aria-pressed="${!musicMuted()}">
+          <span>${musicMuted() ? '🔇' : '🎵'}</span> Muzika <b>${musicMuted() ? 'isključena' : 'uključena'}</b>
+        </button>
+        ${compact ? '' : `<span class="muted small">${note}</span>`}
+        ${voice.error ? `<p class="error small">${esc(voice.error)}</p>` : ''}
       </div>`;
   }
 
@@ -416,6 +422,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
           ? `<p>✅ Spreman/na si · čekamo: ${waiting.map((p) => esc(p.name)).join(', ') || 'još sekund…'}</p>`
           : '<button class="btn primary big" data-action="ready">Spreman ✋</button>'}
         ${isVip && mine && waiting.length ? '<button class="link" data-action="go">Kreni bez čekanja ▶</button>' : ''}
+        ${state.online ? voiceBar(true) : ''}
       </div>`;
   }
 

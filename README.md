@@ -71,6 +71,8 @@ Party igre za društvo. Igraju se na dva načina:
 - **🌀 Lavirint** (blic): svi imaju isti lavirint, a kuglica se vozi naginjanjem telefona (na računaru strelicama ili prevlačenjem). Na TV-u se vide svi kako jure. Prvi do 🏁 dobija +5, pa +3, +2, a ostali koji stignu +1.
 - **🎯 Zaustavi u okviru** (blic): tapni da kvadratić stane u okvir. Sredina donosi 10, ivica 5, promašaj 0. Svaka runda je brža, a u poslednjim rundama se pomera i okvir.
 - **✊ Kamen, papir, makaze** (blic): svi biraju istovremeno (ili 🎲 nasumično) i svako igra protiv svakog. Svaka pobeda je +1, a poslednja runda nosi duplo.
+- **🔨 Krtica** (blic): na telefonu je 9 rupa, a krtice iskaču svima istim redom. 🐹 donosi +1, ⭐ +3, a 💣 −2. Sve su brže kako runda odmiče, a TV pokazuje poene uživo.
+- **🔥 Šibice** (3+): svako vidi samo svoju šibicu, pa je zadrži ili zameni naslepo sa nekim. Zamene idu redom kojim su poslate. Najduža +3, najkraća −1, ostali +1.
 - **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
   - Saboter za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
@@ -142,7 +144,7 @@ node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Saboter, prove
 node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba bez TV-a: Refleks i Bomba, tabla na telefonima
 node tests/words.cjs http://localhost:4180 [folder-za-slike]   # Najduža reč: najduža moguća, kraća, izmišljena reč
 node tests/social.cjs all http://localhost:4180 [folder-za-slike] # Lažov, Crna ovca, Najbliži, Ko bi pre?, Uljez, Memorija, Nacrtaj!
-node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Zaustavi u okviru, Kamen-papir-makaze
+node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Zaustavi u okviru, Kamen-papir-makaze, Krtica, Šibice
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
 
@@ -191,6 +193,8 @@ js/games/memory.js  🧠 Memorija
 js/games/maze.js    🌀 Lavirint
 js/games/stopper.js 🎯 Zaustavi u okviru
 js/games/rps.js     ✊ Kamen, papir, makaze
+js/games/mole.js    🔨 Krtica
+js/games/straws.js  🔥 Šibice
 js/games/common.js  zajedničko: polja za kucanje, glasanje, odbrojavanje
 js/wheel.js         🎡 Točak kazne
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)

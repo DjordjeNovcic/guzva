@@ -1,9 +1,21 @@
-# Gužva!
+# Ludnica!
 
-Party igre za društvo. Igraju se na dva načina:
+Igre za žurku (ranije „Gužva!“). Igraju se na dva načina:
 
 - **📺 Sa TV-om**: laptop ili TV je **glavni ekran**, a telefoni su **kontroleri**. Uđeš preko QR koda ili šifre sobe i ne instaliraš ništa.
-- **🌍 Online (bez TV-a)**: svako igra sa svog telefona, gde god da je. Na vrhu svakog telefona je umanjena „TV“ tabla, a ispod nje su tvoja dugmad. Telefon onoga ko napravi sobu ujedno vodi igru. Uz igru idite u glasovni poziv, da se čujete.
+- **🌍 Online (bez TV-a)**: svako igra sa svog telefona, gde god da je. Na vrhu svakog telefona je umanjena „TV“ tabla, a ispod nje su tvoja dugmad. Telefon onoga ko napravi sobu ujedno vodi igru. U sobi i između igara možete da se čujete preko 🎙️ Glasa.
+
+## 📲 Instalacija na telefon (PWA)
+
+Igra se može instalirati kao aplikacija, bez prodavnice:
+- **Android (Chrome):** na početnoj se pojavi dugme **📲 Instaliraj na telefon**, ili izaberi u meniju „Instaliraj aplikaciju“.
+- **iPhone (Safari):** Podeli → **Dodaj na početni ekran**.
+
+Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
+- `manifest.webmanifest`: ime, boje, ikonice,
+- `sw.js`: uvek prvo uzima najnoviju verziju sa mreže, a sačuvanu koristi samo bez interneta,
+- `icons/`: ikonice, koje pravi `scripts/make-icons.py`,
+- `privacy.html`: privatnost, potrebna i za Google Play.
 
 ## Šta radi
 

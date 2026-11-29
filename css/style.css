@@ -1071,3 +1071,9 @@ body.board-body .skip-tv { display: none; }
 .pen-btn:active { transform: scale(.95); }
 .pen-phone.role-shoot { background: #14361f; }
 .pen-phone.role-keep { background: #3a2a0c; }
+
+/* Instalacija i privatnost na početnoj */
+.install-btn { margin-top: 14px; font-weight: 800; }
+.install-btn[hidden] { display: none; }
+.install-ios { margin: 12px 0 0; }
+.privacy-link { display: inline-block; margin-top: 18px; opacity: .7; }

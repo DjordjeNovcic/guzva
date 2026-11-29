@@ -397,7 +397,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     return `
       <section class="lobby">
         <div class="lobby-join">
-          <h1 class="logo small">Gužva<span>!</span></h1>
+          <h1 class="logo small">Ludnica<span>!</span></h1>
           <p class="hint">Uđi telefonom: skeniraj kod ili otvori sajt i upiši šifru</p>
           <div class="room-code" aria-label="Šifra sobe">${code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
           <div class="qr">${qr}</div>

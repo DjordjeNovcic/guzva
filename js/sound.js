@@ -4,16 +4,33 @@
 import { store } from './ui.js';
 
 let audio = null;
+let broken = false; // zvuk „zaglavljen“ (npr. posle telefonskog poziva) — napravi se nov pri sledećem dodiru
+const listeners = new Set();
+const notify = () => listeners.forEach((fn) => fn());
+export const onSoundState = (fn) => listeners.add(fn);
 
 export function unlock() {
   try {
+    // Posle poziva (posebno na iPhone-u) stari zvuk ostane „prekinut“ i ne može da se vrati —
+    // tada ga bacamo i pravimo nov.
+    if (audio && (broken || audio.state === 'interrupted' || audio.state === 'closed')) {
+      try { audio.close(); } catch { /* */ }
+      audio = null;
+      clearInterval(musicTimer);
+      musicTimer = null;
+      musicGain = null;
+      broken = false;
+    }
     if (!audio) {
       audio = new (window.AudioContext || window.webkitAudioContext)();
       // Zvuk ne proradi odmah (posebno na iPhone-u) — muzika kreće čim proradi.
-      audio.onstatechange = () => { if (audio.state === 'running' && musicWanted) startMusic(); };
+      audio.onstatechange = () => { if (audio?.state === 'running' && musicWanted) startMusic(); notify(); };
     }
     if (audio.state !== 'running') {
-      audio.resume?.().then(() => { if (musicWanted) startMusic(); }).catch(() => {});
+      const ctx = audio;
+      ctx.resume?.().then(() => { if (musicWanted) startMusic(); }).catch(() => { broken = true; });
+      // Ako ni posle dodira ne proradi — sledeći dodir pravi nov zvuk.
+      setTimeout(() => { if (ctx === audio && ctx.state !== 'running') { broken = true; notify(); } }, 700);
       // iPhone: zvuk se „otključava“ tek kad se nešto pusti tokom dodira — tih, prazan zvuk.
       const silent = audio.createBufferSource();
       silent.buffer = audio.createBuffer(1, 1, 22050);
@@ -22,7 +39,16 @@ export function unlock() {
     }
   } catch { audio = null; }
   if (musicWanted) startMusic();
+  notify();
 }
+
+// Vratili smo se u aplikaciju (npr. posle poziva) — probaj da nastaviš zvuk i bez dodira.
+export function wake() {
+  if (audio && audio.state !== 'running') audio.resume?.().catch(() => { broken = true; });
+}
+
+// Da li treba pokazati „tapni za zvuk“: zvuk je bio uključen, a sad ne radi.
+export const needsTap = () => !!audio && audio.state !== 'running';
 
 export const isRunning = () => audio?.state === 'running';
 

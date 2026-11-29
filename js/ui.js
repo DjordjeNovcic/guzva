@@ -51,3 +51,44 @@ export function shuffle(list) {
   }
   return out;
 }
+
+// Osveži ekran bez treskanja: umesto da se sve iscrta ispočetka (pa animacije i imena
+// kreću iz početka), menja samo ono što se stvarno promenilo.
+// Element sa drugačijim `data-seq`/`data-key` se pravi nov (tako se namerno pokrene animacija).
+export function morph(root, html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  patchChildren(root, tpl.content);
+}
+
+function sameNode(a, b) {
+  if (a.nodeType !== b.nodeType) return false;
+  if (a.nodeType !== 1) return true;
+  return a.tagName === b.tagName && a.dataset.seq === b.dataset.seq && a.dataset.key === b.dataset.key && a.id === b.id;
+}
+
+function patchChildren(to, from) {
+  const next = [...from.childNodes];
+  let cur = to.firstChild;
+  for (const node of next) {
+    if (cur && sameNode(cur, node)) {
+      patchNode(cur, node);
+      cur = cur.nextSibling;
+    } else {
+      to.insertBefore(node, cur);
+    }
+  }
+  while (cur) { const n = cur.nextSibling; cur.remove(); cur = n; }
+}
+
+function patchNode(el, src) {
+  if (el.nodeType === 3 || el.nodeType === 8) {
+    if (el.data !== src.data) el.data = src.data;
+    return;
+  }
+  for (const { name, value } of [...src.attributes]) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  // `style` koji je JS sam postavio (npr. okretanje točka) ostaje ako ga novi HTML nema.
+  for (const { name } of [...el.attributes]) if (!src.hasAttribute(name) && name !== 'style') el.removeAttribute(name);
+  if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return; // ne diraj ono što se kuca
+  patchChildren(el, src);
+}

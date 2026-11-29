@@ -104,6 +104,11 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   if (vipSees !== 1 || !nextGame || nextGame === 'Refleks') errors.push('posle Refleksa nije ponuđena druga igra');
   // „Dalje ▶“ sa telefona odmah pokreće Bombu, a ukupni poeni ostaju.
   const totalBefore = await host.locator('.totals').innerText();
+  // Bodovi za žurku po mestu: pobednik refleksa +10, ostali po mestu (10/7/5/4…), zbir se slaže.
+  const totals = await host.locator('.totals li b').allInnerTexts();
+  console.log('bodovi za žurku:', totals.join(', '));
+  const nums = totals.map(Number).sort((x, y) => y - x);
+  if (nums[0] !== 10 || nums.some((n) => ![10, 7, 5, 4, 3, 2, 1, 0].includes(n))) errors.push(`bodovi za žurku nisu po mestu: ${totals}`);
   await players[0].page.click('[data-action=next]');
   await host.waitForSelector(`.game-intro h1:has-text("${nextGame}")`, { timeout: 10000 });
   console.log(`sledeća igra krenula: ${nextGame} ✅`);

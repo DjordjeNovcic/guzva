@@ -20,6 +20,13 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   watch(host, 'host');
   await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.4`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
+  // Poeni u samoj igri (pre pretvaranja u bodove za žurku) — slušamo stanje koje šalje glavni ekran.
+  const phoneTap = await context.newPage();
+  await phoneTap.goto(`${BASE}/?room=XXXX${FLAG}`);
+  await phoneTap.evaluate((room) => {
+    const ch = new BroadcastChannel(`guzva:${room}`);
+    ch.onmessage = (e) => { if (e.data?.type === 'state') window.lastState = e.data.payload; };
+  }, code);
 
   const bots = [
     { name: 'Đorđe', every: 60 },
@@ -91,7 +98,10 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   await rowing;
   const podium = await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
   console.log('postolje:', podium.join(' | '));
-  const total = podium.reduce((s, t) => s + Number(t.match(/(-?\d+) p/)?.[1] ?? 0), 0);
+  const gameScores = await phoneTap.evaluate(() => window.lastState.players.map((p) => p.score));
+  const total = gameScores.reduce((x, y) => x + y, 0);
+  const gains = await phoneTap.evaluate(() => window.lastState.players.map((p) => p.gain));
+  console.log('poeni u igri:', gameScores.join(', '), '→ bodovi za žurku:', gains.join(', '));
   // Sa troje: tri dvoboja jedan na jedan (A–B, B–C, C–A), pobednik +3, bez „najjačih ruku“ → 9.
   if (total !== 9) errors.push(`zbir poena ${total}, a sa troje igrača treba 9 (3 dvoboja × 3)`);
 

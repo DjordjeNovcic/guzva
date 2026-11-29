@@ -11,7 +11,7 @@ Party igre za društvo. Igraju se na dva načina:
 
 **Spreman ✋**: pre svake igre, dok se čitaju pravila, svako stisne „Spreman“ na telefonu. Igra kreće tek kad su svi spremni, a na TV-u se vidi ko još čeka. Prvi igrač može da je pokrene i ranije („Kreni bez čekanja“). (`?autoready` preskače čekanje; koristi se u probama.)
 
-**Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **✅ Sve** / **🎲 Nasumično 5** / **⚡ Samo blic** (kratke igre), a igre idu jedna za drugom **nasumičnim redom**. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i ukupni poeni, a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
+**Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **✅ Sve** / **🎲 Nasumično 5** / **⚡ Samo blic** (kratke igre), a igre idu jedna za drugom **nasumičnim redom**. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i bodovi za žurku. **Bodovi za žurku idu po mestu u igri**, a ne po poenima, jer igre imaju vrlo različite poene: 1. mesto 10, 2. mesto 7, 3. mesto 5, 4. mesto 4, pa 3, 2, 1. Nerešeno znači isto mesto i iste bodove, a ako su svi isti, niko ne dobija ništa. a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
 
 
 - **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
@@ -22,15 +22,24 @@ Party igre za društvo. Igraju se na dva načina:
   - Igra ima 5 rundi, a zamki je sve više. U poslednjoj rundi postoji i zelena zamka „STOJ!“ 😈
   - Vreme reakcije meri sam telefon, pa kašnjenje mreže ne utiče na rezultat.
 - **💣 Bomba**: kod koga je bomba, mora da reši zadatak na telefonu i tek onda bira kome će je baciti.
-  - Zadaci su nasumični: preseci pravu žicu (reč je napisana drugom bojom 😈), izračunaj ili tapni bombu N puta.
+  - Zadaci su nasumični:
+    - preseci pravu žicu (reč je napisana drugom bojom 😈),
+    - izračunaj,
+    - tapni bombu N puta,
+    - **🎈 napumpaj do zelenog**: svaki tap doda +1 ili +2, a ne znaš koliko. **Ko pretera preko vrha, bomba pukne odmah kod njega**,
+    - **nađi drugačiji** emoji među 12 sličnih,
+    - **ukucaj šifru** od 3 cifre,
+    - **strelica**: tapni ISTO ili SUPROTNO od prikazane,
+    - **🧊 ohladi bombu**: drži prst 1,5 s; ako pustiš ranije, kreće ispočetka.
   - Ko pogreši, ima sekund kazne i dobija novi zadatak.
   - Bomba ne sme odmah nazad onome ko ti ju je dao.
   - Fitilj je tajan (18–35 s). Tiktakanje se ubrzava, bomba se trese sve jače, a telefon vibrira.
   - Kod koga pukne: −2, svi ostali +1. Igraju se 3 runde, a sledeću počinje onaj kod koga je puklo.
 - **🐔 Kukavica**: balon na TV-u se naduvava, a poeni rastu sve brže. Tapni **IZLAZIM!** i uzmi koliko piše.
   - Ako balon pukne dok si unutra, dobijaš 0.
-  - Mesto pucanja je tajno: ponekad pukne već na 5, a retko ide preko 120.
-  - Prvi koji izađe je 🐔 Kukavica runde. Poslednji koji je izašao pre pucanja je 🦁 Lav i dobija +10.
+  - Dok balon raste, niko ne vidi ko je izašao: nema oznake na tabli ni zvuka, sve se otkriva tek kad pukne.
+  - Mesto pucanja je tajno: ponekad pukne već na 1–3, uglavnom do 16, a retko preko 25.
+  - Prvi koji izađe je 🐔 Kukavica runde. Poslednji koji je izašao pre pucanja je 🦁 Lav i dobija +3.
   - Ako svi izađu pre nego što pukne, ekran otkriva dokle je moglo 😱
   - Igraju se 4 runde. Telefon sam broji uživo, a glavni ekran odlučuje koliko si stvarno uzeo.
 - **⏱️ Unutrašnji sat**: svi istovremeno pokreću štopericu i pokušavaju da je zaustave tačno na cilju.
@@ -64,7 +73,7 @@ Party igre za društvo. Igraju se na dva načina:
 - **🤥 Lažov** (3+): neobično pitanje, a svako napiše uverljivu laž. Laži se pomešaju sa istinom i svi glasaju šta je tačno. Pogodiš istinu +3, a za svakog ko poveruje u tvoju laž +2. Ako neko „slaže“ tačan odgovor, igra ga odbija.
 - **🐑 Crna ovca** (3+): odgovori isto kao većina. Najpopularniji odgovor +3, ostali poklopljeni odgovori +1. Ko jedini ostane sam sa svojim odgovorom je crna ovca (−1). Odgovori se porede bez obzira na velika slova i kvačice.
 - **🎨 Nacrtaj!** (3+): jedan crta tajnu reč prstom, a crtež se uživo vidi na TV-u i na telefonima. Ostali pogađaju kucanjem: prvi +3, drugi +2, ostali +1, a crtač +1 za svakog ko pogodi. Na pola vremena stiže pomoć (prvo slovo i dužina reči).
-- **🎯 Najbliži**: pitanje čiji je odgovor broj. Procene se prikazuju na brojevnoj liniji, a najbliži dobijaju +3, +2 i +1.
+- **🎯 Najbliži**: pitanje čiji je odgovor broj. Procene se prikazuju na brojevnoj liniji, a najbliži dobijaju +3, +2 i +1. Ima 197 pitanja, a ista se ne ponavljaju dok se ne prođu sva (pamti uređaj koji vodi igru).
 - **👀 Ko bi pre?** (3+): pitanje o društvu i tajno glasanje. Ko glasa kao većina dobija +2.
 - **🕵️‍♂️ Uljez** (3+): svi imaju istu reč, osim uljeza, koji ima sličnu i ne zna da je uljez. Redom se naglas kažu asocijacije (2 kruga), pa se glasa. Uhvaćen uljez može da pogodi reč ostalih.
 - **🧠 Memorija**: zapamti niz simbola sa table i ponovi ga. Niz je sve duži, a u poslednjoj rundi su simboli namerno slični.
@@ -74,6 +83,7 @@ Party igre za društvo. Igraju se na dva načina:
 - **🔨 Krtica** (blic): na telefonu je 9 rupa, a krtice iskaču svima istim redom. 🐹 donosi +1, ⭐ +3, a 💣 −2. Sve su brže kako runda odmiče, a TV pokazuje poene uživo.
 - **🔥 Šibice** (3+): svako vidi samo svoju šibicu, pa je zadrži ili zameni naslepo sa nekim. Zamene idu redom kojim su poslate. Najduža +3, najkraća −1, ostali +1.
 - **🃏 Veća ili manja** (blic): svi gledaju iste karte, pa za svaku sledeću biraš ⬆️ veća, ⬇️ manja ili 💰 uzmi. Svaki pogodak uvećava ulog (1, 2, 4, 7, 11, 16…), a promašaj nosi sve iz runde. Ista karta ne menja ništa, a ko ne izabere na vreme, uzima.
+- **⚽ Penali**: jedan na jedan, jedan šutira, a drugi brani. Obojica tajno biraju ⬅️ levo, ⬆️ sredinu ili ➡️ desno (strane gledano kao na tabli), a ostali pogađaju kuda ide šut. Gol: strelac +2. Odbrana: golman +2. Navijač koji pogodi stranu šuta: +1. Svako šutira i svako brani (sa dvoje po 3 penala, sa troje i četvoro po 2, sa više po 1). Ko ne izabere: strelac šutira nasumično, a golman ostaje na sredini.
 - **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
   - Saboter za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
@@ -150,6 +160,7 @@ node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba be
 node tests/words.cjs http://localhost:4180 [folder-za-slike]   # Najduža reč: najduža moguća, kraća, izmišljena reč
 node tests/social.cjs all http://localhost:4180 [folder-za-slike] # Lažov, Crna ovca, Najbliži, Ko bi pre?, Uljez, Memorija, Nacrtaj!
 node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Zaustavi u okviru, Kamen-papir-makaze, Krtica, Šibice, Veća ili manja
+node tests/penalty.cjs http://localhost:4180 [folder-za-slike]   # Penali: svaki ishod i poeni
 node tests/voice-relay.cjs http://localhost:4180               # Glas preko servera (treba emulator)
 node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, čuju se uz pravila, tišina u igri, dugmad
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
@@ -205,6 +216,7 @@ js/games/stopper.js 🎯 Zaustavi u okviru
 js/games/rps.js     ✊ Kamen, papir, makaze
 js/games/mole.js    🔨 Krtica
 js/games/straws.js  🔥 Šibice
+js/games/penalty.js ⚽ Penali
 js/games/higher.js  🃏 Veća ili manja
 js/games/common.js  zajedničko: polja za kucanje, glasanje, odbrojavanje
 js/wheel.js         🎡 Točak kazne

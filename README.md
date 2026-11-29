@@ -72,7 +72,7 @@ Party igre za društvo. Igraju se na dva načina:
 - **🤥 Lažov** (3+): neobično pitanje, a svako napiše uverljivu laž. Laži se pomešaju sa istinom i svi glasaju šta je tačno. Pogodiš istinu +3, a za svakog ko poveruje u tvoju laž +2. Ako neko „slaže“ tačan odgovor, igra ga odbija.
 - **🐑 Crna ovca** (3+): odgovori isto kao većina. Najpopularniji odgovor +3, ostali poklopljeni odgovori +1. Ko jedini ostane sam sa svojim odgovorom je crna ovca (−1). Odgovori se porede bez obzira na velika slova i kvačice.
 - **🎨 Nacrtaj!** (3+): jedan crta tajnu reč prstom, a crtež se uživo vidi na TV-u i na telefonima. Ostali pogađaju kucanjem: prvi +3, drugi +2, ostali +1, a crtač +1 za svakog ko pogodi. Na pola vremena stiže pomoć (prvo slovo i dužina reči).
-- **🎯 Najbliži**: pitanje čiji je odgovor broj. Procene se prikazuju na brojevnoj liniji, a najbliži dobijaju +3, +2 i +1. Ima 138 pitanja, a ista se ne ponavljaju dok se ne prođu sva (pamti uređaj koji vodi igru).
+- **🎯 Najbliži**: pitanje čiji je odgovor broj. Procene se prikazuju na brojevnoj liniji, a najbliži dobijaju +3, +2 i +1. Ima 197 pitanja, a ista se ne ponavljaju dok se ne prođu sva (pamti uređaj koji vodi igru).
 - **👀 Ko bi pre?** (3+): pitanje o društvu i tajno glasanje. Ko glasa kao većina dobija +2.
 - **🕵️‍♂️ Uljez** (3+): svi imaju istu reč, osim uljeza, koji ima sličnu i ne zna da je uljez. Redom se naglas kažu asocijacije (2 kruga), pa se glasa. Uhvaćen uljez može da pogodi reč ostalih.
 - **🧠 Memorija**: zapamti niz simbola sa table i ponovi ga. Niz je sve duži, a u poslednjoj rundi su simboli namerno slični.

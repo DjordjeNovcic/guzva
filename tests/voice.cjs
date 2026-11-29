@@ -1,6 +1,6 @@
 // Proba glasa u online sobi (WebRTC, lažni mikrofon u browseru):
-// tri telefona uključe glas → svi se povežu sa svima; tokom igre mikrofon je utišan,
-// posle igre opet radi; dugme za mikrofon i zvuk radi.
+// tri telefona uključe glas (jedno dugme) → svi se povežu; čuju se dok se čitaju pravila,
+// tokom igre je tišina, posle igre opet; dugme isključuje glas; muzika ima svoje dugme.
 //   node tests/voice.cjs [http://localhost:4180]
 const { chromium } = require('playwright');
 
@@ -16,7 +16,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
 
   const creator = await context.newPage();
   creator.on('pageerror', (e) => errors.push(`Đorđe: ${e.message}`));
-  await creator.goto(`${BASE}/?online${FLAG}&autoready&order=reflex&speed=0.4`);
+  await creator.goto(`${BASE}/?online${FLAG}&order=reflex&speed=0.4`);
   await creator.fill('input[name=name]', 'Đorđe');
   await creator.click('button[type=submit]');
   await creator.waitForSelector('.invite-code');
@@ -33,10 +33,10 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   }
 
   // Muzika svira u sobi; kad se uključi glas, sama se utiša.
-  for (const p of phones) await p.click('.me-row');
+  for (const p of phones) await p.click('.who-row');
   await creator.waitForTimeout(600);
   const before = (await creator.evaluate(() => window.__guzvaVoice()))?.musicVolume ?? 0;
-  for (const p of phones) await p.click('[data-action=voice-on]');
+  for (const p of phones) await p.click('[data-action=voice]');
   await creator.waitForTimeout(1500);
   const afterVol = (await creator.evaluate(() => window.__guzvaVoice()))?.musicVolume ?? 0;
   console.log(`muzika: pre glasa ${before.toFixed(3)} → sa glasom ${afterVol.toFixed(3)}`);
@@ -55,13 +55,23 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   if (!all.every((d) => d.micLive)) errors.push('mikrofon nije uključen u sobi');
   console.log('u sobi — mikrofon uživo:', all.map((d) => d.micLive).join(', '));
 
-  // Igra krene → mikrofoni utišani.
+  // Igra krene → dok se čitaju pravila, još se čujemo.
   await creator.click('[data-action=start]');
+  await creator.waitForSelector('.ready-bar [data-action=ready]', { timeout: 20000 });
+  await creator.waitForTimeout(600);
+  const rules = await Promise.all(phones.map(v));
+  console.log('pravila — mikrofon uživo:', rules.map((d) => d.micLive).join(', '), '· čujem:', rules.map((d) => d.hearing).join(', '));
+  if (!rules.every((d) => d.micLive && d.hearing)) errors.push('ne čujemo se dok se čitaju pravila');
+  if (!(await creator.locator('.ready-bar [data-action=voice]').count())) errors.push('nema dugmeta za glas kod „Spreman“');
+
+  // Svi spremni → igra traje → tišina.
+  for (const p of phones) await p.click('.ready-bar [data-action=ready]');
   await creator.waitForSelector('.tap-zone', { timeout: 20000 });
-  await creator.waitForTimeout(1000);
+  await creator.waitForFunction(() => !document.querySelector('.ready-bar'), null, { timeout: 10000 });
+  await creator.waitForTimeout(800);
   const inGame = await Promise.all(phones.map(v));
   console.log('tokom igre — mikrofon uživo:', inGame.map((d) => d.micLive).join(', '));
-  if (inGame.some((d) => d.micLive)) errors.push('mikrofon nije utišan tokom igre');
+  if (inGame.some((d) => d.micLive || d.hearing)) errors.push('nije tišina tokom igre');
 
   // Preskočimo igru → posle igre opet se čujemo.
   await creator.click('.skip-btn');
@@ -72,11 +82,23 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   console.log('posle igre — mikrofon uživo:', after.map((d) => d.micLive).join(', '));
   if (!after.every((d) => d.micLive)) errors.push('mikrofon se nije vratio posle igre');
 
-  // Dugme za mikrofon.
-  await phones[1].click('[data-action=voice-mic]');
-  const muted = await v(phones[1]);
-  if (muted.micLive) errors.push('dugme za mikrofon ne utišava');
-  console.log('Mika utišao mikrofon:', !muted.micLive);
+  // Jedno dugme isključuje glas (i mikrofon i zvuk).
+  await phones[1].click('[data-action=voice]');
+  await phones[1].waitForTimeout(300);
+  const off = await v(phones[1]);
+  if (off.enabled || off.micLive || off.hearing) errors.push('dugme ne isključuje glas');
+  console.log('Mika isključio glas:', !off.enabled);
+  await creator.waitForTimeout(1500);
+  const left = await v(creator);
+  if (Object.keys(left.peers).length !== 1) errors.push('ostali nisu prekinuli vezu sa Mikom');
+
+  // Muzika: svoje dugme.
+  const label = async () => (await phones[2].locator('[data-action=music]').first().innerText()).replace(/\s+/g, ' ');
+  const m1 = await label();
+  await phones[2].click('[data-action=music]');
+  const m2 = await label();
+  console.log('muzika:', m1, '→', m2);
+  if (m1 === m2) errors.push('dugme za muziku ne radi');
 
   await browser.close();
   if (errors.length) { console.error('GREŠKE:', errors); process.exit(1); }

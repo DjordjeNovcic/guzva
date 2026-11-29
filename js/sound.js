@@ -4,12 +4,14 @@
 import { store } from './ui.js';
 
 let audio = null;
+let everRan = false; // zvuk je bar jednom proradio na ovoj stranici
 let broken = false; // zvuk „zaglavljen“ (npr. posle telefonskog poziva) — napravi se nov pri sledećem dodiru
 const listeners = new Set();
 const notify = () => listeners.forEach((fn) => fn());
 export const onSoundState = (fn) => listeners.add(fn);
 
 export function unlock() {
+  if (audio?.state === 'running') everRan = true;
   try {
     // Posle poziva (posebno na iPhone-u) stari zvuk ostane „prekinut“ i ne može da se vrati —
     // tada ga bacamo i pravimo nov.
@@ -24,11 +26,11 @@ export function unlock() {
     if (!audio) {
       audio = new (window.AudioContext || window.webkitAudioContext)();
       // Zvuk ne proradi odmah (posebno na iPhone-u) — muzika kreće čim proradi.
-      audio.onstatechange = () => { if (audio?.state === 'running' && musicWanted) startMusic(); notify(); };
+      audio.onstatechange = () => { if (audio?.state === 'running') { everRan = true; if (musicWanted) startMusic(); } notify(); };
     }
     if (audio.state !== 'running') {
       const ctx = audio;
-      ctx.resume?.().then(() => { if (musicWanted) startMusic(); }).catch(() => { broken = true; });
+      ctx.resume?.().then(() => { if (ctx.state === 'running') everRan = true; if (musicWanted) startMusic(); }).catch(() => { broken = true; });
       // Ako ni posle dodira ne proradi — sledeći dodir pravi nov zvuk.
       setTimeout(() => { if (ctx === audio && ctx.state !== 'running') { broken = true; notify(); } }, 700);
       // iPhone: zvuk se „otključava“ tek kad se nešto pusti tokom dodira — tih, prazan zvuk.
@@ -48,7 +50,8 @@ export function wake() {
 }
 
 // Da li treba pokazati „tapni za zvuk“: zvuk je bio uključen, a sad ne radi.
-export const needsTap = () => !!audio && audio.state !== 'running';
+// (Samo ako je zvuk već radio — pri prvom otvaranju stranice to nije kvar, pa se ništa ne prikazuje.)
+export const needsTap = () => everRan && !!audio && audio.state !== 'running';
 
 export const isRunning = () => audio?.state === 'running';
 

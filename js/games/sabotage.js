@@ -48,8 +48,10 @@ let secret = { order: [], uses: 0, lastUse: 0 };
 
 export function start(ctx) {
   const ids = ctx.activePlayers().map((p) => p.id);
-  const rounds = Math.min(ids.length, 4);
-  secret = { order: shuffle(ids).slice(0, rounds), uses: 0, lastUse: 0 };
+  // Saboter se bira nasumično SVAKE runde — može isti dvaput zaredom, a neko nijednom,
+  // pa se ne može zaključiti „ostao je još samo on“.
+  const rounds = 4;
+  secret = { order: [], uses: 0, lastUse: 0 };
   ctx.state.game = {
     id: 'sabotage',
     nonce: Math.random().toString(36).slice(2, 7),
@@ -83,7 +85,10 @@ function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   g.ids = ctx.activePlayers().map((p) => p.id);
-  if (!g.ids.includes(saboteur(g))) secret.order[g.round - 1] = pick(g.ids);
+  // Nasumično, ali isti igrač najviše dva puta zaredom (inače bi ga brzo provalili).
+  const [prev1, prev2] = [secret.order[g.round - 2], secret.order[g.round - 3]];
+  const candidates = prev1 && prev1 === prev2 && g.ids.length > 1 ? g.ids.filter((id) => id !== prev1) : g.ids;
+  secret.order[g.round - 1] = pick(candidates);
   secret.uses = 0;
   secret.lastUse = 0;
   g.task = null;

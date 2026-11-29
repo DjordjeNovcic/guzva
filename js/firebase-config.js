@@ -7,6 +7,7 @@
 // Za probe bez interneta: dodaj ?local u adresu.
 export const firebaseConfig = {
   apiKey: 'AIzaSyAhKQA0lAUwgk3hdjxI29CtH6NEj2OYSB0',
+  // ID Firebase projekta ostaje „guzva-…“ iz vremena kad se igra zvala Gužva — Firebase ne dozvoljava promenu ID-ja.
   authDomain: 'guzva-a515a.firebaseapp.com',
   databaseURL: 'https://guzva-a515a-default-rtdb.europe-west1.firebasedatabase.app',
   projectId: 'guzva-a515a',

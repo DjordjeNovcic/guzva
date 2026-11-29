@@ -1,12 +1,12 @@
 // Proba: igrač ulazi u ONLINE sobu dok igra već traje (tako je prijavljeno: „ne može da se upiše ime“).
 // Tabla igre ne sme da prekrije polje za ime; posle ulaska vidi tablu i „Spreman“.
-// Najvažnije preko Firebase-a (GUZVA_NET=emu), jer tad novi telefon odmah dobija stanje sobe.
+// Najvažnije preko Firebase-a (LUDNICA_NET=emu), jer tad novi telefon odmah dobija stanje sobe.
 //   node tests/late-join.cjs [http://localhost:4180] [folder-za-slike]
 const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
 const SHOTS = process.argv[3] || null;
-const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
+const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 
 (async () => {
   const browser = await chromium.launch();

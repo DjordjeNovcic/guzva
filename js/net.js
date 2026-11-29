@@ -42,7 +42,7 @@ export const netFlags = () => (NET_MODE === 'emu' ? '&emu' : params.has('local')
 // ---------------------------------------------------------------------------
 
 function localTransport(room, selfId) {
-  const channel = new BroadcastChannel(`guzva:${room}`);
+  const channel = new BroadcastChannel(`ludnica:${room}`);
   const handlers = new Set();
 
   channel.onmessage = (event) => {
@@ -88,7 +88,7 @@ function loadSdk() {
     const appMod = await import('../vendor/firebase/firebase-app.js');
     const db = await import('../vendor/firebase/firebase-database.js');
     const config = NET_MODE === 'emu'
-      ? { projectId: 'demo-guzva', databaseURL: `http://${location.hostname}:9000?ns=demo-guzva-default-rtdb` }
+      ? { projectId: 'demo-ludnica', databaseURL: `http://${location.hostname}:9000?ns=demo-ludnica-default-rtdb` }
       : firebaseConfig;
     const app = appMod.initializeApp(config);
     return { db, database: db.getDatabase(app) };

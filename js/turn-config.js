@@ -4,6 +4,6 @@
 // napravi „credential“ i prepiši ovde ime aplikacije (deo adrese pre .metered.live) i API ključ.
 // Ovaj ključ služi samo da se dobije relej za glas, sme da stoji u sajtu.
 export const turnConfig = {
-  meteredApp: '', // npr. 'guzva' za guzva.metered.live
+  meteredApp: '', // npr. 'ludnica' za ludnica.metered.live
   meteredKey: '',
 };

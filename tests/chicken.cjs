@@ -5,8 +5,8 @@ const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
 const SHOTS = process.argv[3] || null;
-// Podrazumevano lokalno; GUZVA_NET=emu → preko Firebase emulatora
-const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
+// Podrazumevano lokalno; LUDNICA_NET=emu → preko Firebase emulatora
+const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 
 (async () => {
   const browser = await chromium.launch();

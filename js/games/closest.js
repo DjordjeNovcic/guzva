@@ -488,7 +488,7 @@ let answer = 0;
 // Pitanja se ne ponavljaju dok ne prođu sva: pamtimo koja su bila (na uređaju koji vodi igru).
 function pickQuestions(n) {
   const lang = getLang();
-  const KEY = lang === 'sr' ? 'guzva:closest:seen' : `guzva:closest:seen:${lang}`;
+  const KEY = lang === 'sr' ? 'ludnica:closest:seen' : `ludnica:closest:seen:${lang}`;
   const QUESTIONS = byLang({ sr: QUESTIONS_SR, en: QUESTIONS_EN });
   let seen = [];
   try { seen = JSON.parse(store.get(KEY) ?? '[]'); } catch { /* */ }

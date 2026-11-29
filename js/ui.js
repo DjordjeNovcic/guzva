@@ -36,7 +36,16 @@ export function qrSvg(text) {
 // Skladište koje nikad ne baca grešku (privatni režim, blokirani podaci...).
 export const store = {
   get(key, area = 'local') {
-    try { return (area === 'session' ? sessionStorage : localStorage).getItem(key); } catch { return null; }
+    try {
+      const box = area === 'session' ? sessionStorage : localStorage;
+      let value = box.getItem(key);
+      // Igra se ranije zvala „Gužva“: prenesi stare podatke (ime, lik, muzika…) na nove ključeve.
+      if (value == null && key.startsWith('ludnica:')) {
+        const old = box.getItem(`guzva:${key.slice(8)}`);
+        if (old != null) { box.setItem(key, old); box.removeItem(`guzva:${key.slice(8)}`); value = old; }
+      }
+      return value;
+    } catch { return null; }
   },
   set(key, value, area = 'local') {
     try { (area === 'session' ? sessionStorage : localStorage).setItem(key, value); } catch { /* nema veze */ }

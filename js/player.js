@@ -10,13 +10,13 @@ import { createVoice } from './voice.js';
 // creator = ovaj telefon je napravio online sobu (i vodi igru u pozadini).
 export function startPlayer(app, code, { creator = false } = {}) {
   // Id po kartici (sessionStorage), da više kartica = više igrača.
-  let id = store.get('guzva:id', 'session');
-  if (!id) { id = uid(); store.set('guzva:id', id, 'session'); }
+  let id = store.get('ludnica:id', 'session');
+  if (!id) { id = uid(); store.set('ludnica:id', id, 'session'); }
 
   const net = connect(code, id);
   const profile = {
-    name: store.get('guzva:name') ?? '',
-    avatar: store.get('guzva:avatar') ?? AVATARS[Math.floor(Math.random() * AVATARS.length)],
+    name: store.get('ludnica:name') ?? '',
+    avatar: store.get('ludnica:avatar') ?? AVATARS[Math.floor(Math.random() * AVATARS.length)],
   };
   let state = null;
   let joined = false;
@@ -53,7 +53,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         joining = false;
         error = '';
         clearInterval(retry);
-        store.set(`guzva:joined:${code}`, '1', 'session');
+        store.set(`ludnica:joined:${code}`, '1', 'session');
       }
       // Tabla tek kad si u sobi — inače bi prekrila polje za ime (Firebase odmah šalje
       // trenutno stanje sobe i onome ko tek otvara link).
@@ -82,8 +82,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
   function join() {
     profile.name = profile.name.trim().slice(0, 14);
     if (!profile.name) { error = L('Upiši ime 🙂', 'Enter your name 🙂'); return render(); }
-    store.set('guzva:name', profile.name);
-    store.set('guzva:avatar', profile.avatar);
+    store.set('ludnica:name', profile.name);
+    store.set('ludnica:avatar', profile.avatar);
     joining = true;
     error = '';
     render();
@@ -575,9 +575,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
   document.body.append(soundHint);
   onSoundState(() => { soundHint.hidden = !needsTap(); });
 
-  window.__guzvaVoice = () => (voice ? { ...voice.debug(), musicVolume: musicVolume() } : null);
+  window.__ludnicaVoice = () => (voice ? { ...voice.debug(), musicVolume: musicVolume() } : null);
 
   // Ako se kartica osvežila usred igre, vrati se automatski.
-  if (store.get(`guzva:joined:${code}`, 'session') && profile.name) join();
+  if (store.get(`ludnica:joined:${code}`, 'session') && profile.name) join();
   else render();
 }

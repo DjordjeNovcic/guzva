@@ -138,10 +138,10 @@ export function setMusicDucked(on) {
   if (musicGain && audio) musicGain.gain.setTargetAtTime(on ? DUCKED_VOLUME : MUSIC_VOLUME, audio.currentTime, 0.3);
 }
 
-export const musicMuted = () => store.get('guzva:music') === 'off';
+export const musicMuted = () => store.get('ludnica:music') === 'off';
 
 export function setMusicMuted(muted) {
-  store.set('guzva:music', muted ? 'off' : 'on');
+  store.set('ludnica:music', muted ? 'off' : 'on');
   if (muted) stopMusic(true);
   else if (musicWanted) startMusic();
 }

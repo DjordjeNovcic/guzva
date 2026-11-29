@@ -477,12 +477,15 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
 
     // Kraj cele žurke: ukupni poeni.
     if (party.done) {
-      const ranked = [...state.players].sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
+      // Žurka od jedne igre: pokaži poene iz te igre (bodovi za žurku su samo mesto).
+      const single = party.queue.length === 1;
+      const key = single ? 'score' : 'total';
+      const ranked = [...state.players].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0));
       return `
         <section class="final">
           <h1>🎉 Kraj žurke!</h1>
-          <p class="muted">Ukupno posle ${party.index + 1} ${party.index === 0 ? 'igre' : 'igara'}</p>
-          ${podiumHtml(ranked, 'total')}
+          <p class="muted">${single ? `${GAMES[state.gameId].meta.emoji} ${GAMES[state.gameId].meta.name}` : `Ukupno posle ${party.index + 1} ${party.index === 0 ? 'igre' : 'igara'}`}</p>
+          ${podiumHtml(ranked, key)}
           <div class="actions">
             <button class="btn primary big" data-action="spin">🎡 Točak kazne za poslednjeg</button>
             <button class="btn big" data-action="lobby">Nova žurka 🎉</button>

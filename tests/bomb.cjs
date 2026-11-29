@@ -44,13 +44,14 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
   }
   await players[0].page.click('[data-action=start]');
 
-  const stats = { wire: 0, math: 0, taps: 0, wrong: 0, throws: 0 };
+  const stats = { wire: 0, math: 0, taps: 0, pump: 0, odd: 0, code: 0, arrow: 0, cool: 0, overload: 0, wrong: 0, throws: 0 };
   let finished = false;
   const shot = {};
 
   // Bot: dok traje igra, ako je bomba kod njega — reši zadatak i baci je.
   const bot = async ({ name, page }) => {
     let mistakeLeft = name === 'Mika' ? 1 : 0;
+    let overpump = name === 'Žika' ? 1 : 0; // Žika jednom namerno prenapumpa
     while (!finished) {
       try {
         if (await page.locator('.bomb-holder-phone').count()) {
@@ -71,6 +72,40 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
             const need = Number((await page.locator('.tap-bomb span').innerText()).split('/')[1]);
             stats.taps++;
             for (let i = 0; i < need; i++) await page.click('.tap-bomb');
+          } else if (await page.locator('.pump-gauge').count()) {
+            const gauge = page.locator('.pump-gauge');
+            const lo = Number(await gauge.getAttribute('data-lo'));
+            if (overpump) {
+              overpump--; stats.overload++;
+              for (let i = 0; i < 14 && (await page.locator('.pump-btn').count()); i++) await page.click('.pump-btn');
+            } else {
+              stats.pump++;
+              while (Number(await page.locator('.pump-gauge').getAttribute('data-level')) < lo) await page.click('.pump-btn');
+              await page.click('[data-bomb=pump-done]');
+            }
+          } else if (await page.locator('.odd-grid').count()) {
+            const cells = await page.locator('.odd-cell').allInnerTexts();
+            const odd = cells.findIndex((c) => cells.filter((x) => x === c).length === 1);
+            stats.odd++;
+            await page.locator('.odd-cell').nth(odd).click();
+          } else if (await page.locator('.keypad').count()) {
+            const digits = await page.locator('.code-digits b').allInnerTexts();
+            stats.code++;
+            for (const d of digits) await page.click(`.key[data-v="${d}"]`);
+          } else if (await page.locator('.arrow-pad').count()) {
+            const ARROW = { '⬆️': 'up', '⬇️': 'down', '⬅️': 'left', '➡️': 'right' };
+            const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+            const flip = (await page.locator('.bomb-task h2').innerText()).includes('SUPROTNO');
+            const dir = ARROW[(await page.locator('.arrow-big').innerText()).trim()];
+            stats.arrow++;
+            await page.click(`.arrow-btn[data-v="${flip ? OPP[dir] : dir}"]`);
+          } else if (await page.locator('.cool-btn').count()) {
+            stats.cool++;
+            const box = await page.locator('.cool-btn').boundingBox();
+            await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+            await page.mouse.down();
+            await page.waitForTimeout(1800 * 1);
+            await page.mouse.up();
           } else if (await page.locator('.throw-target').count()) {
             if (SHOTS && !shot.throw) { shot.throw = 1; await page.screenshot({ path: `${SHOTS}/b4-telefon-baci.png` }); }
             await page.locator('.throw-target').first().click();

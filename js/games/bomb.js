@@ -1,6 +1,7 @@
 // 💣 Bomba
 // Jedan igrač drži bombu. Da bi je se rešio, mora da reši mali zadatak na telefonu
-// (preseci pravu žicu, izračunaj, istapkaj), pa da izabere kome je baca.
+// (preseci žicu, izračunaj, istapkaj, napumpaj, nađi uljeza, ukucaj šifru, strelica, ohladi),
+// pa da izabere kome je baca. Ako prenapumpaš — bomba pukne odmah, kod tebe!
 // Fitilj je nasumičan i niko ne zna koliko traje — samo tiktakanje ubrzava.
 // Kod koga eksplodira: −2. Svi ostali: +1.
 import { esc, shuffle } from '../ui.js';
@@ -9,7 +10,7 @@ export const meta = {
   id: 'bomb',
   name: 'Bomba',
   emoji: '💣',
-  rules: 'Kod koga je bomba, reši zadatak na telefonu i <b>baci je nekom drugom</b>. Fitilj je tajan. Kod koga pukne: <b>−2</b>, svi ostali <b>+1</b>.',
+  rules: 'Kod koga je bomba, reši zadatak na telefonu i <b>baci je nekom drugom</b>. Fitilj je tajan. Kod koga pukne: <b>−2</b>, svi ostali <b>+1</b>. Pazi — ko <b>prenapumpa</b> bombu, puca odmah! 🎈',
 };
 
 const ROUNDS = 3;
@@ -20,6 +21,13 @@ const WIRES = [
   { color: 'green', word: 'ZELENU' },
   { color: 'yellow', word: 'ŽUTU' },
 ];
+
+// Parovi koji liče — „nađi drugačiji“.
+const ODD = [['😀', '😃'], ['🐶', '🐕'], ['🍏', '🍐'], ['🌕', '🌝'], ['🔴', '🟠'], ['⏰', '⏲️'], ['😺', '😸'], ['🌲', '🌳']];
+const ARROWS = { up: '⬆️', down: '⬇️', left: '⬅️', right: '➡️' };
+const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+const PUMP_MAX = 12;
+const COOL_MS = 1500;
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
@@ -103,9 +111,10 @@ function loop(ctx, token) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'pass' || !g || g.step !== 'live') return;
+  if (!['pass', 'overload'].includes(type) || !g || g.step !== 'live') return;
   if (payload.nonce !== g.nonce || payload.round !== g.round || payload.seq !== g.passSeq) return;
   if (from !== g.holder) return;
+  if (type === 'overload') return explode(ctx, 'overload'); // prenapumpao/la — puca odmah
   const target = ctx.player(payload.to);
   if (!target?.connected || target.id === from) return;
   if (target.id === g.from && ctx.activePlayers().length > 2) return; // nema vraćanja odmah nazad
@@ -118,11 +127,12 @@ export function onMessage(ctx, from, type, payload) {
   ctx.broadcast();
 }
 
-function explode(ctx) {
+function explode(ctx, why = 'fuse') {
   const g = ctx.state.game;
   ctx.clearTimers();
   g.step = 'boom';
   g.boom = g.holder;
+  g.why = why;
   for (const p of ctx.state.players) {
     if (!g.ids.includes(p.id)) continue;
     p.score += p.id === g.boom ? -2 : 1;
@@ -160,6 +170,7 @@ export function renderHost(ctx) {
         ${roundLabel}
         <div class="boom-emoji">💥</div>
         <h1>BUM! ${victim?.avatar ?? ''} ${esc(victim?.name ?? '?')}</h1>
+        ${g.why === 'overload' ? '<p class="rules">🎈 Prenapumpao/la je bombu! 😂</p>' : ''}
         <p class="rules">${esc(victim?.name ?? '?')} <span class="pts minus">−2</span> · svi ostali <span class="pts plus">+1</span></p>
         ${top ? `<p class="muted">Najbrže ruke: ${top.avatar} ${esc(top.name)} (${topCount}× bacio/la)</p>` : ''}
         <div class="scoreboard">
@@ -196,7 +207,25 @@ export function renderHost(ctx) {
 // ---------------------------------------------------------------------------
 
 function makeTask() {
-  const type = pick(['wire', 'wire', 'math', 'taps']);
+  const type = pick(['wire', 'wire', 'math', 'taps', 'pump', 'pump', 'odd', 'code', 'arrow', 'cool']);
+  if (type === 'pump') {
+    // Pumpaj do zelenog polja. Svaki tap doda 1 ili 2 — ne znaš koliko. Preko vrha: BUM.
+    const lo = randInt(6, 8);
+    return { type, lo, hi: lo + 2, level: 0 };
+  }
+  if (type === 'odd') {
+    const [same, other] = shuffle(pick(ODD));
+    return { type, same, other, at: randInt(0, 11) };
+  }
+  if (type === 'code') {
+    return { type, digits: Array.from({ length: 3 }, () => randInt(1, 9)), typed: 0 };
+  }
+  if (type === 'arrow') {
+    const dir = pick(Object.keys(ARROWS));
+    const flip = Math.random() < 0.6;
+    return { type, dir, flip, ans: flip ? OPPOSITE[dir] : dir };
+  }
+  if (type === 'cool') return { type, holdStart: 0 };
   if (type === 'wire') {
     const target = pick(WIRES);
     const ink = pick(WIRES.filter((w) => w !== target)); // reč je jedna boja, a napisana drugom 😈
@@ -236,7 +265,7 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone result ${me ? 'boom-me' : ''}">
         <div class="huge">${me ? '💥' : '😅'}</div>
-        <h2>${me ? 'BUM! Kod tebe je puklo.' : 'Preživeo/la si!'}</h2>
+        <h2>${me ? (g.why === 'overload' ? 'BUM! Prenapumpao/la si! 🎈' : 'BUM! Kod tebe je puklo.') : 'Preživeo/la si!'}</h2>
         <p class="pts-big">${me ? '−2' : '+1'}</p>
       </section>`;
   }
@@ -271,7 +300,7 @@ export function renderPlayer(pc) {
 
   let body;
   if (local.thrown) {
-    body = '<div class="huge">✈️</div><h2>Leti…</h2>';
+    body = local.task?.level > PUMP_MAX ? '<div class="huge">💥</div><h2>Prenapumpano!</h2>' : '<div class="huge">✈️</div><h2>Leti…</h2>';
   } else if (local.solved) {
     const blocked = g.ids.length > 2 ? g.from : null;
     const targets = players.filter((p) => p.connected && p.id !== id && p.id !== blocked);
@@ -312,6 +341,50 @@ function renderTask(task) {
         ${task.options.map((o) => `<button class="option" data-bomb="opt" data-v="${o}">${o}</button>`).join('')}
       </div>`;
   }
+  if (task.type === 'pump') {
+    const pct = (v) => `${(v / PUMP_MAX) * 100}%`;
+    return `
+      <h2>Napumpaj do <span class="pump-green">zelenog</span></h2>
+      <p class="muted small">Svaki tap: +1 ili +2 · preko vrha = 💥 kod tebe!</p>
+      <div class="pump-row">
+        <div class="pump-gauge" data-level="${task.level}" data-lo="${task.lo}" data-hi="${task.hi}">
+          <div class="pump-zone" style="bottom:${pct(task.lo - 0.5)};height:${pct(task.hi - task.lo + 1)}"></div>
+          <div class="pump-fill ${task.level > task.hi ? 'over' : ''}" style="height:${pct(task.level)}"></div>
+        </div>
+        <div class="pump-buttons">
+          <button class="pump-btn" data-bomb="pump">🎈<span>Pumpaj</span></button>
+          <button class="btn primary" data-bomb="pump-done">Gotovo ✅</button>
+        </div>
+      </div>`;
+  }
+  if (task.type === 'odd') {
+    return `
+      <h2>Tapni drugačiji!</h2>
+      <div class="odd-grid">
+        ${Array.from({ length: 12 }, (_, i) => `<button class="odd-cell" data-bomb="odd" data-v="${i}">${i === task.at ? task.other : task.same}</button>`).join('')}
+      </div>`;
+  }
+  if (task.type === 'code') {
+    return `
+      <h2>Šifra: <span class="code-digits">${task.digits.map((d, i) => `<b class="${i < task.typed ? 'done' : ''}">${d}</b>`).join('')}</span></h2>
+      <div class="keypad">
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button class="key" data-bomb="key" data-v="${d}">${d}</button>`).join('')}
+      </div>`;
+  }
+  if (task.type === 'arrow') {
+    return `
+      <h2>${task.flip ? '<span class="ink ink-red">SUPROTNO</span> od' : '<span class="ink ink-green">ISTO</span> kao'} <span class="arrow-big">${ARROWS[task.dir]}</span></h2>
+      <div class="arrow-pad">
+        ${['up', 'left', 'right', 'down'].map((d) => `<button class="arrow-btn arrow-${d}" data-bomb="arrow" data-v="${d}">${ARROWS[d]}</button>`).join('')}
+      </div>`;
+  }
+  if (task.type === 'cool') {
+    const holding = task.holdStart > 0;
+    return `
+      <h2>Ohladi bombu!</h2>
+      <p class="muted small">Drži 🧊 prstom dok se ne ohladi — ako pustiš ranije, kreće ispočetka.</p>
+      <button class="cool-btn ${holding ? 'holding' : ''}" data-bomb="cool" style="--cool:${COOL_MS}ms">🧊<span class="cool-bar"><i></i></span></button>`;
+  }
   return `
     <h2>Tapni bombu ${task.need}×</h2>
     <button class="tap-bomb" data-bomb="tap">💣<span>${task.count}/${task.need}</span></button>`;
@@ -340,6 +413,38 @@ export function playerTap(pc, event) {
       return value === task.target ? solved() : wrong();
     case 'opt':
       return Number(value) === task.ans ? solved() : wrong();
+    case 'pump': {
+      task.level += randInt(1, 2);
+      navigator.vibrate?.(15 + task.level * 4);
+      if (task.level > PUMP_MAX) {
+        // Prenapumpano — bomba puca odmah, kod tebe.
+        local.thrown = true;
+        navigator.vibrate?.(500);
+        pc.send('overload', { nonce: g.nonce, round: g.round, seq: g.passSeq });
+      }
+      return pc.render();
+    }
+    case 'pump-done':
+      return task.level >= task.lo && task.level <= task.hi ? solved() : wrong();
+    case 'odd':
+      return Number(value) === task.at ? solved() : wrong();
+    case 'key':
+      if (Number(value) !== task.digits[task.typed]) return wrong();
+      task.typed += 1;
+      navigator.vibrate?.(10);
+      return task.typed >= task.digits.length ? solved() : pc.render();
+    case 'arrow':
+      return value === task.ans ? solved() : wrong();
+    case 'cool': {
+      const started = performance.now();
+      task.holdStart = started;
+      el.classList.add('holding'); // bez ponovnog crtanja — da prst ostane „na“ istom dugmetu
+      setTimeout(() => {
+        // Još drži isti pritisak? Ohlađeno.
+        if (local.task === task && task.holdStart === started) { task.holdStart = 0; solved(); }
+      }, COOL_MS);
+      return undefined;
+    }
     case 'tap':
       task.count += 1;
       navigator.vibrate?.(10);
@@ -359,4 +464,12 @@ export function playerTap(pc, event) {
     default:
       return undefined;
   }
+}
+
+// Pušten prst — „Ohladi bombu“: ako je pušteno pre vremena, kreće ispočetka.
+export function playerRelease(pc) {
+  const task = pc.local.task;
+  if (task?.type !== 'cool' || !task.holdStart) return;
+  task.holdStart = 0;
+  document.querySelector('.cool-btn')?.classList.remove('holding');
 }

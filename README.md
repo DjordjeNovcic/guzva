@@ -22,7 +22,15 @@ Party igre za društvo. Igraju se na dva načina:
   - Igra ima 5 rundi, a zamki je sve više. U poslednjoj rundi postoji i zelena zamka „STOJ!“ 😈
   - Vreme reakcije meri sam telefon, pa kašnjenje mreže ne utiče na rezultat.
 - **💣 Bomba**: kod koga je bomba, mora da reši zadatak na telefonu i tek onda bira kome će je baciti.
-  - Zadaci su nasumični: preseci pravu žicu (reč je napisana drugom bojom 😈), izračunaj ili tapni bombu N puta.
+  - Zadaci su nasumični:
+    - preseci pravu žicu (reč je napisana drugom bojom 😈),
+    - izračunaj,
+    - tapni bombu N puta,
+    - **🎈 napumpaj do zelenog**: svaki tap doda +1 ili +2, a ne znaš koliko. **Ko pretera preko vrha, bomba pukne odmah kod njega**,
+    - **nađi drugačiji** emoji među 12 sličnih,
+    - **ukucaj šifru** od 3 cifre,
+    - **strelica**: tapni ISTO ili SUPROTNO od prikazane,
+    - **🧊 ohladi bombu**: drži prst 1,5 s; ako pustiš ranije, kreće ispočetka.
   - Ko pogreši, ima sekund kazne i dobija novi zadatak.
   - Bomba ne sme odmah nazad onome ko ti ju je dao.
   - Fitilj je tajan (18–35 s). Tiktakanje se ubrzava, bomba se trese sve jače, a telefon vibrira.

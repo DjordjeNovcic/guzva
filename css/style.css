@@ -1784,3 +1784,6 @@ body.player.online:not(.board-hidden)::before { content: ""; position: fixed; to
 .who-chip.me, .game-chip.on, .player-chip.has-bomb, .result-row:first-child:not(.is-out) { background: #ffe600; }
 .penalty-text, .wheel-result, .center-card .penalty-text { -webkit-text-stroke: 0; text-shadow: none; color: #111118; text-transform: none; }
 .lobby-box .box-toggle { color: #e01b1b; }
+:root { --plus: #5dffb0; --minus: #ffd0d0; }
+.result-row, .totals, .score-chip, .player-chip, .rest li, .next-up, .lobby-box { --plus: #0aa85c; --minus: #e01b1b; }
+.pts.plus, .gain { color: var(--plus); } .pts.minus { color: var(--minus); }

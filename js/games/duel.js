@@ -3,9 +3,8 @@
 // signali — na pravi „PUC!“ podigni telefon što brže. Lažnjaci (PUH!, PUŽ!…) kažnjavaju
 // nestrpljive: ko se trgne pre vremena, gubi dvoboj. Ostali se klade ko će pobediti.
 //
-// Dva načina igre na telefonu:
-//  - senzor: telefon meri nagib (deviceorientation, beta < −45° = u futroli, > −25° = izvučen)
-//  - prst: drži prst na ekranu = u futroli, pusti = izvučen (kad nema senzora ili dozvole)
+// Telefon meri nagib (deviceorientation, beta < −45° = u futroli, > −25° = izvučen).
+// Uređaji bez senzora (npr. računar) ne ulaze u dvoboj — samo se klade.
 import { esc, shuffle } from '../ui.js';
 
 export const meta = {
@@ -59,8 +58,11 @@ export function start(ctx) {
 }
 
 // Biramo one koji su najmanje puta igrali, i ne isti par dvaput zaredom.
+// U dvoboj ulaze samo telefoni sa senzorima (ako ih ima bar dva).
 function choosePair(ctx, g) {
-  const active = ctx.activePlayers().map((p) => p.id);
+  const all = ctx.activePlayers().map((p) => p.id);
+  const withSensor = all.filter((id) => g.sensors?.[id]);
+  const active = withSensor.length >= 2 ? withSensor : all;
   for (const id of active) g.count[id] ??= 0;
   const order = shuffle(active).sort((x, y) => g.count[x] - g.count[y]);
   const [a] = order;
@@ -123,6 +125,10 @@ const isDuelist = (g, id) => g.duel && (g.duel.a === id || g.duel.b === id);
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
+  if (type === 'sensor' && g && payload.nonce === g.nonce) {
+    g.sensors = { ...g.sensors, [from]: true };
+    return;
+  }
   if (!g || payload.nonce !== g.nonce || payload.n !== g.n) return;
 
   if (type === 'pose' && g.step === 'pair' && isDuelist(g, from)) {
@@ -201,7 +207,7 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.total} dvoboja · pobeda +${WIN} · tačna opklada +${BET}<br>Na telefonu: dozvoli senzore, ili igraj prstom (drži pa pusti).</p>
+        <p class="muted">${g.total} dvoboja · pobeda +${WIN} · tačna opklada +${BET}<br>Igra se pomeranjem telefona — na iPhone-u dozvoli senzore.</p>
       </section>`;
   }
 
@@ -270,8 +276,6 @@ export function renderHost(ctx) {
 // ---------------------------------------------------------------------------
 
 const sensor = { ok: false, beta: null, listening: false, needsPermission: false, granted: false };
-let mode = null; // 'sensor' | 'finger'
-let userPicked = false; // igrač je sam izabrao način — senzor ga više ne menja
 let activePc = null;
 
 function listen() {
@@ -283,18 +287,22 @@ function listen() {
     const first = !sensor.ok;
     sensor.ok = true;
     sensor.beta = event.beta;
-    if (first && !userPicked && mode !== 'sensor') { mode = 'sensor'; activePc?.render(); }
-    if (mode === 'sensor' && activePc) onSensorPose(activePc);
+    if (first && activePc) { reportSensor(activePc); activePc.render(); }
+    if (activePc) onSensorPose(activePc);
   });
+}
+
+// Javi glavnom ekranu da ovaj telefon ima senzore (samo takvi ulaze u dvoboj).
+function reportSensor(pc) {
+  const g = pc.state?.game;
+  if (!sensor.ok || !g || g.id !== 'duel' || pc.local.sensorSent === g.nonce) return;
+  pc.local.sensorSent = g.nonce;
+  pc.send('sensor', { nonce: g.nonce, n: g.n });
 }
 
 function askPermission(pc) {
   window.DeviceOrientationEvent.requestPermission()
-    .then((answer) => {
-      sensor.granted = answer === 'granted';
-      if (sensor.granted) { mode = 'sensor'; userPicked = true; }
-      pc.render();
-    })
+    .then((answer) => { sensor.granted = answer === 'granted'; pc.render(); })
     .catch(() => pc.render());
 }
 
@@ -329,23 +337,25 @@ function setHolstered(pc, holstered) {
   }
 }
 
+const noSensorText = () => (sensor.needsPermission && !sensor.granted
+  ? '<button class="btn primary big" data-duel="perm">🔓 Uključi senzore</button><p class="muted small">Bez senzora (npr. računar) samo se kladiš 🍿</p>'
+  : '<p class="muted">Ovaj uređaj nema senzore pokreta — u dvoboju se samo kladiš 🍿</p>');
+
 export function renderPlayer(pc) {
   listen();
   activePc = pc;
   const g = pc.state.game;
   const { local, id } = pc;
   const P = (pid) => pc.state.players.find((p) => p.id === pid);
+  reportSensor(pc);
 
   if (g.step === 'intro') {
-    const canAsk = sensor.needsPermission && !sensor.granted;
     return `
       <section class="tap-zone intro duel-intro">
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        ${canAsk ? '<button class="btn primary big" data-duel="perm">🔓 Uključi senzore</button>' : ''}
-        <p class="muted">${modeLine()}</p>
-        ${modeToggle()}
+        ${sensor.ok ? '<p class="muted">Senzori rade ✅ — telefon niz telo, na PUC! ga podigni.</p>' : noSensorText()}
       </section>`;
   }
 
@@ -411,7 +421,7 @@ export function renderPlayer(pc) {
   }
 
   // --- revolveraš ---
-  if (mode === 'sensor' && sensor.beta != null && local.holstered == null) onSensorPose(pc);
+  if (sensor.beta != null && local.holstered == null) onSensorPose(pc);
 
   if (local.drew) {
     return `
@@ -432,71 +442,33 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone duel-phone standoff signal-${s.kind} color-${s.kind === 'go' ? 'red' : 'none'}" data-duel-signal="${s.kind}">
         <div class="tap-word">${s.kind === 'go' ? 'PUC!' : '🤫'}</div>
-        <p class="muted">${mode === 'finger' ? 'Pusti prst na PUC!' : 'Podigni telefon na PUC!'}</p>
+        <p class="muted">Podigni telefon na PUC!</p>
       </section>`;
   }
 
   // pair: priprema
   const ready = local.holstered === true;
-  const how = mode === 'finger'
-    ? (ready ? 'Drži prst… ne puštaj do PUC!' : 'Stavi prst na ekran i DRŽI 👆')
-    : (ready ? 'Telefon je u futroli. Ne mrdaj…' : 'Spusti telefon niz telo, ekranom ka nozi, vrh ka podu 👇');
   return `
     <section class="tap-zone duel-phone ${ready ? 'ready' : ''}">
       <div class="round-label">Dvoboj ${g.n}/${g.total}</div>
       <p class="muted">Protiv: ${foe?.avatar ?? ''} <b>${esc(foe?.name ?? '?')}</b></p>
-      <div class="huge">${ready ? '🔫' : mode === 'finger' ? '👆' : '👇'}</div>
-      <h2>${how}</h2>
-      ${ready ? '<p class="muted">Slušaj TV 👂</p>' : modeToggle()}
+      <div class="huge">${ready ? '🔫' : '👇'}</div>
+      <h2>${ready ? 'Telefon je u futroli. Ne mrdaj…' : 'Spusti telefon niz telo, ekranom ka nozi, vrh ka podu 👇'}</h2>
+      ${ready ? `<p class="muted">Slušaj ${pc.state.online ? 'telefon' : 'TV'} 👂</p>` : sensor.ok ? '' : noSensorText()}
     </section>`;
 }
 
-function modeLine() {
-  if (mode === 'sensor') return 'Senzori rade ✅ — telefon niz telo, na PUC! ga podigni.';
-  if (sensor.needsPermission && !sensor.granted) return 'Uključi senzore, ili igraj prstom.';
-  return 'Igraš prstom: drži prst na ekranu, pusti ga na PUC!';
-}
-
-function modeToggle() {
-  if (!sensor.ok && !(sensor.needsPermission && !sensor.granted)) return '';
-  return `<button class="btn" data-duel="mode">${mode === 'sensor' ? '👆 Igraj prstom' : '📱 Igraj senzorima'}</button>`;
-}
-
-function ensureMode() {
-  if (!mode) mode = sensor.ok ? 'sensor' : 'finger';
-}
-
-export function playerTap(pc, event) {
-  ensureMode();
-  const g = pc.state.game;
-  if (event?.target?.closest?.('[data-duel]')) return; // dugmad rešava playerRelease
-  if (mode !== 'finger' || !g?.duel || !isDuelist(g, pc.id)) return;
-  if (g.step === 'pair') setHolstered(pc, true);
-}
-
-// Pušten prst (pointerup) — i za dugmad, jer iOS dozvolu za senzore daje samo na „pravi“ dodir.
+// Pušten prst (pointerup) — dugmad; iOS dozvolu za senzore daje samo na „pravi“ dodir.
 export function playerRelease(pc, event) {
-  ensureMode();
   const g = pc.state.game;
   const btn = event?.target?.closest?.('[data-duel]');
-  if (btn) {
-    const what = btn.dataset.duel;
-    if (what === 'perm') return askPermission(pc);
-    if (what === 'mode') {
-      if (mode === 'finger' && sensor.needsPermission && !sensor.granted) return askPermission(pc);
-      mode = mode === 'sensor' ? 'finger' : 'sensor';
-      userPicked = true;
-      pc.local.holstered = null;
-      if (g?.step === 'pair' && isDuelist(g, pc.id)) pc.send('pose', { nonce: g.nonce, n: g.n, holstered: false });
-      return pc.render();
-    }
-    if (what === 'bet' && g?.duel) {
-      pc.send('bet', { nonce: g.nonce, n: g.n, on: btn.dataset.v });
-      g.bets = { ...g.bets, [pc.id]: btn.dataset.v }; // odmah pokaži, glavni ekran potvrđuje
-      return pc.render();
-    }
-    return undefined;
+  if (!btn) return undefined;
+  const what = btn.dataset.duel;
+  if (what === 'perm') return askPermission(pc);
+  if (what === 'bet' && g?.duel) {
+    pc.send('bet', { nonce: g.nonce, n: g.n, on: btn.dataset.v });
+    g.bets = { ...g.bets, [pc.id]: btn.dataset.v }; // odmah pokaži, glavni ekran potvrđuje
+    return pc.render();
   }
-  if (mode === 'finger' && g?.duel && isDuelist(g, pc.id)) setHolstered(pc, false);
   return undefined;
 }

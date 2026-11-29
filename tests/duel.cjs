@@ -1,5 +1,5 @@
-// Automatska proba Dvoboja: Đorđe igra SENZOROM (lažni deviceorientation događaji),
-// Mika i Žika igraju PRSTOM. Žika se u svom prvom dvoboju trgne prerano. Posmatrač se kladi.
+// Automatska proba Dvoboja: svi igraju senzorom (lažni deviceorientation događaji).
+// Žika se u svom prvom dvoboju trgne prerano. Posmatrač se kladi.
 //   python3 -m http.server 4180 &
 //   node tests/duel.cjs [http://localhost:4180] [folder-za-slike]
 const { chromium } = require('playwright');
@@ -22,9 +22,9 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const bots = [
-    { name: 'Đorđe', sensor: true, delay: 150 },
-    { name: 'Mika', sensor: false, delay: 300 },
-    { name: 'Žika', sensor: false, delay: 250, earlyOnce: true },
+    { name: 'Đorđe', delay: 150 },
+    { name: 'Mika', delay: 300 },
+    { name: 'Žika', delay: 250, earlyOnce: true },
   ];
   for (const [i, bot] of bots.entries()) {
     bot.page = await context.newPage();
@@ -43,12 +43,11 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   await bots[0].page.click('[data-action=start]');
 
   const tilt = (page, beta) => page.evaluate((b) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: 0 })), beta);
-  if (bots[0].sensor) await tilt(bots[0].page, 0); // senzor „postoji“, telefon u ruci
+  for (const b of bots) await tilt(b.page, 0); // senzori „postoje“, telefon u ruci
 
   let finished = false;
   const run = async (bot) => {
     let busy = false;
-    let holding = false;
     while (!finished) {
       try {
         const p = bot.page;
@@ -56,35 +55,27 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
           await p.locator('.bet-zone .throw-target').first().click();
           bot.bets = (bot.bets ?? 0) + 1;
         } else if (await p.locator('.duel-phone:not(.standoff):not(.ready)').count()) {
-          if (bot.sensor) await tilt(p, -80);
-          else if (!holding) {
-            { const vs = p.viewportSize(); await p.mouse.move(vs.width / 2, vs.height * 0.75); }
-            await p.mouse.down();
-            holding = true;
-          }
+          await tilt(p, -80); // telefon u futrolu
         } else if (!busy && (await p.locator('[data-duel-signal]').count())) {
           busy = true;
           if (bot.earlyOnce) {
             bot.earlyOnce = false;
             await p.waitForTimeout(300);
-            await p.mouse.up();
-            holding = false;
+            await tilt(p, 0); // trgne se pre PUC!
           } else {
-            // Precizno: u stranici čekamo PUC! pa posle `delay` ms „izvlačimo“.
-            await p.evaluate(({ delay, sensor }) => new Promise((resolve) => {
+            // Precizno: u stranici čekamo PUC! pa posle `delay` ms podižemo telefon.
+            await p.evaluate(({ delay }) => new Promise((resolve) => {
               const tick = () => {
                 const zone = document.querySelector('[data-duel-signal]');
                 if (!zone) return resolve();
                 if (zone.dataset.duelSignal !== 'go') return requestAnimationFrame(tick);
                 setTimeout(() => {
-                  if (sensor) window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 0, gamma: 0 }));
-                  else document.querySelector('.tap-zone')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+                  window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 0, gamma: 0 }));
                   resolve();
                 }, delay);
               };
               tick();
-            }), { delay: bot.delay, sensor: bot.sensor });
-            if (holding) { await p.mouse.up(); holding = false; }
+            }), { delay: bot.delay });
           }
         } else if (busy && !(await p.locator('[data-duel-signal]').count())) {
           busy = false;

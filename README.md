@@ -41,7 +41,7 @@ Party igre za društvo. Igraju se na dva načina:
   - Ko se trgne na lažni signal (PUH!, PUŽ!, PUK?…) ili pre vremena, gubi.
   - Ostali se na telefonu klade ko će pobediti. Tačna opklada donosi +1.
   - Telefon meri nagib (`deviceorientation`). Na iPhone-u se senzori uključuju dugmetom, jer iOS traži dozvolu.
-  - Bez senzora se igra **prstom**: drži prst na ekranu i pusti ga na PUC!
+  - Uređaji bez senzora (npr. računar) ne ulaze u dvoboj, samo se klade.
   - Parovi se biraju tako da svi igraju podjednako. Sa 2 ili 3 igrača igraju se 3 dvoboja, inače onoliko koliko ima igrača (najviše 8).
 - **🗿 Statua**: svi drže telefon, a na njemu je čaša vode. Svaki pokret prosipa vodu, a ko je prospe svu, ispada.
   - TV za to vreme izdaje zadatke („Podigni jednu nogu 🦩“, „Zatvori oči 🙈“, „Napravi facu kao da si zagrizao/la limun 🍋“…).

@@ -135,6 +135,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'next') net.send('next');
     if (action === 'ready') { local.readyKey = gateKey(); net.send('ready'); render(); }
     if (action === 'go') net.send('go');
+    if (action === 'skip-ask') { local.skipAsk = state.game?.nonce; render(); }
+    if (action === 'skip-no') { local.skipAsk = null; render(); }
+    if (action === 'skip') { local.skipAsk = null; net.send('skip'); }
     if (action === 'music') { setMusicMuted(!musicMuted()); render(); }
     if (action === 'games') { local.gamesOpen = !local.gamesOpen; render(); }
     if (action === 'penalties') { local.penaltiesOpen = !local.penaltiesOpen; render(); }
@@ -149,6 +152,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (!joined || state?.phase !== 'game') return;
     // Polja za kucanje moraju normalno da dobiju fokus (tastatura na telefonu).
     if (!event.target.closest('input, textarea, select, label')) event.preventDefault();
+    if (event.target.closest('[data-action]')) return; // dugmad za žurku (npr. ⏭) nisu potez u igri
     GAMES[state.gameId].playerTap?.(pc, event);
   });
   // Pušten prst — neke igre (Dvoboj) reaguju na to, a iOS samo tad daje dozvolu za senzore.
@@ -184,7 +188,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         document.body.className = `player in-game ${state.online ? 'online' : ''}`;
         return undefined;
       }
-      return show(html + readyBar(), 'in-game');
+      return show(html + readyBar() + skipButton(), 'in-game');
     }
     return show(renderFinal(me));
   }
@@ -341,6 +345,20 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (lastSfx == null) { lastSfx = newest; return; } // stari zvuci od pre ulaska — preskoči
     for (const s of list) if (s.seq > lastSfx) play(s.kind, s.opts);
     lastSfx = Math.max(lastSfx, newest);
+  }
+
+  // --- ⏭ preskakanje igre (samo prvi igrač) ----------------------------------
+  function skipButton() {
+    if (state.vip !== id) return '';
+    if (local.skipAsk && local.skipAsk === state.game?.nonce) {
+      return `
+        <div class="skip-confirm">
+          <span>Preskočiti ovu igru?</span>
+          <button class="btn primary" data-action="skip">⏭ Da</button>
+          <button class="btn" data-action="skip-no">Ne</button>
+        </div>`;
+    }
+    return '<button class="skip-btn" data-action="skip-ask" aria-label="Preskoči igru">⏭</button>';
   }
 
   // --- „Spreman“ pre svake igre --------------------------------------------

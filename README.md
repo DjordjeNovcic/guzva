@@ -7,6 +7,8 @@ Party igre za društvo. Igraju se na dva načina:
 
 ## Šta radi
 
+**⏭ Preskoči igru**: prvi igrač (dugme ⏭ u ćošku telefona, uz potvrdu) ili glavni ekran može da preskoči igru koja traje. Poeni osvojeni do tada ostaju, a žurka ide dalje.
+
 **Spreman ✋**: pre svake igre, dok se čitaju pravila, svako stisne „Spreman“ na telefonu. Igra kreće tek kad su svi spremni, a na TV-u se vidi ko još čeka. Prvi igrač može da je pokrene i ranije („Kreni bez čekanja“). (`?autoready` preskače čekanje; koristi se u probama.)
 
 **Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **✅ Sve** / **🎲 Nasumično 5** / **⚡ Samo blic** (kratke igre), a igre idu jedna za drugom **nasumičnim redom**. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i ukupni poeni, a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)

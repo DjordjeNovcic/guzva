@@ -138,6 +138,13 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     broadcast();
   }
 
+  // Preskoči igru koja traje: poeni do sada ostaju, žurka ide dalje.
+  function skipGame() {
+    if (state.phase !== 'game') return;
+    ctx.clearTimers();
+    finish();
+  }
+
   function nextGame() {
     if (state.phase !== 'final' || !state.party || state.party.done) return;
     state.party.index += 1;
@@ -232,6 +239,9 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       case 'next':
         if (from === state.vip) nextGame();
         return;
+      case 'skip':
+        if (from === state.vip) skipGame();
+        return;
       case 'ready':
         if (player) markReady(from);
         return;
@@ -278,6 +288,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'start') startParty();
     if (action === 'next') nextGame();
+    if (action === 'skip') skipGame();
     if (action === 'go') openGate();
     if (action === 'music') { setMusicMuted(!musicMuted()); render(); }
     if (action === 'pick') pickGame(event.target.closest('[data-game]')?.dataset.game);
@@ -322,7 +333,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   // --- prikaz ---------------------------------------------------------------
   function boardHtml() {
     if (state.phase === 'lobby') return renderLobby();
-    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx) + readyStrip();
+    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx) + readyStrip() + (online ? '' : '<button class="btn skip-tv" data-action="skip">⏭ Preskoči igru</button>');
     return renderFinal();
   }
 

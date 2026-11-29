@@ -87,7 +87,9 @@ Party igre za društvo. Igraju se na dva načina:
 
 ## Online soba (bez TV-a)
 
-- 🎙️ **Glas:** u online sobi su dva dugmeta: **🎙️ Glas** (mikrofon i zvuk drugih zajedno) i **🎵 Muzika**. Čujete se u sobi, dok se čitaju pravila (do „Spreman“) i između igara. Dok igra traje, tišina. Ako veza pukne, telefoni se sami ponovo povežu. Kad uključiš glas, muzika u sobi se sama utiša, a kad ga isključiš, vrati se. Zvuk ide direktno sa telefona na telefon (WebRTC), a glavni ekran samo prosleđuje kratko „upoznavanje“ telefona. Bez relejnog (TURN) servera, na nekim mobilnim mrežama veza između dva telefona možda neće uspeti.
+- 🎙️ **Glas:** u online sobi su dva dugmeta: **🎙️ Glas** (mikrofon i zvuk drugih zajedno) i **🎵 Muzika**. Čujete se u sobi, dok se čitaju pravila (do „Spreman“) i između igara. Dok igra traje, tišina. Ako veza pukne, telefoni se sami ponovo povežu. Pored glasa se vidi za svakog da li ste povezani (✅ / ⏳ / ❌).
+  - **📡 Preko servera:** telefoni na različitim mrežama, a naročito na mobilnim podacima, često ne mogu da se povežu direktno. Ako direktna veza ne proradi za 5 sekundi, glas sam pređe na našu Firebase bazu. Zvuk se seče na komade od 0,4 s, sažima na kvalitet telefonskog razgovora (8 kHz, 4 KB u sekundi) i šalje samo dok neko priča. Kasni oko pola sekunde do sekunde. Dok se čuje neko drugi, tvoj telefon ne šalje, da se zvuk iz zvučnika ne bi vraćao kao eho, pa je malo kao voki-toki. Troši besplatnu količinu Firebase-a (10 GB mesečno), što je desetine sati pričanja.
+  - Ako se nekad doda pravi relej (TURN, npr. besplatni [Metered Open Relay](https://www.metered.ca/tools/openrelay/)), upisuje se u `js/turn-config.js`, a direktne veze tada uspevaju i preko mobilnih mreža.
 
 - Na početnoj klikni **🌍 Online soba**, upiši ime, pa **📤 Pozovi društvo** pošalje link (ili kopira link na računaru).
 - Ostali uđu preko linka ili šifre.
@@ -148,6 +150,7 @@ node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba be
 node tests/words.cjs http://localhost:4180 [folder-za-slike]   # Najduža reč: najduža moguća, kraća, izmišljena reč
 node tests/social.cjs all http://localhost:4180 [folder-za-slike] # Lažov, Crna ovca, Najbliži, Ko bi pre?, Uljez, Memorija, Nacrtaj!
 node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Zaustavi u okviru, Kamen-papir-makaze, Krtica, Šibice, Veća ili manja
+node tests/voice-relay.cjs http://localhost:4180               # Glas preko servera (treba emulator)
 node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, čuju se uz pravila, tišina u igri, dugmad
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
@@ -174,6 +177,8 @@ index.html          jedna stranica, sama prepozna da li je glavni ekran ili tele
 js/main.js          početna stranica i usmeravanje (?host / ?online / ?room=ABCD)
 js/sound.js         zvučni efekti i muzika
 js/voice.js         🎙️ glas u online sobi (WebRTC)
+js/voice-relay.js   📡 glas preko servera kad direktna veza ne uspe
+js/turn-config.js   relej (TURN), ako se ikad podesi
 js/net.js           mrežni sloj: Firebase ili lokalni (isti interfejs)
 js/firebase-config.js  ovde ide Firebase config
 js/host.js          glavni ekran: soba, igrači, poeni, kraj igre, zvuk

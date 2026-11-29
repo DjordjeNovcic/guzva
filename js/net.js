@@ -57,6 +57,10 @@ function localTransport(room, selfId) {
     send(type, payload = {}, to) {
       channel.postMessage({ type, payload, from: selfId, to });
     },
+    // Poruka direktno drugom telefonu (glas preko baze), mimo glavnog ekrana.
+    sendPeer(to, type, payload = {}) {
+      channel.postMessage({ type, payload, from: selfId, to });
+    },
     on(handler) {
       handlers.add(handler);
       return () => handlers.delete(handler);
@@ -153,9 +157,17 @@ function firebaseTransport(room, selfId) {
     else pending.push(run);
   }
 
+  // Poruka direktno u sanduče drugog telefona (glas preko baze), mimo glavnog ekrana.
+  function sendPeer(to, type, payload = {}) {
+    const run = () => api.db.push(api.at(`inbox/${to}`), JSON.stringify({ type, payload, from: selfId, to }));
+    if (api) run();
+    else pending.push(run);
+  }
+
   return {
     kind: 'firebase',
     send,
+    sendPeer,
     on(handler) {
       handlers.add(handler);
       return () => handlers.delete(handler);

@@ -39,6 +39,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   };
 
   net.on(({ type, payload, from }) => {
+    if (type === 'aud') { if (from && from !== 'host') voice?.onRelay(from, payload); return; }
     if (from !== 'host') return;
     if (type === 'state') {
       state = payload;
@@ -57,6 +58,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         voice ??= createVoice({
           myId: id,
           send: (msg) => net.send('rtc', msg),
+          sendPeer: (to, data) => net.sendPeer?.(to, 'aud', data),
           onChange: () => { if (talkTime()) render(); },
         });
         voice.sync(state.voice, talkTime());
@@ -377,8 +379,16 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const on = voice.enabled;
     const others = (state.voice ?? []).filter((pid) => pid !== id);
     const linked = others.filter((pid) => voice.connected(pid)).length;
-    let note = 'Uključi da se čujete u sobi i između igara.';
+    let note = 'Uključi da se čujete u sobi i između igara. Glas mora da uključi svako ko želi da priča.';
     if (on) note = others.length ? `Čuješ ${linked}/${others.length} · tokom igre je tišina 🤫` : 'Čekamo da još neko uključi glas…';
+    // Ko je uključio glas i da li smo povezani — da se vidi gde zapinje.
+    const LABEL = { connected: '✅', relay: '📡', failed: '❌', disconnected: '⚠️', closed: '❌' };
+    const people = on && others.length ? `<div class="voice-people">${others.map((pid) => {
+      const p = state.players.find((x) => x.id === pid);
+      const st = voice.state(pid);
+      return `<span>${p?.avatar ?? ''} ${esc(p?.name ?? '')} ${LABEL[st] ?? '⏳'}</span>`;
+    }).join('')}</div>` : '';
+    if (on && others.some((pid) => voice.state(pid) === 'relay')) note += ' · 📡 = preko servera (malo kasni)';
     return `
       <div class="voice-bar ${compact ? 'compact' : ''}">
         <button class="toggle ${on ? 'on' : ''}" data-action="voice" aria-pressed="${on}">
@@ -387,7 +397,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         <button class="toggle ${musicMuted() ? '' : 'on'}" data-action="music" aria-pressed="${!musicMuted()}">
           <span>${musicMuted() ? '🔇' : '🎵'}</span> Muzika <b>${musicMuted() ? 'isključena' : 'uključena'}</b>
         </button>
-        ${compact ? '' : `<span class="muted small">${note}</span>`}
+        ${compact ? '' : `${people}<span class="muted small">${note}</span>`}
         ${voice.error ? `<p class="error small">${esc(voice.error)}</p>` : ''}
       </div>`;
   }

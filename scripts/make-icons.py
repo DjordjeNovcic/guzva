@@ -3,9 +3,9 @@
 from PIL import Image, ImageDraw, ImageFont
 
 BG = (255, 210, 63)   # žuta iz teme „stiker“
-INK = (27, 19, 64)
+INK = (59, 26, 156)
 TEXT = (255, 255, 255)
-ACCENT = (255, 61, 127)
+ACCENT = (255, 201, 40)
 HOT = (255, 79, 139)
 FONT = '/usr/share/fonts/opentype/inter/Inter-Black.otf'
 
@@ -14,10 +14,21 @@ def draw(size, scale=1.0, rounded=True):
     big = 1024
     img = Image.new('RGBA', (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    # gradijent iz teme „kviz-šou“: ljubičasta → roze
+    grad = Image.new('RGBA', (big, big))
+    gp = grad.load()
+    A, B = (90, 43, 224), (232, 80, 122)
+    for y in range(big):
+        for x in range(big):
+            t = (x * 0.35 + y * 0.65) / big
+            gp[x, y] = tuple(int(A[i] + (B[i] - A[i]) * t) for i in range(3)) + (255,)
+    mask = Image.new('L', (big, big), 0)
+    md = ImageDraw.Draw(mask)
     if rounded:
-        d.rounded_rectangle([0, 0, big, big], radius=220, fill=BG)
+        md.rounded_rectangle([0, 0, big, big], radius=220, fill=255)
     else:
-        d.rectangle([0, 0, big, big], fill=BG)
+        md.rectangle([0, 0, big, big], fill=255)
+    img.paste(grad, (0, 0), mask)
     # Logo na posebnom sloju da može da se nakrivi kao na sajtu.
     layer = Image.new('RGBA', (big, big), (0, 0, 0, 0))
     ld = ImageDraw.Draw(layer)

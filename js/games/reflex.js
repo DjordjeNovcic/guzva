@@ -4,26 +4,33 @@
 // Vreme reakcije meri SAM telefon (od trenutka kad je prikazao signal), pa kašnjenje mreže
 // ne utiče na rezultat.
 import { esc } from '../ui.js';
+import { L } from '../i18n.js';
 
 export const meta = {
   id: 'reflex',
-  name: 'Refleks',
+  get name() { return L('Refleks', 'Reflex'); },
   emoji: '⚡',
   blitz: true,
-  rules: 'Kad telefon pozeleni i piše <b>SAD!</b> — tapni što brže. Tapneš pre toga ili na lažni signal? <b>−1 poen</b>.',
+  get rules() {
+    return L(
+      'Kad telefon pozeleni i piše <b>SAD!</b> — tapni što brže. Tapneš pre toga ili na lažni signal? <b>−1 poen</b>.',
+      'When your phone turns green and says <b>NOW!</b> — tap as fast as you can. Tap too early or on a fake signal? <b>−1 point</b>.',
+    );
+  },
 };
 
 const ROUNDS = 5;
 const POINTS = [3, 2, 1];
-const GO = { word: 'SAD!', color: 'green' };
-const FAKES = [
-  { word: 'PUŽ!', color: 'orange' },
-  { word: 'SAT!', color: 'blue' },
-  { word: 'SAN!', color: 'purple' },
-  { word: 'SAĐ!', color: 'pink' },
-  { word: 'SAD?', color: 'yellow' },
+// Reči se biraju na jeziku sobe u trenutku igre (glavni ekran ih šalje telefonima).
+const GO = () => ({ word: L('SAD!', 'NOW!'), color: 'green' });
+const FAKES = () => [
+  { word: L('PUŽ!', 'WOW!'), color: 'orange' },
+  { word: L('SAT!', 'NEW!'), color: 'blue' },
+  { word: L('SAN!', 'MOW!'), color: 'purple' },
+  { word: L('SAĐ!', 'NOR!'), color: 'pink' },
+  { word: L('SAD?', 'NOW?'), color: 'yellow' },
 ];
-const TRAP = { word: 'STOJ!', color: 'green' }; // zeleno, ali nije signal 😈
+const TRAP = () => ({ word: L('STOJ!', 'STOP!'), color: 'green' }); // zeleno, ali nije signal 😈
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -31,8 +38,8 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // Što kasnija runda, to više zamki.
 function planFakes(round) {
   const count = [0, 0, 1, 1 + Math.round(Math.random()), 2, 2][round] ?? 2;
-  const fakes = Array.from({ length: count }, () => pick(FAKES));
-  if (round === ROUNDS) fakes.splice(Math.floor(Math.random() * (fakes.length + 1)), 0, TRAP);
+  const fakes = Array.from({ length: count }, () => pick(FAKES()));
+  if (round === ROUNDS) fakes.splice(Math.floor(Math.random() * (fakes.length + 1)), 0, TRAP());
   return fakes;
 }
 
@@ -85,7 +92,7 @@ function nextRound(ctx) {
   }
   t += rand(1200, 3200);
   ctx.after(t, () => {
-    setSignal(ctx, 'go', GO);
+    setSignal(ctx, 'go', GO());
     ctx.sound('go');
     ctx.after(3000, () => endRound(ctx, g.round));
   });
@@ -100,7 +107,7 @@ export function onMessage(ctx, from, type, payload) {
   if (payload.saw === 'go' && g.step === 'go') {
     g.taps[from] = Math.max(0, Math.round(Number(payload.ms) || 0));
   } else {
-    g.out[from] = payload.saw === 'fake' ? (payload.word || 'lažnjak') : 'prerano';
+    g.out[from] = payload.saw === 'fake' ? (payload.word || L('lažnjak', 'a fake')) : 'prerano';
     ctx.sound('out');
   }
 
@@ -144,18 +151,18 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">Gledaj u svoj telefon · ${g.rounds} rundi · zamke su sve gore 😈</p>
+        <p class="muted">${L(`Gledaj u svoj telefon · ${g.rounds} rundi · zamke su sve gore 😈`, `Watch your phone · ${g.rounds} rounds · the traps get nastier 😈`)}</p>
       </section>`;
   }
 
-  const roundLabel = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  const roundLabel = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
 
   if (g.step === 'result') {
     const rows = g.result.map((r, i) => {
       const p = ctx.player(r.id);
       const what = r.out
-        ? `<span class="bad">🙈 ${r.out === 'prerano' ? 'prerano' : `pao na „${esc(r.out)}“`}</span>`
-        : r.miss ? '<span class="muted">💤 nije tapnuo</span>' : `<span class="ms">${r.ms} ms</span>`;
+        ? `<span class="bad">🙈 ${r.out === 'prerano' ? L('prerano', 'too early') : L(`pao na „${esc(r.out)}“`, `fell for “${esc(r.out)}”`)}</span>`
+        : r.miss ? `<span class="muted">💤 ${L('nije tapnuo', 'no tap')}</span>` : `<span class="ms">${r.ms} ms</span>`;
       const pts = r.pts > 0 ? `+${r.pts}` : String(r.pts);
       return `
         <li class="result-row ${r.out ? 'is-out' : ''}" style="--i:${i}">
@@ -214,22 +221,22 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        <p class="muted">Ceo ekran je dugme. Spremi palac!</p>
+        <p class="muted">${L('Ceo ekran je dugme. Spremi palac!', 'The whole screen is a button. Thumbs ready!')}</p>
       </section>`;
   }
 
   if (g.step === 'result') {
     const r = g.result.find((x) => x.id === id);
     const place = g.result.filter((x) => x.ms != null).findIndex((x) => x.id === id) + 1;
-    let big = '💤'; let line = 'Nisi tapnuo';
-    if (r?.out) { big = '🙈'; line = r.out === 'prerano' ? 'Prerano!' : `Pao si na „${esc(r.out)}“`; }
+    let big = '💤'; let line = L('Nisi tapnuo', 'You didn’t tap');
+    if (r?.out) { big = '🙈'; line = r.out === 'prerano' ? L('Prerano!', 'Too early!') : L(`Pao si na „${esc(r.out)}“`, `You fell for “${esc(r.out)}”`); }
     else if (r?.ms != null) { big = ['🥇', '🥈', '🥉'][place - 1] ?? '👍'; line = `${r.ms} ms`; }
     const pts = r ? (r.pts > 0 ? `+${r.pts}` : String(r.pts)) : '0';
     return `
       <section class="tap-zone result">
         <div class="huge">${big}</div>
         <h2>${line}</h2>
-        <p class="pts-big">${pts} ${Math.abs(r?.pts ?? 0) === 1 ? 'poen' : 'poena'}</p>
+        <p class="pts-big">${pts} ${Math.abs(r?.pts ?? 0) === 1 ? L('poen', 'point') : L('poena', 'points')}</p>
       </section>`;
   }
 
@@ -241,8 +248,8 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone done out">
         <div class="huge">🙈</div>
-        <h2>${(confirmedOut ?? mine.out) === 'prerano' ? 'Prerano!' : 'Pao si na zamku!'}</h2>
-        <p>−1 poen. Čekaj sledeću rundu.</p>
+        <h2>${(confirmedOut ?? mine.out) === 'prerano' ? L('Prerano!', 'Too early!') : L('Pao si na zamku!', 'You fell for a trap!')}</h2>
+        <p>${L('−1 poen. Čekaj sledeću rundu.', '−1 point. Wait for the next round.')}</p>
       </section>`;
   }
   if (confirmedMs != null || mine?.ms != null) {
@@ -250,7 +257,7 @@ export function renderPlayer(pc) {
       <section class="tap-zone done ok">
         <div class="huge">✅</div>
         <h2>${confirmedMs ?? mine.ms} ms</h2>
-        <p>Čekamo ostale…</p>
+        <p>${L('Čekamo ostale…', 'Waiting for the others…')}</p>
       </section>`;
   }
 
@@ -264,8 +271,8 @@ export function renderPlayer(pc) {
   }
   return `
     <section class="tap-zone signal-${sig.kind} color-${sig.color ?? 'none'}">
-      <div class="round-label">Runda ${g.round}/${g.rounds}</div>
-      <div class="tap-word">${sig.kind === 'wait' ? 'Čekaj…' : esc(sig.word)}</div>
+      <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+      <div class="tap-word">${sig.kind === 'wait' ? L('Čekaj…', 'Wait…') : esc(sig.word)}</div>
     </section>`;
 }
 

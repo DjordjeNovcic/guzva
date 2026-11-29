@@ -3,14 +3,20 @@
 // Svaka runda je duža, a u poslednjoj su simboli namerno slični (zamke 😈).
 // Poeni: po jedan za svaki simbol na pravom mestu, ceo niz tačno još +2.
 import { esc, shuffle } from '../ui.js';
+import { L } from '../i18n.js';
 import { P, intro, introPhone, startTimer, stopTimer, timerHost, timerPhone } from './common.js';
 
 export const meta = {
   id: 'memory',
-  name: 'Memorija',
+  get name() { return L('Memorija', 'Memory'); },
   emoji: '🧠',
   blitz: true,
-  rules: 'Zapamti <b>niz simbola</b> sa table, pa ga ponovi na telefonu. Poen po simbolu na pravom mestu, ceo niz tačno <b>+2</b>.',
+  get rules() {
+    return L(
+      'Zapamti <b>niz simbola</b> sa table, pa ga ponovi na telefonu. Poen po simbolu na pravom mestu, ceo niz tačno <b>+2</b>.',
+      'Memorise the <b>sequence of symbols</b> on the board, then repeat it on your phone. A point per symbol in the right spot, whole sequence right <b>+2</b>.',
+    );
+  },
 };
 
 const LENGTHS = [4, 5, 6, 7, 7];
@@ -91,18 +97,18 @@ const strip = (seq, cls = '') => `<div class="sym-row ${cls}">${seq.map((s) => `
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, `${g.rounds} runde · nizovi od ${LENGTHS[0]} do ${LENGTHS[LENGTHS.length - 1]} simbola · poslednja runda ima zamke`);
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}${g.trap ? ' · 😈 zamke' : ''}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · nizovi od ${LENGTHS[0]} do ${LENGTHS[LENGTHS.length - 1]} simbola · poslednja runda ima zamke`, `${g.rounds} rounds · sequences of ${LENGTHS[0]} to ${LENGTHS[LENGTHS.length - 1]} symbols · the last round has traps`));
+  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}${g.trap ? L(' · 😈 zamke', ' · 😈 traps') : ''}</div>`;
   if (g.step === 'show') {
-    return `<section class="talk-live">${label}<h1>Zapamti!</h1>${strip(g.show, 'big')}</section>`;
+    return `<section class="talk-live">${label}<h1>${L('Zapamti!', 'Remember!')}</h1>${strip(g.show, 'big')}</section>`;
   }
   if (g.step === 'answer') {
     return `
       <section class="talk-live">${label}
-        <h1>Ponovi na telefonu 🧠</h1>
+        <h1>${L('Ponovi na telefonu 🧠', 'Repeat it on your phone 🧠')}</h1>
         ${strip(Array(g.length).fill('❔'), 'big')}
         ${timerHost(g)}
-        <p class="muted">Poslalo: ${Object.keys(g.answers).length}/${g.ids.length}</p>
+        <p class="muted">${L('Poslalo', 'Sent')}: ${Object.keys(g.answers).length}/${g.ids.length}</p>
       </section>`;
   }
   return `
@@ -111,7 +117,7 @@ export function renderHost(ctx) {
       <ol class="results">${g.result.map((r, i) => `
         <li class="result-row" style="--i:${i}">
           <span class="place">${i + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
-          <span class="name">${esc(P(players, r.id)?.name ?? '')} ${r.perfect ? '<span class="tag-pill lion">🧠 savršeno</span>' : ''}</span>
+          <span class="name">${esc(P(players, r.id)?.name ?? '')} ${r.perfect ? `<span class="tag-pill lion">🧠 ${L('savršeno', 'perfect')}</span>` : ''}</span>
           <span class="ms seq-small">${r.seq.map((s, k) => `<span class="${s === g.show[k] ? 'ok' : 'bad'}">${s}</span>`).join('') || '—'}</span>
           <span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span>
         </li>`).join('')}</ol>
@@ -121,23 +127,23 @@ export function renderHost(ctx) {
 export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
-  if (g.step === 'intro') return introPhone(meta, 'Gledaj tablu dok se niz prikazuje!');
+  if (g.step === 'intro') return introPhone(meta, L('Gledaj tablu dok se niz prikazuje!', 'Watch the board while the sequence shows!'));
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.seq = []; local.sent = false; }
   if (g.step === 'show') {
-    return `<section class="tap-zone intro"><div class="huge">👀</div><h2>Gledaj tablu i pamti!</h2><p class="muted">${g.trap ? 'Pažljivo — simboli su slični 😈' : ''}</p></section>`;
+    return `<section class="tap-zone intro"><div class="huge">👀</div><h2>${L('Gledaj tablu i pamti!', 'Watch the board and remember!')}</h2><p class="muted">${g.trap ? L('Pažljivo — simboli su slični 😈', 'Careful — the symbols look alike 😈') : ''}</p></section>`;
   }
   if (g.step === 'answer') {
     if (g.answers?.[id] || local.sent) {
-      return `<section class="tap-zone intro"><div class="huge">🤞</div>${strip(g.answers?.[id] ?? local.seq)}<p class="muted">Čekamo ostale…</p>${timerPhone(g, local)}</section>`;
+      return `<section class="tap-zone intro"><div class="huge">🤞</div>${strip(g.answers?.[id] ?? local.seq)}<p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}</section>`;
     }
     return `
       <section class="tap-zone talk-phone">
-        <h2>Ponovi niz (${local.seq.length}/${g.length})</h2>
+        <h2>${L('Ponovi niz', 'Repeat it')} (${local.seq.length}/${g.length})</h2>
         ${timerPhone(g, local)}
         <div class="sym-row slots">${Array.from({ length: g.length }, (_, i) => `<span class="sym">${local.seq[i] ?? '·'}</span>`).join('')}</div>
         <div class="sym-pad">${g.pool.map((s) => `<button class="sym-btn" data-g="sym" data-v="${s}">${s}</button>`).join('')}</div>
-        <div class="word-actions"><button class="btn" data-g="back">⌫</button><button class="btn" data-g="clear">✖</button><button class="btn primary" data-g="send" ${local.seq.length === g.length ? '' : 'disabled'}>Pošalji</button></div>
+        <div class="word-actions"><button class="btn" data-g="back">⌫</button><button class="btn" data-g="clear">✖</button><button class="btn primary" data-g="send" ${local.seq.length === g.length ? '' : 'disabled'}>${L('Pošalji', 'Send')}</button></div>
       </section>`;
   }
   const r = g.result.find((x) => x.id === id);
@@ -145,7 +151,7 @@ export function renderPlayer(pc) {
     <section class="tap-zone result">
       <div class="huge">${r?.perfect ? '🧠' : r?.hits ? '🙂' : '🫠'}</div>
       ${strip(g.show)}
-      <h2>${r ? `${r.hits}/${g.show.length} na pravom mestu` : 'Nisi poslao/la'}</h2>
+      <h2>${r ? L(`${r.hits}/${g.show.length} na pravom mestu`, `${r.hits}/${g.show.length} in the right spot`) : L('Nisi poslao/la', 'You didn\'t send one')}</h2>
       <p class="pts-big">+${r?.pts ?? 0}</p>
     </section>`;
 }

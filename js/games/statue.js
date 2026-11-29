@@ -5,32 +5,53 @@
 //
 // Senzor: devicemotion (promena ubrzanja + rotacija). Bez senzora: drži prst mirno na tački.
 import { esc, shuffle } from '../ui.js';
+import { L, byLang } from '../i18n.js';
 
 export const meta = {
   id: 'statue',
-  name: 'Statua',
+  get name() { return L('Statua', 'Statue'); },
   emoji: '🗿',
-  rules: 'Na telefonu je čaša vode — <b>ne prospi je</b>. Svaki pokret telefona prosipa. TV izdaje zadatke, a ko ispadne, sme da zasmejava ostale. Poslednji koji stoji pobeđuje.',
+  get rules() {
+    return L('Na telefonu je čaša vode — <b>ne prospi je</b>. Svaki pokret telefona prosipa. TV izdaje zadatke, a ko ispadne, sme da zasmejava ostale. Poslednji koji stoji pobeđuje.',
+      'Your phone holds a glass of water — <b>don’t spill it</b>. Every movement spills some. The TV gives out tasks, and anyone who’s out may try to make the others laugh. Last one standing wins.');
+  },
 };
 
 const ROUNDS = 3;
 const MAX_ROUND = 45000; // ms
 const SURVIVOR_BONUS = 2;
-const COMMANDS = [
-  'Podigni jednu nogu 🦩',
-  'Zatvori oči 🙈',
-  'Polako čučni… pa ustani 🐢',
-  'Gledaj nekog u oči i ne smej se 👀',
-  'Reci „šuškava šušketara“ tri puta 🗣️',
-  'Napravi facu kao da si zagrizao/la limun 🍋',
-  'Stani na prste 🩰',
-  'Otpevaj refren bilo koje pesme 🎤',
-  'Polako se okreni oko sebe 🔄',
-  'Mahni slobodnom rukom — telefon NE mrda 👋',
-  'Duboko udahni… i izdahni 🌬️',
-  'Nasmej se najširim osmehom 😁',
-  'Skoči! …šalim se, NE SKAČI 😈',
-];
+const COMMANDS = () => byLang({
+  sr: [
+    'Podigni jednu nogu 🦩',
+    'Zatvori oči 🙈',
+    'Polako čučni… pa ustani 🐢',
+    'Gledaj nekog u oči i ne smej se 👀',
+    'Reci „šuškava šušketara“ tri puta 🗣️',
+    'Napravi facu kao da si zagrizao/la limun 🍋',
+    'Stani na prste 🩰',
+    'Otpevaj refren bilo koje pesme 🎤',
+    'Polako se okreni oko sebe 🔄',
+    'Mahni slobodnom rukom — telefon NE mrda 👋',
+    'Duboko udahni… i izdahni 🌬️',
+    'Nasmej se najširim osmehom 😁',
+    'Skoči! …šalim se, NE SKAČI 😈',
+  ],
+  en: [
+    'Lift one leg 🦩',
+    'Close your eyes 🙈',
+    'Slowly squat… and stand back up 🐢',
+    'Look someone in the eye and don’t laugh 👀',
+    'Say “red lorry, yellow lorry” three times 🗣️',
+    'Pull a face like you just bit a lemon 🍋',
+    'Stand on your tiptoes 🩰',
+    'Sing the chorus of any song 🎤',
+    'Slowly turn all the way around 🔄',
+    'Wave your free hand — the phone does NOT move 👋',
+    'Breathe in deeply… and out 🌬️',
+    'Give your biggest, widest smile 😁',
+    'Jump! …just kidding, DON’T JUMP 😈',
+  ],
+});
 
 // ---------------------------------------------------------------------------
 // Glavni ekran
@@ -76,7 +97,7 @@ function live(ctx, round) {
   ctx.broadcast();
 
   // Zadaci sa TV-a: prvi posle 3 s, pa na svakih 6 s.
-  const commands = shuffle(COMMANDS);
+  const commands = shuffle(COMMANDS());
   let t = 3000;
   commands.forEach((text, i) => {
     if (t > MAX_ROUND - 2000) return;
@@ -169,19 +190,19 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.rounds} runde · do ${MAX_ROUND / 1000} s · igra se pomeranjem telefona (senzori) 📱</p>
+        <p class="muted">${L(`${g.rounds} runde · do ${MAX_ROUND / 1000} s · igra se pomeranjem telefona (senzori) 📱`, `${g.rounds} rounds · up to ${MAX_ROUND / 1000} s · played by moving your phone (sensors) 📱`)}</p>
       </section>`;
   }
 
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
 
   if (g.step === 'ready') {
     return `
       <section class="statue-live">
         ${label}
         <div class="huge">🗿</div>
-        <h1>Uzmi telefon u ruku…</h1>
-        <p class="rules">Drži ga ispred sebe. Od sad — ni mrd!</p>
+        <h1>${L('Uzmi telefon u ruku…', 'Pick up your phone…')}</h1>
+        <p class="rules">${L('Drži ga ispred sebe. Od sad — ni mrd!', 'Hold it out in front of you. From now on — freeze!')}</p>
       </section>`;
   }
 
@@ -193,7 +214,7 @@ export function renderHost(ctx) {
           <span class="place">${i + 1}</span>
           <span class="avatar">${p?.avatar ?? '❔'}</span>
           <span class="name">${esc(p?.name ?? '?')}</span>
-          <span class="${r.survived ? 'ms' : 'bad'}">${r.survived ? '🗿 izdržao/la do kraja' : '💦 prosuo/la'}</span>
+          <span class="${r.survived ? 'ms' : 'bad'}">${r.survived ? L('🗿 izdržao/la do kraja', '🗿 lasted to the end') : L('💦 prosuo/la', '💦 spilled')}</span>
           <span class="pts ${r.pts > 0 ? 'plus' : ''}">+${r.pts}</span>
         </li>`;
     }).join('');
@@ -201,7 +222,7 @@ export function renderHost(ctx) {
     return `
       <section class="game-result">
         ${label}
-        <h1 class="pop-title">${statues.length === 1 ? `🗿 Statua runde: ${statues[0]?.avatar} <b>${esc(statues[0]?.name ?? '')}</b>` : statues.length ? `🗿 Izdržali: <b>${statues.length}</b>` : 'Svi su prosuli 💦'}</h1>
+        <h1 class="pop-title">${statues.length === 1 ? L(`🗿 Statua runde: ${statues[0]?.avatar} <b>${esc(statues[0]?.name ?? '')}</b>`, `🗿 Statue of the round: ${statues[0]?.avatar} <b>${esc(statues[0]?.name ?? '')}</b>`) : statues.length ? L(`🗿 Izdržali: <b>${statues.length}</b>`, `🗿 Still standing: <b>${statues.length}</b>`) : L('Svi su prosuli 💦', 'Everyone spilled 💦')}</h1>
         <ol class="results">${rows}</ol>
       </section>`;
   }
@@ -214,15 +235,15 @@ export function renderHost(ctx) {
         ${cup(out ? 0 : g.levels[id] ?? 100)}
         <span class="avatar">${p?.avatar ?? '❔'}</span>
         <span class="name">${esc(p?.name ?? '?')}</span>
-        ${out ? `<span class="bad">💦 ${g.out.indexOf(id) + 1}. ispao/la</span>` : ''}
+        ${out ? `<span class="bad">💦 ${L(`${g.out.indexOf(id) + 1}. ispao/la`, `out #${g.out.indexOf(id) + 1}`)}</span>` : ''}
       </div>`;
   }).join('');
 
   return `
     <section class="statue-live">
       ${label}
-      <div class="command ${g.command ? 'show' : ''}" ${g.command ? `data-seq="${g.command.seq}"` : ''}>${g.command ? esc(g.command.text) : 'Ni mrd… 🤫'}</div>
-      ${g.out.length ? '<p class="muted">Ko je ispao: zasmejavaj ostale! 🤡</p>' : ''}
+      <div class="command ${g.command ? 'show' : ''}" ${g.command ? `data-seq="${g.command.seq}"` : ''}>${g.command ? esc(g.command.text) : L('Ni mrd… 🤫', 'Freeze… 🤫')}</div>
+      ${g.out.length ? `<p class="muted">${L('Ko je ispao: zasmejavaj ostale! 🤡', 'If you’re out: make the others laugh! 🤡')}</p>` : ''}
       <div class="statue-grid">${cards}</div>
     </section>`;
 }
@@ -353,8 +374,8 @@ function checkSensor(pc) {
 }
 
 const noSensorText = () => (motion.needsPermission && !motion.granted
-  ? '<button class="btn primary big" data-statue="perm">🔓 Uključi senzore</button><p class="muted small">Na računaru Statua ne radi — tad samo gledaš 🍿</p>'
-  : '<p class="muted">Ovaj uređaj nema senzore pokreta — Statuu igraš samo sa telefona. Ovu igru gledaš 🍿</p>');
+  ? `<button class="btn primary big" data-statue="perm">🔓 ${L('Uključi senzore', 'Turn on motion sensors')}</button><p class="muted small">${L('Na računaru Statua ne radi — tad samo gledaš 🍿', 'Statue doesn’t work on a computer — there you just watch 🍿')}</p>`
+  : `<p class="muted">${L('Ovaj uređaj nema senzore pokreta — Statuu igraš samo sa telefona. Ovu igru gledaš 🍿', 'This device has no motion sensors — Statue is phone-only. You’re watching this one 🍿')}</p>`);
 
 export function renderPlayer(pc) {
   listen();
@@ -378,7 +399,7 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        ${motion.ok ? '<p class="muted">Senzori rade ✅ Drži telefon ispred sebe.</p>' : noSensorText()}
+        ${motion.ok ? `<p class="muted">${L('Senzori rade ✅ Drži telefon ispred sebe.', 'Sensors working ✅ Hold your phone out in front of you.')}</p>` : noSensorText()}
       </section>`;
   }
 
@@ -388,30 +409,30 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone result">
         <div class="huge">${r?.survived ? '🗿' : r ? '💦' : '🍿'}</div>
-        <h2>${r ? (r.survived ? 'Izdržao/la si!' : `${place}. mesto`) : 'Gledao/la si'}</h2>
+        <h2>${r ? (r.survived ? L('Izdržao/la si!', 'You held still!') : L(`${place}. mesto`, `Place #${place}`)) : L('Gledao/la si', 'You watched')}</h2>
         ${r ? `<p class="pts-big">+${r.pts}</p>` : ''}
       </section>`;
   }
 
   if (!g.ids.includes(id)) {
-    return `<section class="tap-zone intro"><div class="huge">🤡</div><h2>Zasmejavaj ostale!</h2>${motion.ok ? '<p class="muted">Igraš od sledeće runde</p>' : noSensorText()}</section>`;
+    return `<section class="tap-zone intro"><div class="huge">🤡</div><h2>${L('Zasmejavaj ostale!', 'Make the others laugh!')}</h2>${motion.ok ? `<p class="muted">${L('Igraš od sledeće runde', 'You play from next round')}</p>` : noSensorText()}</section>`;
   }
 
   if (g.out.includes(id) || local.spilled) {
     return `
       <section class="tap-zone done out">
         <div class="huge">💦</div>
-        <h2>Prosuo/la si!</h2>
-        <p><b>Sad zasmejavaj ostale 🤡</b></p>
+        <h2>${L('Prosuo/la si!', 'You spilled it!')}</h2>
+        <p><b>${L('Sad zasmejavaj ostale 🤡', 'Now make the others laugh 🤡')}</b></p>
       </section>`;
   }
 
   if (g.step === 'ready') {
     return `
       <section class="tap-zone statue-phone ready">
-        <div class="round-label">Runda ${g.round}/${g.rounds}</div>
+        <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
         ${cup(100, true)}
-        <h2>Drži telefon ispred sebe — mirno</h2>
+        <h2>${L('Drži telefon ispred sebe — mirno', 'Hold your phone out in front of you — steady')}</h2>
         ${motion.ok ? '' : noSensorText()}
       </section>`;
   }
@@ -421,11 +442,11 @@ export function renderPlayer(pc) {
   checkSensor(pc);
   return `
     <section class="tap-zone statue-phone">
-      <div class="round-label">Runda ${g.round}/${g.rounds}</div>
-      ${g.command ? `<p class="phone-command">${esc(g.command.text)}</p>` : '<p class="phone-command">Ni mrd… 🤫</p>'}
+      <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+      ${g.command ? `<p class="phone-command">${esc(g.command.text)}</p>` : `<p class="phone-command">${L('Ni mrd… 🤫', 'Freeze… 🤫')}</p>`}
       ${cup(local.level, true)}
       <div class="level"><div class="level-ring"></div><div id="bubble" class="bubble"></div></div>
-      <p class="muted">Mehurić u krug — drži mirno…</p>
+      <p class="muted">${L('Mehurić u krug — drži mirno…', 'Keep the bubble in the circle — hold steady…')}</p>
     </section>`;
 }
 

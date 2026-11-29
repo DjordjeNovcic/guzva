@@ -17,6 +17,14 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - `icons/`: ikonice, koje pravi `scripts/make-icons.py`,
 - `privacy.html`: privatnost, potrebna i za Google Play.
 
+## 🌍 Jezici (srpski / English)
+
+- Jezik se bira na početnoj (🇷🇸 Srpski / 🇬🇧 English). Prvi put se pogađa po jeziku telefona: srpski, hrvatski, bosanski i crnogorski idu na srpski, a sve ostalo na engleski. `?lang=en` u adresi ga namešta ručno.
+- **Soba je na jeziku onoga ko je napravi.** Telefoni koji uđu se sami prebace na taj jezik, da pitanja, pravila i tabla budu isti za sve.
+- U kodu se tekst piše u paru, `L('srpski', 'English')`, a sadržaj igara (pitanja, reči) ide po jeziku: `byLang({ sr: [...], en: [...] })` (`js/i18n.js`).
+- Najduža reč ima rečnik za svaki jezik: `vendor/words-sr.txt` i `vendor/words-en.txt` (269.870 engleskih reči, MIT licenca).
+- Probe (`?local`, `?emu`) su uvek na srpskom, osim uz `&lang=en`.
+
 ## Šta radi
 
 **⏭ Preskoči igru**: prvi igrač (dugme ⏭ u ćošku telefona, uz potvrdu) ili glavni ekran može da preskoči igru koja traje. Poeni osvojeni do tada ostaju, a žurka ide dalje.

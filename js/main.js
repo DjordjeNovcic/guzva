@@ -2,7 +2,8 @@ import { startHost } from './host.js';
 import { startPlayer } from './player.js';
 import { esc, makeCode } from './ui.js';
 import { freeRoomCode } from './net.js';
-import { GAME_ORDER } from './games/index.js';
+import { GAME_ORDER, metaOf } from './games/index.js';
+import { L, LANGS, getLang, setLang } from './i18n.js';
 
 // Instalacija na telefon (PWA): service worker + dugme „Instaliraj“ kad browser to dozvoli.
 if ('serviceWorker' in navigator && window.isSecureContext) {
@@ -31,7 +32,7 @@ boot();
 
 async function boot() {
   if (params.has('host') || params.has('online')) {
-    app.innerHTML = '<section class="home-card"><h1 class="logo">Ludnica<span>!</span></h1><p class="tagline">Pravim sobu…</p></section>';
+    app.innerHTML = `<section class="home-card"><h1 class="logo">Ludnica<span>!</span></h1><p class="tagline">${L('Pravim sobu…', 'Creating a room…')}</p></section>`;
     document.body.className = 'home';
     const code = await freeRoomCode(makeCode);
     if (params.has('host')) {
@@ -56,40 +57,66 @@ function renderHome(view = 'start', error = '') {
   const flags = location.search.includes('emu') ? '&emu' : location.search.includes('local') ? '&local' : '';
   const views = {
     start: `
-      <p class="tagline">Igre za žurku — ${GAME_ORDER.length} ${gamesWord(GAME_ORDER.length)}, telefoni su kontroleri.</p>
+      <p class="tagline">${L(`Igre za žurku — ${GAME_ORDER.length} ${gamesWord(GAME_ORDER.length)}, telefoni su kontroleri.`, `Party games — ${GAME_ORDER.length} games, phones are the controllers.`)}</p>
       <div class="home-actions">
-        <button class="btn primary big home-btn" data-home="new">🎉 Nova igra</button>
-        <button class="btn big home-btn" data-home="join">🚪 Pridruži se igri</button>
+        <button class="btn primary big home-btn" data-home="new">🎉 ${L('Nova igra', 'New game')}</button>
+        <button class="btn big home-btn" data-home="join">🚪 ${L('Pridruži se igri', 'Join a game')}</button>
       </div>
       ${standalone() ? '' : `
-        <button class="link install-btn" data-home-install ${installPrompt ? '' : 'hidden'}>📲 Instaliraj na telefon</button>
-        ${isIos ? '<p class="muted small install-ios">📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b></p>' : ''}`}
-      <a class="link small privacy-link" href="privacy.html">Privatnost</a>`,
+        <button class="link install-btn" data-home-install ${installPrompt ? '' : 'hidden'}>📲 ${L('Instaliraj na telefon', 'Install on your phone')}</button>
+        ${isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
+      <button class="link small about-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
+      <a class="link small privacy-link" href="privacy.html">${L('Privatnost', 'Privacy')}</a>
+      <div class="lang-pick">${Object.entries(LANGS).map(([code, l]) => `<button class="lang-btn ${code === getLang() ? 'on' : ''}" data-lang="${code}" aria-label="${l.name}">${l.flag} ${l.name}</button>`).join('')}</div>`,
     new: `
-      <p class="tagline">Gde će biti tabla sa igrom?</p>
+      <p class="tagline">${L('Gde će biti tabla sa igrom?', 'Where will the game board be?')}</p>
       <div class="mode-cards">
         <a class="mode-card ${touch ? '' : 'recommended'}" href="?host${flags}">
           <span class="mode-emoji">📺</span>
-          <b>Na TV-u ili laptopu</b>
-          <span>Svi ste zajedno. Ovaj ekran je tabla, a telefoni su kontroleri.</span>
-          ${touch ? '' : '<span class="badge">preporuka</span>'}
+          <b>${L('Na TV-u ili laptopu', 'On a TV or laptop')}</b>
+          <span>${L('Svi ste zajedno. Ovaj ekran je tabla, a telefoni su kontroleri.', "You're all together. This screen is the board, phones are the controllers.")}</span>
+          ${touch ? '' : `<span class="badge">${L('preporuka', 'recommended')}</span>`}
         </a>
         <a class="mode-card ${touch ? 'recommended' : ''}" href="?online${flags}">
           <span class="mode-emoji">📱</span>
-          <b>Samo telefoni</b>
-          <span>Svako sa svog telefona — može i na daljinu, uz poziv.</span>
-          ${touch ? '<span class="badge">preporuka</span>' : ''}
+          <b>${L('Samo telefoni', 'Phones only')}</b>
+          <span>${L('Svako sa svog telefona — može i na daljinu, uz poziv.', 'Everyone on their own phone — even far apart, with voice chat.')}</span>
+          ${touch ? `<span class="badge">${L('preporuka', 'recommended')}</span>` : ''}
         </a>
       </div>
-      <button class="link" data-home="start">← Nazad</button>`,
+      <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
+    about: `
+      <div class="about">
+        <h2>${L('Kako se igra', 'How to play')}</h2>
+        <ol class="about-steps">
+          <li>${L('<b>Nova igra</b> → izaberi gde je tabla: na <b>TV-u/laptopu</b> (svi ste zajedno) ili <b>samo telefoni</b> (i na daljinu).', '<b>New game</b> → choose where the board is: on a <b>TV/laptop</b> (you are all together) or <b>phones only</b> (even far apart).')}</li>
+          <li>${L('Ostali uđu skeniranjem QR koda ili šifrom sobe od 4 slova — ništa se ne instalira.', 'Others join by scanning the QR code or with the 4-letter room code — nothing to install.')}</li>
+          <li>${L('Prvi igrač bira igre (sve, nasumično 5 ili samo blic) i pokreće žurku. Igre idu jedna za drugom.', 'The first player picks the games (all, random 5 or quick only) and starts the party. Games follow one after another.')}</li>
+          <li>${L('Pre svake igre pročitajte pravila i stisnite <b>Spreman</b>.', 'Before each game, read the rules and tap <b>Ready</b>.')}</li>
+          <li>${L('Za žurku se broji mesto u svakoj igri: 1. mesto 10, 2. mesto 7, 3. mesto 5… Na kraju poslednji vrti 🎡 <b>Točak kazne</b>.', 'Party points go by place in each game: 1st 10, 2nd 7, 3rd 5… At the end, last place spins the 🎡 <b>Forfeit wheel</b>.')}</li>
+          <li>${L('U online sobi uključite 🎙️ <b>Glas</b> da se čujete u sobi i između igara.', 'In an online room, turn on 🎙️ <b>Voice</b> to talk in the room and between games.')}</li>
+        </ol>
+        <h2>${L('Igre', 'Games')}</h2>
+        <div class="about-games">
+          ${GAME_ORDER.map((gid) => {
+            const m = metaOf(gid);
+            return `
+              <details class="about-game">
+                <summary><span class="about-emoji">${m.emoji}</span> <b>${m.name}</b>${m.blitz ? ` <span class="about-tag">⚡ ${L('blic', 'quick')}</span>` : ''}${m.min ? ` <span class="about-tag">${m.min}+ ${L('igrača', 'players')}</span>` : ''}</summary>
+                <p>${m.rules}</p>
+              </details>`;
+          }).join('')}
+        </div>
+      </div>
+      <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
     join: `
-      <p class="tagline">Upiši šifru sobe (4 slova sa table ili iz poruke)</p>
+      <p class="tagline">${L('Upiši šifru sobe (4 slova sa table ili iz poruke)', 'Enter the room code (4 letters from the board or the message)')}</p>
       <form class="join-code" id="join-form" autocomplete="off">
         <input id="code" name="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="go" autofocus>
-        <button class="btn primary big" type="submit">Uđi 🚪</button>
+        <button class="btn primary big" type="submit">${L('Uđi', 'Join')} 🚪</button>
         ${error ? `<p class="error">${esc(error)}</p>` : ''}
       </form>
-      <button class="link" data-home="start">← Nazad</button>`,
+      <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
   };
   app.innerHTML = `
     <section class="home-card">
@@ -98,6 +125,7 @@ function renderHome(view = 'start', error = '') {
     </section>`;
 
   app.querySelectorAll('[data-home]').forEach((el) => el.addEventListener('click', () => renderHome(el.dataset.home)));
+  app.querySelectorAll('[data-lang]').forEach((el) => el.addEventListener('click', () => { setLang(el.dataset.lang); renderHome(view); }));
   app.querySelector('[data-home-install]')?.addEventListener('click', async () => {
     if (!installPrompt) return;
     installPrompt.prompt();
@@ -110,7 +138,7 @@ function renderHome(view = 'start', error = '') {
     const input = document.getElementById('code');
     const go = () => {
       const code = input.value.trim().toUpperCase();
-      if (!/^[A-Z]{4}$/.test(code)) return renderHome('join', 'Šifra ima 4 slova.');
+      if (!/^[A-Z]{4}$/.test(code)) return renderHome('join', L('Šifra ima 4 slova.', 'The code has 4 letters.'));
       location.search = `?room=${code}${flags}`;
       return undefined;
     };

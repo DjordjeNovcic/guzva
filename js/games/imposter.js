@@ -5,13 +5,14 @@
 // Poeni: glasao/la za uljeza +2 · uljez koji se izvuče +4 · uhvaćen uljez koji pogodi reč +2.
 import { esc, shuffle } from '../ui.js';
 import { P, intro, introPhone, normalize, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone } from './common.js';
+import { L, byLang, getLang } from '../i18n.js';
 
 export const meta = {
   id: 'imposter',
-  name: 'Uljez',
+  get name() { return L('Uljez', 'Imposter'); },
   emoji: '🕵️‍♂️',
   min: 3,
-  rules: 'Svi imaju istu tajnu reč — osim <b>uljeza</b>, koji ima sličnu (i ne zna to!). Redom recite <b>naglas po jednu asocijaciju</b>, pa glasajte ko je uljez.',
+  get rules() { return L('Svi imaju istu tajnu reč — osim <b>uljeza</b>, koji ima sličnu (i ne zna to!). Redom recite <b>naglas po jednu asocijaciju</b>, pa glasajte ko je uljez.', 'Everyone has the same secret word — except the <b>imposter</b>, who has a similar one (and doesn\'t know it!). Take turns saying <b>one association out loud</b>, then vote for the imposter.'); },
 };
 
 const ROUNDS = 2;
@@ -19,18 +20,30 @@ const CIRCLES = 2;
 const TURN_MS = 15000;
 const VOTE_MS = 25000;
 const GUESS_MS = 25000;
-const PAIRS = [
+const PAIRS_SR = [
   ['More', 'Bazen'], ['Mačka', 'Pas'], ['Pica', 'Burek'], ['Kafa', 'Čaj'], ['Fudbal', 'Košarka'],
   ['Zima', 'Jesen'], ['Avion', 'Helikopter'], ['Gitara', 'Violina'], ['Bioskop', 'Pozorište'], ['Planina', 'Brdo'],
   ['Škola', 'Fakultet'], ['Svadba', 'Rođendan'], ['Doktor', 'Zubar'], ['Sneg', 'Led'], ['Hleb', 'Kifla'],
   ['Telefon', 'Računar'], ['Reka', 'Jezero'], ['Policajac', 'Vojnik'], ['Torta', 'Palačinke'], ['Bicikl', 'Motor'],
   ['Kiša', 'Magla'], ['Jabuka', 'Kruška'], ['Plaža', 'Pustinja'], ['Voz', 'Autobus'], ['Ples', 'Pevanje'],
 ];
+const PAIRS_EN = [
+  ['Sea', 'Pool'], ['Cat', 'Dog'], ['Pizza', 'Burger'], ['Coffee', 'Tea'], ['Football', 'Basketball'],
+  ['Winter', 'Autumn'], ['Plane', 'Helicopter'], ['Guitar', 'Violin'], ['Cinema', 'Theatre'], ['Mountain', 'Hill'],
+  ['School', 'University'], ['Wedding', 'Birthday'], ['Doctor', 'Dentist'], ['Snow', 'Ice'], ['Bread', 'Croissant'],
+  ['Phone', 'Laptop'], ['River', 'Lake'], ['Police officer', 'Soldier'], ['Cake', 'Pancakes'], ['Bicycle', 'Motorbike'],
+  ['Rain', 'Fog'], ['Apple', 'Pear'], ['Beach', 'Desert'], ['Train', 'Bus'], ['Dancing', 'Singing'],
+  ['Lion', 'Tiger'], ['Shower', 'Bath'], ['Pen', 'Pencil'], ['Wine', 'Beer'], ['Breakfast', 'Lunch'],
+];
+// Na engleskom: bez srpske transliteracije, samo bez razlike u velikim slovima i razmacima.
+const sameWord = (a, b) => (getLang() === 'en'
+  ? String(a ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '') === String(b ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+  : normalize(a) === normalize(b));
 
 let secret = { imposter: null, word: '', fake: '' };
 
 export function start(ctx) {
-  ctx.state.game = { id: 'imposter', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro', pairs: shuffle(PAIRS) };
+  ctx.state.game = { id: 'imposter', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro', pairs: shuffle(byLang({ sr: PAIRS_SR, en: PAIRS_EN })) };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
 }
@@ -93,7 +106,7 @@ export function onMessage(ctx, from, type, payload) {
   }
   if (type === 'guess' && g.step === 'guess' && from === secret.imposter) {
     g.guess = String(payload.text ?? '').trim().slice(0, 30);
-    finish(ctx, g.round, normalize(g.guess) === normalize(secret.word));
+    finish(ctx, g.round, sameWord(g.guess, secret.word));
   }
 }
 
@@ -140,14 +153,14 @@ function finish(ctx, round, guessed, caught = true) {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, `${g.rounds} runde · ${CIRCLES} kruga asocijacija · igra se NAGLAS (ili u pozivu) 🗣️`);
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · ${CIRCLES} kruga asocijacija · igra se NAGLAS (ili u pozivu) 🗣️`, `${g.rounds} rounds · ${CIRCLES} circles of associations · played OUT LOUD (or on a call) 🗣️`));
+  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
   if (g.step === 'talk') {
     const speaker = g.ids[g.turn % g.ids.length];
     return `
       <section class="talk-live">${label}
-        <p class="muted">Krug ${Math.floor(g.turn / g.ids.length) + 1}/${CIRCLES} · pogledaj svoju reč na telefonu</p>
-        <h1 class="big-question">🗣️ ${P(players, speaker)?.avatar ?? ''} ${esc(P(players, speaker)?.name ?? '')} — reci jednu asocijaciju!</h1>
+        <p class="muted">${L('Krug', 'Circle')} ${Math.floor(g.turn / g.ids.length) + 1}/${CIRCLES} · ${L('pogledaj svoju reč na telefonu', 'check your word on your phone')}</p>
+        <h1 class="big-question">🗣️ ${P(players, speaker)?.avatar ?? ''} ${esc(P(players, speaker)?.name ?? '')} — ${L('reci jednu asocijaciju!', 'say one association!')}</h1>
         ${timerHost(g)}
         <ul class="player-row">${g.ids.map((id, i) => `<li class="player-chip ${id === speaker ? 'has-bomb' : i < g.turn % g.ids.length ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span></li>`).join('')}</ul>
       </section>`;
@@ -155,8 +168,8 @@ export function renderHost(ctx) {
   if (g.step === 'vote') {
     return `
       <section class="talk-live">${label}
-        <div class="huge">🗳️</div><h1>Ko je uljez?</h1>
-        <p class="rules">Glasajte na telefonu · ${Object.keys(g.votes).length}/${g.ids.length}</p>
+        <div class="huge">🗳️</div><h1>${L('Ko je uljez?', 'Who is the imposter?')}</h1>
+        <p class="rules">${L('Glasajte na telefonu', 'Vote on your phone')} · ${Object.keys(g.votes).length}/${g.ids.length}</p>
         ${timerHost(g)}
       </section>`;
   }
@@ -165,7 +178,7 @@ export function renderHost(ctx) {
     return `
       <section class="talk-live">${label}
         <div class="sab-unmask"><span class="avatar">${imp?.avatar ?? ''}</span> ${esc(imp?.name ?? '')} 🕵️</div>
-        <h1>UHVAĆEN/A! Poslednja šansa: pogodi reč ostalih…</h1>
+        <h1>${L('UHVAĆEN/A! Poslednja šansa: pogodi reč ostalih…', 'CAUGHT! Last chance: guess everyone else\'s word…')}</h1>
         ${timerHost(g)}
       </section>`;
   }
@@ -173,10 +186,10 @@ export function renderHost(ctx) {
   const imp = P(players, r.imposter);
   return `
     <section class="talk-live">${label}
-      <p class="muted">Uljez je bio/la…</p>
+      <p class="muted">${L('Uljez je bio/la…', 'The imposter was…')}</p>
       <div class="sab-unmask"><span class="avatar">${imp?.avatar ?? ''}</span> ${esc(imp?.name ?? '')} 🕵️</div>
-      <h2>Reč: <b class="accent">${esc(r.word)}</b> · uljez je imao/la: <b class="hot">${esc(r.fake)}</b></h2>
-      <h1 class="${r.caught && !r.guessed ? 'caught' : 'escaped'}">${!r.caught ? 'Izvukao/la se! 😎 (+4)' : r.guessed ? `Uhvaćen/a, ali pogodio/la reč! (+2)` : 'Uhvaćen/a! 🚨'}</h1>
+      <h2>${L('Reč', 'Word')}: <b class="accent">${esc(r.word)}</b> · ${L('uljez je imao/la', 'the imposter had')}: <b class="hot">${esc(r.fake)}</b></h2>
+      <h1 class="${r.caught && !r.guessed ? 'caught' : 'escaped'}">${!r.caught ? L('Izvukao/la se! 😎 (+4)', 'Got away with it! 😎 (+4)') : r.guessed ? L(`Uhvaćen/a, ali pogodio/la reč! (+2)`, 'Caught, but guessed the word! (+2)') : L('Uhvaćen/a! 🚨', 'Caught! 🚨')}</h1>
       <div class="scoreboard">${g.ids.map((id) => `<span class="score-chip">${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} <b>+${r.gained[id] ?? 0}</b></span>`).join('')}</div>
     </section>`;
 }
@@ -191,29 +204,29 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const players = pc.state.players;
-  if (g.step === 'intro') return introPhone(meta, 'Ne pokazuj nikome svoju reč 🤫 Uljez ne zna da je uljez!');
+  if (g.step === 'intro') return introPhone(meta, L('Ne pokazuj nikome svoju reč 🤫 Uljez ne zna da je uljez!', 'Don\'t show anyone your word 🤫 The imposter doesn\'t know they\'re the imposter!'));
   const key = `${g.nonce}:${g.round}`;
   const myWord = local.word?.key === key ? local.word.word : null;
-  const wordBox = myWord ? `<div class="secret-word">${esc(myWord)}</div>` : '<p class="muted">Čekam reč…</p>';
+  const wordBox = myWord ? `<div class="secret-word">${esc(myWord)}</div>` : `<p class="muted">${L('Čekam reč…', 'Waiting for the word…')}</p>`;
 
   if (g.step === 'talk') {
     const speaker = g.ids[g.turn % g.ids.length];
     const mine = speaker === id;
     return `
       <section class="tap-zone talk-phone ${mine ? 'my-turn' : ''}">
-        <p class="muted">Tvoja reč:</p>
+        <p class="muted">${L('Tvoja reč:', 'Your word:')}</p>
         ${wordBox}
         ${timerPhone(g, local)}
-        <h2>${mine ? '🗣️ Ti si na redu — reci naglas jednu asocijaciju!' : `Priča: ${P(players, speaker)?.avatar ?? ''} ${esc(P(players, speaker)?.name ?? '')}`}</h2>
-        ${mine ? '<button class="btn primary big" data-g="said">Rekao/la sam ✅</button>' : ''}
+        <h2>${mine ? L('🗣️ Ti si na redu — reci naglas jednu asocijaciju!', '🗣️ Your turn — say one association out loud!') : `${L('Priča', 'Speaking')}: ${P(players, speaker)?.avatar ?? ''} ${esc(P(players, speaker)?.name ?? '')}`}</h2>
+        ${mine ? `<button class="btn primary big" data-g="said">${L('Rekao/la sam ✅', 'Said it ✅')}</button>` : ''}
       </section>`;
   }
   if (g.step === 'vote') {
-    if (g.votes?.[id] || local.voted === key) return `<section class="tap-zone intro"><div class="huge">🗳️</div><h2>Glasao/la si</h2>${timerPhone(g, local)}</section>`;
+    if (g.votes?.[id] || local.voted === key) return `<section class="tap-zone intro"><div class="huge">🗳️</div><h2>${L('Glasao/la si', 'You voted')}</h2>${timerPhone(g, local)}</section>`;
     return `
       <section class="tap-zone talk-phone">
-        <h2>Ko je uljez?</h2>
-        <p class="muted">Tvoja reč: <b>${esc(myWord ?? '?')}</b></p>
+        <h2>${L('Ko je uljez?', 'Who is the imposter?')}</h2>
+        <p class="muted">${L('Tvoja reč:', 'Your word:')} <b>${esc(myWord ?? '?')}</b></p>
         ${timerPhone(g, local)}
         <div class="throw-grid">${g.ids.filter((pid) => pid !== id).map((pid) => `<button class="throw-target" data-g="vote" data-v="${pid}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}</span></button>`).join('')}</div>
       </section>`;
@@ -222,21 +235,21 @@ export function renderPlayer(pc) {
     if (local.caught === key) {
       return `
         <section class="tap-zone talk-phone evil">
-          <h2>🕵️ Ti si bio/la uljez!</h2>
-          <p>Tvoja reč „${esc(myWord ?? '')}“ nije ista kao kod ostalih. Pogodi njihovu reč:</p>
+          <h2>${L('🕵️ Ti si bio/la uljez!', '🕵️ You were the imposter!')}</h2>
+          <p>${L(`Tvoja reč „${esc(myWord ?? '')}“ nije ista kao kod ostalih. Pogodi njihovu reč:`, `Your word “${esc(myWord ?? '')}” isn't the same as everyone else's. Guess their word:`)}</p>
           ${timerPhone(g, local)}
-          ${textForm(local, { name: 'g-guess', placeholder: 'Reč ostalih…', button: 'Pogađam', max: 30 })}
+          ${textForm(local, { name: 'g-guess', placeholder: L('Reč ostalih…', 'Their word…'), button: L('Pogađam', 'Guess'), max: 30 })}
         </section>`;
     }
-    return `<section class="tap-zone intro"><div class="huge">🚨</div><h2>Uljez pogađa vašu reč…</h2>${timerPhone(g, local)}</section>`;
+    return `<section class="tap-zone intro"><div class="huge">🚨</div><h2>${L('Uljez pogađa vašu reč…', 'The imposter is guessing your word…')}</h2>${timerPhone(g, local)}</section>`;
   }
   const r = g.result;
   const pts = r.gained[id] ?? 0;
   return `
     <section class="tap-zone result">
       <div class="huge">${r.imposter === id ? '🕵️' : pts ? '🎯' : '🙈'}</div>
-      <h2>${r.imposter === id ? 'Bio/la si uljez!' : `Uljez: ${esc(P(players, r.imposter)?.name ?? '')}`}</h2>
-      <p>Reč: <b>${esc(r.word)}</b> · uljez: <b>${esc(r.fake)}</b></p>
+      <h2>${r.imposter === id ? L('Bio/la si uljez!', 'You were the imposter!') : `${L('Uljez', 'Imposter')}: ${esc(P(players, r.imposter)?.name ?? '')}`}</h2>
+      <p>${L('Reč', 'Word')}: <b>${esc(r.word)}</b> · ${L('uljez', 'imposter')}: <b>${esc(r.fake)}</b></p>
       <p class="pts-big">+${pts}</p>
     </section>`;
 }

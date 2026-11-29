@@ -3,12 +3,16 @@
 // naizmenično tapkanje (kao veslanje), pa jedan prst koji zuji ne pomaže.
 // Timovi se mešaju svake runde. Pobednički tim +3 svako, najjače ruke runde +2.
 import { esc, shuffle } from '../ui.js';
+import { L } from '../i18n.js';
 
 export const meta = {
   id: 'rope',
-  name: 'Konopac',
+  get name() { return L('Konopac', 'Tug of War'); },
   emoji: '🪢',
-  rules: 'Dva tima, jedan konopac. Tapkaj <b>naizmenično levo-desno</b> što brže — samo tako se vuče. Pobednički tim <b>+3</b>, najjače ruke <b>+2</b>.',
+  get rules() {
+    return L('Dva tima, jedan konopac. Tapkaj <b>naizmenično levo-desno</b> što brže — samo tako se vuče. Pobednički tim <b>+3</b>, najjače ruke <b>+2</b>.',
+      'Two teams, one rope. Tap <b>left-right, alternating</b>, as fast as you can — that’s the only way to pull. Winning team <b>+3</b>, strongest arms <b>+2</b>.');
+  },
 };
 
 const ROUNDS = 3;
@@ -18,8 +22,8 @@ const MAX_PER_MSG = 12;  // zaštita od „mašine“
 const WIN = 3;
 const MVP = 2;
 const TEAMS = {
-  red: { name: 'Crveni', emoji: '🔴', dir: -1 },
-  blue: { name: 'Plavi', emoji: '🔵', dir: 1 },
+  red: { get name() { return L('Crveni', 'Red'); }, emoji: '🔴', dir: -1 },
+  blue: { get name() { return L('Plavi', 'Blue'); }, emoji: '🔵', dir: 1 },
 };
 
 let flushTimer = null;
@@ -151,19 +155,19 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.duels ? `${g.rounds} runde · sa troje: jedan na jedan, naizmenično — treći navija` : `${g.rounds} runde · timovi se mešaju svake runde`} · ${PULL_MS / 1000} s po rundi</p>
+        <p class="muted">${g.duels ? L(`${g.rounds} runde · sa troje: jedan na jedan, naizmenično — treći navija`, `${g.rounds} rounds · with three: one on one, taking turns — the third cheers`) : L(`${g.rounds} runde · timovi se mešaju svake runde`, `${g.rounds} rounds · teams reshuffle every round`)} · ${L(`${PULL_MS / 1000} s po rundi`, `${PULL_MS / 1000} s per round`)}</p>
       </section>`;
   }
 
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
   const knot = 50 + g.pos / 2; // 0..100 %
-  let title = g.duels ? '<h1>Jedan na jedan!</h1>' : '<h1>Timovi!</h1>';
-  if (g.step === 'pull') title = '<h1 class="rope-go">VUCI! 💪</h1>';
+  let title = g.duels ? `<h1>${L('Jedan na jedan!', 'One on one!')}</h1>` : `<h1>${L('Timovi!', 'Teams!')}</h1>`;
+  if (g.step === 'pull') title = `<h1 class="rope-go">${L('VUCI! 💪', 'PULL! 💪')}</h1>`;
   if (g.step === 'result') {
     const r = g.result;
     title = r.winner
-      ? `<h1>${TEAMS[r.winner].emoji} ${TEAMS[r.winner].name} pobeđuju${r.knockout ? ' — nokaut!' : '!'}</h1>`
-      : '<h1>Nerešeno 🤝</h1>';
+      ? `<h1>${TEAMS[r.winner].emoji} ${L(`${TEAMS[r.winner].name} pobeđuju${r.knockout ? ' — nokaut!' : '!'}`, `Team ${TEAMS[r.winner].name} wins${r.knockout ? ' — knockout!' : '!'}`)}</h1>`
+      : `<h1>${L('Nerešeno 🤝', 'It’s a draw 🤝')}</h1>`;
   }
 
   return `
@@ -177,7 +181,7 @@ export function renderHost(ctx) {
         <div class="center-mark"></div>
       </div>
       <div class="rope-teams">${teamColumn(ctx, g, 'red')}${teamColumn(ctx, g, 'blue')}</div>
-      ${g.step === 'result' && g.result.mvp ? `<p class="muted">💪 Najjače ruke: ${ctx.player(g.result.mvp)?.avatar ?? ''} ${esc(ctx.player(g.result.mvp)?.name ?? '')} (+${MVP})</p>` : ''}
+      ${g.step === 'result' && g.result.mvp ? `<p class="muted">💪 ${L('Najjače ruke', 'Strongest arms')}: ${ctx.player(g.result.mvp)?.avatar ?? ''} ${esc(ctx.player(g.result.mvp)?.name ?? '')} (+${MVP})</p>` : ''}
     </section>`;
 }
 
@@ -213,7 +217,7 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        <p class="muted">Dva palca, levo-desno-levo-desno 🚣</p>
+        <p class="muted">${L('Dva palca, levo-desno-levo-desno 🚣', 'Two thumbs, left-right-left-right 🚣')}</p>
       </section>`;
   }
 
@@ -223,18 +227,18 @@ export function renderPlayer(pc) {
     const [a] = g.teams.red;
     const [b] = g.teams.blue;
     return g.duels && g.step !== 'result'
-      ? `<section class="tap-zone intro"><div class="huge">📣</div><h2>Navijaj!</h2><p>Sad vuku ${P(a)?.avatar ?? ''} ${esc(P(a)?.name ?? '')} i ${P(b)?.avatar ?? ''} ${esc(P(b)?.name ?? '')}</p><p class="muted">Ti si u sledećoj rundi</p></section>`
-      : '<section class="tap-zone intro"><div class="huge">📣</div><h2>Navijaj!</h2><p class="muted">Igraš od sledeće runde</p></section>';
+      ? `<section class="tap-zone intro"><div class="huge">📣</div><h2>${L('Navijaj!', 'Cheer!')}</h2><p>${L(`Sad vuku ${P(a)?.avatar ?? ''} ${esc(P(a)?.name ?? '')} i ${P(b)?.avatar ?? ''} ${esc(P(b)?.name ?? '')}`, `Now pulling: ${P(a)?.avatar ?? ''} ${esc(P(a)?.name ?? '')} and ${P(b)?.avatar ?? ''} ${esc(P(b)?.name ?? '')}`)}</p><p class="muted">${L('Ti si u sledećoj rundi', 'You’re up next round')}</p></section>`
+      : `<section class="tap-zone intro"><div class="huge">📣</div><h2>${L('Navijaj!', 'Cheer!')}</h2><p class="muted">${L('Igraš od sledeće runde', 'You play from next round')}</p></section>`;
   }
   const t = TEAMS[team];
 
   if (g.step === 'teams') {
     return `
       <section class="tap-zone rope-phone ${team} ready">
-        <div class="round-label">Runda ${g.round}/${g.rounds}</div>
+        <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
         <div class="huge">${t.emoji}</div>
-        <h2>Ti si u timu ${t.name}!</h2>
-        <p>Spremi oba palca 👍👍</p>
+        <h2>${L(`Ti si u timu ${t.name}!`, `You’re on Team ${t.name}!`)}</h2>
+        <p>${L('Spremi oba palca 👍👍', 'Get both thumbs ready 👍👍')}</p>
       </section>`;
   }
 
@@ -245,8 +249,8 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone result">
         <div class="huge">${!r.winner ? '🤝' : won ? '🏆' : '😩'}</div>
-        <h2>${!r.winner ? 'Nerešeno' : won ? 'Pobeda!' : 'Izvukli su vas…'}</h2>
-        <p>Tvojih tapova: <b>${g.taps[id] ?? 0}</b>${r.mvp === id ? ' — najjače ruke 💪' : ''}</p>
+        <h2>${!r.winner ? L('Nerešeno', 'Draw') : won ? L('Pobeda!', 'Victory!') : L('Izvukli su vas…', 'They pulled you over…')}</h2>
+        <p>${L('Tvojih tapova', 'Your taps')}: <b>${g.taps[id] ?? 0}</b>${r.mvp === id ? L(' — najjače ruke 💪', ' — strongest arms 💪') : ''}</p>
         <p class="pts-big">+${pts}</p>
       </section>`;
   }
@@ -256,12 +260,12 @@ export function renderPlayer(pc) {
   return `
     <section class="tap-zone rope-phone ${team}">
       <div class="rope-mini"><div class="knot" style="left:${50 + g.pos / 2}%">🎀</div></div>
-      <p class="rope-status">${mine > 5 ? 'Vodite! 💪' : mine < -5 ? 'Gubite — JAČE! 😤' : 'Izjednačeno!'}</p>
+      <p class="rope-status">${mine > 5 ? L('Vodite! 💪', 'You’re winning! 💪') : mine < -5 ? L('Gubite — JAČE! 😤', 'You’re losing — HARDER! 😤') : L('Izjednačeno!', 'Neck and neck!')}</p>
       <div class="oars">
-        <button class="oar ${local.lastSide === 'L' ? 'used' : ''}" data-rope="L">LEVO</button>
-        <button class="oar ${local.lastSide === 'R' ? 'used' : ''}" data-rope="R">DESNO</button>
+        <button class="oar ${local.lastSide === 'L' ? 'used' : ''}" data-rope="L">${L('LEVO', 'LEFT')}</button>
+        <button class="oar ${local.lastSide === 'R' ? 'used' : ''}" data-rope="R">${L('DESNO', 'RIGHT')}</button>
       </div>
-      <p class="muted"><span id="my-taps">${local.mine}</span> tapova</p>
+      <p class="muted"><span id="my-taps">${local.mine}</span> ${L('tapova', 'taps')}</p>
     </section>`;
 }
 

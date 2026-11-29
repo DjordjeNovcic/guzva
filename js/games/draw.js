@@ -4,18 +4,19 @@
 // a crtač +1 za svakog ko pogodi. Na pola vremena stiže pomoć (prvo slovo i dužina reči).
 import { esc, shuffle } from '../ui.js';
 import { P, intro, introPhone, normalize, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone } from './common.js';
+import { L, byLang, getLang } from '../i18n.js';
 
 export const meta = {
   id: 'draw',
-  name: 'Nacrtaj!',
+  get name() { return L('Nacrtaj!', 'Draw It!'); },
   emoji: '🎨',
   min: 3,
-  rules: 'Jedan crta tajnu reč prstom, ostali pogađaju kucanjem. Prvi koji pogodi <b>+3</b>, drugi <b>+2</b>, ostali <b>+1</b> — crtač <b>+1</b> za svakog ko pogodi.',
+  get rules() { return L('Jedan crta tajnu reč prstom, ostali pogađaju kucanjem. Prvi koji pogodi <b>+3</b>, drugi <b>+2</b>, ostali <b>+1</b> — crtač <b>+1</b> za svakog ko pogodi.', 'One player draws a secret word with their finger, the rest type their guesses. First to guess <b>+3</b>, second <b>+2</b>, others <b>+1</b> — the artist gets <b>+1</b> for everyone who guesses.'); },
 };
 
 const DRAW_MS = 75000;
 const COLORS = ['#111111', '#e53935', '#1e63e9', '#1fae4e', '#f97316', '#9333ea', '#ffffff'];
-const WORDS = [
+const WORDS_SR = [
   'kuća', 'sunce', 'mačka', 'pas', 'auto', 'drvo', 'cvet', 'riba', 'avion', 'brod', 'lopta', 'sat',
   'naočare', 'kišobran', 'jabuka', 'banana', 'gitara', 'telefon', 'ključ', 'srce', 'zvezda', 'mesec',
   'oblak', 'planina', 'most', 'voz', 'bicikl', 'kruna', 'šešir', 'cipela', 'čaša', 'flaša', 'stolica',
@@ -23,6 +24,19 @@ const WORDS = [
   'jaje', 'pečurka', 'kornjača', 'žirafa', 'slon', 'zec', 'pčela', 'pauk', 'leptir', 'robot', 'raketa',
   'duh', 'sneško', 'jelka', 'poklon', 'kamera', 'dinosaurus', 'gusar', 'zamak', 'vulkan', 'duga',
 ];
+const WORDS_EN = [
+  'house', 'sun', 'cat', 'dog', 'car', 'tree', 'flower', 'fish', 'plane', 'boat', 'ball', 'clock',
+  'glasses', 'umbrella', 'apple', 'banana', 'guitar', 'phone', 'key', 'heart', 'star', 'moon',
+  'cloud', 'mountain', 'bridge', 'train', 'bicycle', 'crown', 'hat', 'shoe', 'glass', 'bottle', 'chair',
+  'bed', 'lamp', 'book', 'pencil', 'scissors', 'tooth', 'eye', 'nose', 'pizza', 'cake', 'egg',
+  'mushroom', 'turtle', 'giraffe', 'elephant', 'rabbit', 'bee', 'spider', 'butterfly', 'robot', 'rocket',
+  'ghost', 'snowman', 'present', 'camera', 'dinosaur', 'pirate', 'castle', 'volcano', 'rainbow', 'snake',
+  'kite', 'ladder', 'candle', 'anchor', 'octopus', 'penguin', 'sandwich', 'tent', 'balloon', 'swing',
+];
+// Na engleskom: bez srpske transliteracije, samo bez razlike u velikim slovima i razmacima.
+const sameWord = (a, b) => (getLang() === 'en'
+  ? String(a ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '') === String(b ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '')
+  : normalize(a) === normalize(b));
 
 let secret = { word: '', drawer: null };
 let flush = null;
@@ -31,7 +45,7 @@ export function start(ctx) {
   const ids = shuffle(ctx.activePlayers().map((p) => p.id));
   ctx.state.game = {
     id: 'draw', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: Math.min(ids.length, 4),
-    step: 'intro', order: ids, words: shuffle(WORDS),
+    step: 'intro', order: ids, words: shuffle(byLang({ sr: WORDS_SR, en: WORDS_EN })),
   };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
@@ -85,7 +99,7 @@ export function onMessage(ctx, from, type, payload) {
   if (type === 'guess' && from !== g.drawer && g.ids.includes(from) && !g.guessed.includes(from)) {
     const text = String(payload.text ?? '').trim().slice(0, 30);
     if (!text) return;
-    if (normalize(text) === normalize(secret.word)) {
+    if (sameWord(text, secret.word)) {
       g.guessed.push(from);
       g.feed = [...g.feed, { id: from, ok: true }].slice(-6);
       ctx.sound('cash');
@@ -135,19 +149,19 @@ export function drawingSvg(strokes, cls = '') {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, `${g.rounds} runde · svako crta jednom · ${DRAW_MS / 1000} s po crtežu`);
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · svako crta jednom · ${DRAW_MS / 1000} s po crtežu`, `${g.rounds} rounds · everyone draws once · ${DRAW_MS / 1000} s per drawing`));
+  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
   const drawer = P(players, g.drawer);
-  const feed = (g.feed ?? []).map((f) => `<li class="${f.ok ? 'ok' : ''}">${P(players, f.id)?.avatar ?? ''} ${f.ok ? `<b>${esc(P(players, f.id)?.name ?? '')} je pogodio/la! ✅</b>` : esc(f.text)}</li>`).join('');
+  const feed = (g.feed ?? []).map((f) => `<li class="${f.ok ? 'ok' : ''}">${P(players, f.id)?.avatar ?? ''} ${f.ok ? `<b>${esc(P(players, f.id)?.name ?? '')} ${L('je pogodio/la!', 'got it!')} ✅</b>` : esc(f.text)}</li>`).join('');
   return `
     <section class="draw-live">
       <div class="draw-side">
         ${label}
-        <h2>🎨 Crta: ${drawer?.avatar ?? ''} ${esc(drawer?.name ?? '')}</h2>
-        ${g.step === 'reveal' ? `<h1 class="accent">${esc(g.word.toUpperCase())}</h1>` : `<p class="hint">${g.hint ? esc(g.hint) : 'Pogađajte na telefonu!'}</p>`}
+        <h2>🎨 ${L('Crta', 'Drawing')}: ${drawer?.avatar ?? ''} ${esc(drawer?.name ?? '')}</h2>
+        ${g.step === 'reveal' ? `<h1 class="accent">${esc(g.word.toUpperCase())}</h1>` : `<p class="hint">${g.hint ? esc(g.hint) : L('Pogađajte na telefonu!', 'Guess on your phone!')}</p>`}
         ${g.step === 'draw' ? timerHost(g) : ''}
         <ul class="guess-feed">${feed}</ul>
-        ${g.step === 'reveal' ? `<div class="scoreboard">${Object.entries(g.gained).map(([id, pts]) => `<span class="score-chip">${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} <b>+${pts}</b></span>`).join('') || '<span class="muted">Niko nije pogodio 😅</span>'}</div>` : ''}
+        ${g.step === 'reveal' ? `<div class="scoreboard">${Object.entries(g.gained).map(([id, pts]) => `<span class="score-chip">${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} <b>+${pts}</b></span>`).join('') || `<span class="muted">${L('Niko nije pogodio 😅', 'Nobody got it 😅')}</span>`}</div>` : ''}
       </div>
       ${drawingSvg(g.strokes, 'tv')}
     </section>`;
@@ -167,7 +181,7 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const players = pc.state.players;
-  if (g.step === 'intro') return introPhone(meta, 'Kad si ti na redu — crtaj prstom, bez slova i brojeva! ✍️');
+  if (g.step === 'intro') return introPhone(meta, L('Kad si ti na redu — crtaj prstom, bez slova i brojeva! ✍️', 'When it\'s your turn — draw with your finger, no letters or numbers! ✍️'));
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.draft = {}; local.myStrokes = []; local.color = COLORS[0]; }
 
@@ -180,11 +194,11 @@ export function renderPlayer(pc) {
     requestAnimationFrame(() => repaint(pc));
     return `
       <section class="tap-zone draw-phone">
-        <p class="muted">Nacrtaj (ne piši slova!):</p>
+        <p class="muted">${L('Nacrtaj (ne piši slova!):', 'Draw (no letters!):')}</p>
         <h2 class="secret-word">${esc(word.toUpperCase())}</h2>
         <canvas id="draw-canvas" data-key="${key}" width="1000" height="1000"></canvas>
         <div class="palette">
-          ${COLORS.map((c) => `<button class="swatch ${c === local.color ? 'on' : ''}" data-d="color" data-v="${c}" style="background:${c}" aria-label="boja"></button>`).join('')}
+          ${COLORS.map((c) => `<button class="swatch ${c === local.color ? 'on' : ''}" data-d="color" data-v="${c}" style="background:${c}" aria-label="${L('boja', 'colour')}"></button>`).join('')}
           <button class="btn" data-d="clear">🗑️</button>
         </div>
         ${timerPhone(g, local)}
@@ -195,10 +209,10 @@ export function renderPlayer(pc) {
     const done = g.guessed?.includes(id);
     return `
       <section class="tap-zone talk-phone guess-phone">
-        <p class="muted">Crta: ${P(players, g.drawer)?.avatar ?? ''} ${esc(P(players, g.drawer)?.name ?? '')} ${g.hint ? `· <b>${esc(g.hint)}</b>` : ''}</p>
+        <p class="muted">${L('Crta', 'Drawing')}: ${P(players, g.drawer)?.avatar ?? ''} ${esc(P(players, g.drawer)?.name ?? '')} ${g.hint ? `· <b>${esc(g.hint)}</b>` : ''}</p>
         ${drawingSvg(g.strokes, 'phone')}
         ${timerPhone(g, local)}
-        ${done ? '<h2 class="ok-text">✅ Pogodio/la si!</h2>' : textForm(local, { name: 'g-guess', placeholder: 'Šta je to?', button: 'Pogađam', max: 30 })}
+        ${done ? `<h2 class="ok-text">${L('✅ Pogodio/la si!', '✅ You got it!')}</h2>` : textForm(local, { name: 'g-guess', placeholder: L('Šta je to?', 'What is it?'), button: L('Pogađam', 'Guess'), max: 30 })}
       </section>`;
   }
 
@@ -206,7 +220,7 @@ export function renderPlayer(pc) {
   return `
     <section class="tap-zone result">
       ${drawingSvg(g.strokes, 'phone')}
-      <h2>Bilo je: ${esc((g.word ?? '').toUpperCase())}</h2>
+      <h2>${L('Bilo je', 'It was')}: ${esc((g.word ?? '').toUpperCase())}</h2>
       <p class="pts-big">+${pts}</p>
     </section>`;
 }

@@ -4,13 +4,19 @@
 // U poslednjoj rundi sat na glavnom ekranu se vidi sve vreme... ali kasni 😈
 // Poeni: tačno = 10, svaka desetinka greške −1. Najbliži u rundi dobija još +3.
 import { esc } from '../ui.js';
+import { L } from '../i18n.js';
 
 export const meta = {
   id: 'clock',
-  name: 'Unutrašnji sat',
+  get name() { return L('Unutrašnji sat', 'Inner Clock'); },
   emoji: '⏱️',
   blitz: true,
-  rules: 'Zaustavi štopericu <b>tačno</b> na zadatom vremenu. Sat se vidi samo na početku — posle broji u sebi. Svaka desetinka greške <b>−1</b> od 10.',
+  get rules() {
+    return L(
+      'Zaustavi štopericu <b>tačno</b> na zadatom vremenu. Sat se vidi samo na početku — posle broji u sebi. Svaka desetinka greške <b>−1</b> od 10.',
+      'Stop the stopwatch <b>exactly</b> on the target time. The clock only shows at the start — after that, count in your head. Every tenth of a second off is <b>−1</b> from 10.',
+    );
+  },
 };
 
 const ROUNDS = [
@@ -23,7 +29,8 @@ const ROUNDS = [
 const BEST_BONUS = 3;
 const GRACE = 4000; // koliko posle cilja čekamo one koji nisu stali
 
-export const fmt = (ms) => `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
+const dec = (s) => s.replace('.', L(',', '.')); // decimalni zarez / tačka po jeziku
+export const fmt = (ms) => `${dec((ms / 1000).toFixed(2))} s`;
 const pointsFor = (diff) => Math.max(0, 10 - Math.floor(diff / 100));
 
 let hostClock = { startedAt: 0, loop: false };
@@ -128,7 +135,7 @@ function startHostLoop(ctx) {
 // ili — u rundi sa lažnim satom — sporije vreme sve vreme.
 function clockText(real, g) {
   if (g.fakeTv) return fmt(real * g.fakeTv);
-  return real < g.visible ? fmt(real) : '??,?? s';
+  return real < g.visible ? fmt(real) : L('??,?? s', '??.?? s');
 }
 
 function paintClock(el, real, g) {
@@ -145,23 +152,23 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.rounds} rundi · najbliži u rundi +${BEST_BONUS} · ćuti i broji 🤫</p>
+        <p class="muted">${L(`${g.rounds} rundi · najbliži u rundi +${BEST_BONUS} · ćuti i broji 🤫`, `${g.rounds} rounds · closest each round +${BEST_BONUS} · shh, keep counting 🤫`)}</p>
       </section>`;
   }
 
-  const roundLabel = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  const roundLabel = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
   const hint = g.fakeTv
-    ? 'Sat se vidi sve vreme. Veruj sebi, ne satu 😈'
-    : g.visible ? `Sat se vidi prve ${g.visible / 1000} s` : 'Sat se ne vidi uopšte 🙈';
+    ? L('Sat se vidi sve vreme. Veruj sebi, ne satu 😈', 'The clock is visible the whole time. Trust yourself, not the clock 😈')
+    : g.visible ? L(`Sat se vidi prve ${g.visible / 1000} s`, `The clock shows for the first ${g.visible / 1000} s`) : L('Sat se ne vidi uopšte 🙈', 'No clock at all this time 🙈');
 
   if (g.step === 'ready') {
     return `
       <section class="clock-live">
         ${roundLabel}
-        <p class="clock-goal-label">Zaustavi na</p>
+        <p class="clock-goal-label">${L('Zaustavi na', 'Stop at')}</p>
         <div class="clock-goal">${fmt(g.target)}</div>
         <p class="rules">${hint}</p>
-        <p class="muted">Spremi palac…</p>
+        <p class="muted">${L('Spremi palac…', 'Thumbs ready…')}</p>
       </section>`;
   }
 
@@ -176,7 +183,7 @@ export function renderHost(ctx) {
   return `
     <section class="clock-live">
       ${roundLabel}
-      <p class="clock-goal-label">Cilj: <b>${fmt(g.target)}</b></p>
+      <p class="clock-goal-label">${L('Cilj', 'Target')}: <b>${fmt(g.target)}</b></p>
       <div id="tv-clock" class="tv-clock ${!g.fakeTv && real >= g.visible ? 'hidden-clock' : ''}">${clockText(real, g)}</div>
       <p class="muted">${hint}</p>
       <ul class="player-row">${chips}</ul>
@@ -206,7 +213,7 @@ function renderResult(ctx, roundLabel) {
         <span class="place">${r.miss ? '–' : i + 1}</span>
         <span class="avatar">${p?.avatar ?? '❔'}</span>
         <span class="name">${esc(p?.name ?? '?')} ${r.best ? `<span class="tag-pill lion">🎯 +${BEST_BONUS}</span>` : ''}</span>
-        ${r.miss ? '<span class="bad">💤 nije stao/la</span>' : `<span class="ms">${fmt(r.ms)} <small class="muted">(${sign}${(r.diff / 1000).toFixed(2).replace('.', ',')})</small></span>`}
+        ${r.miss ? `<span class="bad">💤 ${L('nije stao/la', 'didn’t stop')}</span>` : `<span class="ms">${fmt(r.ms)} <small class="muted">(${sign}${dec((r.diff / 1000).toFixed(2))})</small></span>`}
         <span class="pts ${r.pts > 0 ? 'plus' : ''}">+${r.pts}</span>
       </li>`;
   }).join('');
@@ -214,7 +221,7 @@ function renderResult(ctx, roundLabel) {
   return `
     <section class="game-result">
       ${roundLabel}
-      <h1 class="pop-title">Cilj: <b>${fmt(g.target)}</b>${g.fakeTv ? ' <small class="muted">(sat na TV-u je išao 15% sporije 😈)</small>' : ''}</h1>
+      <h1 class="pop-title">${L('Cilj', 'Target')}: <b>${fmt(g.target)}</b>${g.fakeTv ? ` <small class="muted">${L('(sat na TV-u je išao 15% sporije 😈)', '(the TV clock ran 15% slow 😈)')}</small>` : ''}</h1>
       <div class="timeline">
         <div class="axis"></div>
         <div class="target-line"><span>🎯</span></div>
@@ -260,44 +267,44 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        <p class="muted">Ceo ekran je STOP dugme.</p>
+        <p class="muted">${L('Ceo ekran je STOP dugme.', 'The whole screen is the STOP button.')}</p>
       </section>`;
   }
 
   if (g.step === 'ready') {
     return `
       <section class="tap-zone clock-phone ready">
-        <div class="round-label">Runda ${g.round}/${g.rounds}</div>
-        <p class="muted">Zaustavi na</p>
+        <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+        <p class="muted">${L('Zaustavi na', 'Stop at')}</p>
         <div class="clock-goal">${fmt(g.target)}</div>
-        <p>${g.visible ? `Sat vidiš prve ${g.visible / 1000} s` : 'Sat ne vidiš uopšte 🙈'}</p>
-        <p class="muted">Kreće za trenutak…</p>
+        <p>${g.visible ? L(`Sat vidiš prve ${g.visible / 1000} s`, `You see the clock for the first ${g.visible / 1000} s`) : L('Sat ne vidiš uopšte 🙈', 'You won’t see the clock at all 🙈')}</p>
+        <p class="muted">${L('Kreće za trenutak…', 'Starting in a moment…')}</p>
       </section>`;
   }
 
   if (g.step === 'result') {
     const r = g.result.find((x) => x.id === id);
-    if (!r) return '<section class="tap-zone result"><div class="huge">🍿</div><h2>Igraš od sledeće runde</h2></section>';
+    if (!r) return `<section class="tap-zone result"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You’re in from next round')}</h2></section>`;
     const big = r.miss ? '💤' : r.best ? '🎯' : r.diff < 300 ? '👌' : r.diff < 1000 ? '🤏' : '🫠';
     return `
       <section class="tap-zone result">
         <div class="huge">${big}</div>
-        <h2>${r.miss ? 'Nisi stao/la' : fmt(r.ms)}</h2>
-        ${r.miss ? '' : `<p>Cilj ${fmt(g.target)} · ${r.ms > g.target ? 'kasno' : 'rano'} za ${(r.diff / 1000).toFixed(2).replace('.', ',')} s</p>`}
+        <h2>${r.miss ? L('Nisi stao/la', 'You didn’t stop') : fmt(r.ms)}</h2>
+        ${r.miss ? '' : `<p>${L(`Cilj ${fmt(g.target)} · ${r.ms > g.target ? 'kasno' : 'rano'} za ${dec((r.diff / 1000).toFixed(2))} s`, `Target ${fmt(g.target)} · ${dec((r.diff / 1000).toFixed(2))} s ${r.ms > g.target ? 'late' : 'early'}`)}</p>`}
         <p class="pts-big">+${r.pts}</p>
       </section>`;
   }
 
   // --- teče vreme ---
   if (!g.ids.includes(id)) {
-    return '<section class="tap-zone intro"><div class="huge">🍿</div><h2>Igraš od sledeće runde</h2></section>';
+    return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You’re in from next round')}</h2></section>`;
   }
   if (local.stopped != null || id in (g.stops ?? {})) {
     return `
       <section class="tap-zone done ok">
         <div class="huge">✋</div>
-        <h2>Stao/la si!</h2>
-        <p>Koliko si blizu — videćeš ${pc.state.online ? 'gore na tabli' : 'na TV-u'} 😏</p>
+        <h2>${L('Stao/la si!', 'Stopped!')}</h2>
+        <p>${pc.state.online ? L('Koliko si blizu — videćeš gore na tabli 😏', 'How close were you? Check the board up top 😏') : L('Koliko si blizu — videćeš na TV-u 😏', 'How close were you? Watch the TV 😏')}</p>
       </section>`;
   }
   if (local.startAt == null) {
@@ -309,8 +316,8 @@ export function renderPlayer(pc) {
   startPhoneLoop(pc);
   return `
     <section class="tap-zone clock-phone">
-      <div class="round-label">Runda ${g.round}/${g.rounds}</div>
-      <p class="muted">Cilj ${fmt(g.target)}</p>
+      <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+      <p class="muted">${L('Cilj', 'Target')} ${fmt(g.target)}</p>
       <div id="p-clock" class="p-clock">${g.visible ? fmt(0) : '🙈'}</div>
       <div class="stop-btn">STOP ✋</div>
     </section>`;

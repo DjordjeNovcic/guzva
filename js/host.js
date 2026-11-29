@@ -1,9 +1,10 @@
 // Glavni ekran (TV / laptop). Drži stanje sobe i igre, i šalje ga telefonima.
 import { NET_MODE, connect, netFlags } from './net.js';
+import { getLang, L } from './i18n.js';
 import { AVATARS, esc, joinUrl, makeCode, morph, qrSvg, shuffle } from './ui.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { isRunning, musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock } from './sound.js';
-import { DEFAULT_PENALTIES, SPIN_MS, animateWheel, makeSpin, renderWheelHost } from './wheel.js';
+import { SPIN_MS, animateWheel, defaultPenalties, makeSpin, renderWheelHost } from './wheel.js';
 
 const MAX_PLAYERS = 10;
 const MIN_PLAYERS = 2;
@@ -66,6 +67,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       sfx: online ? state.sfx : undefined,
       gate: state.gate,
       penaltyCount: state.penalties.length,
+      lang: getLang(), // jezik sobe — telefoni se prebace na njega
     });
     render(board);
   }
@@ -229,7 +231,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
 
     switch (type) {
       case 'join': {
-        const name = String(payload.name ?? '').trim().slice(0, 14) || 'Igrač';
+        const name = String(payload.name ?? '').trim().slice(0, 14) || L('Igrač', 'Player');
         const avatar = AVATARS.includes(payload.avatar) ? payload.avatar : AVATARS[0];
         if (!player) {
           if (state.players.length >= MAX_PLAYERS) return net.send('full', {}, from);
@@ -356,21 +358,21 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   // --- prikaz ---------------------------------------------------------------
   function boardHtml() {
     if (state.phase === 'lobby') return renderLobby();
-    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx) + readyStrip() + (online ? '' : '<button class="btn skip-tv" data-action="skip">⏭ Preskoči igru</button>');
+    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx) + readyStrip() + (online ? '' : `<button class="btn skip-tv" data-action="skip">⏭ ${L('Preskoči igru', 'Skip game')}</button>`);
     return renderFinal();
   }
 
   function readyStrip() {
     const gate = state.gate;
     if (!gate) return '';
-    if (gate.open) return '<div class="ready-strip go">Kreće! 🚀</div>';
+    if (gate.open) return `<div class="ready-strip go">${L('Kreće!', "Let's go!")} 🚀</div>`;
     const players = ctx.activePlayers();
     const count = players.filter((p) => gate.ready[p.id]).length;
     return `
       <div class="ready-strip">
-        <span>Pročitajte pravila i stisnite <b>Spreman</b> na telefonu · ${count}/${players.length}</span>
+        <span>${L('Pročitajte pravila i stisnite <b>Spreman</b> na telefonu', 'Read the rules and tap <b>Ready</b> on your phone')} · ${count}/${players.length}</span>
         <span class="ready-chips">${players.map((p) => `<span class="${gate.ready[p.id] ? 'ok' : ''}">${p.avatar} ${gate.ready[p.id] ? '✅' : '⏳'}</span>`).join('')}</span>
-        <button class="btn" data-action="go">Kreni odmah ▶</button>
+        <button class="btn" data-action="go">${L('Kreni odmah', 'Start now')} ▶</button>
       </div>`;
   }
 
@@ -389,36 +391,36 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       <li class="player-chip ${p.connected ? '' : 'away'} ${isNew ? 'pop' : ''}">
         <span class="avatar">${p.avatar}</span>
         <span class="name">${esc(p.name)}</span>
-        ${p.id === state.vip ? '<span class="tag">👑 bira</span>' : ''}
+        ${p.id === state.vip ? `<span class="tag">👑 ${L('bira', 'picks')}</span>` : ''}
       </li>`;
     }).join('');
-    const empty = Array.from({ length: Math.max(0, 4 - state.players.length) }, () => '<li class="player-chip ghost"><span class="avatar">?</span><span class="name">čeka se…</span></li>').join('');
+    const empty = Array.from({ length: Math.max(0, 4 - state.players.length) }, () => `<li class="player-chip ghost"><span class="avatar">?</span><span class="name">${L('čeka se…', 'waiting…')}</span></li>`).join('');
 
     return `
       <section class="lobby">
         <div class="lobby-join">
           <h1 class="logo small">Ludnica<span>!</span></h1>
-          <p class="hint">Uđi telefonom: skeniraj kod ili otvori sajt i upiši šifru</p>
-          <div class="room-code" aria-label="Šifra sobe">${code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
+          <p class="hint">${L('Uđi telefonom: skeniraj kod ili otvori sajt i upiši šifru', 'Join with your phone: scan the code or open the site and enter the code')}</p>
+          <div class="room-code" aria-label="${L('Šifra sobe', 'Room code')}">${code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
           <div class="qr">${qr}</div>
           <p class="local-note">
             ${NET_MODE === 'local'
-              ? 'Lokalni režim: igrači ulaze iz <b>istog browsera</b> (Firebase još nije podešen).<br>'
+              ? `${L('Lokalni režim: igrači ulaze iz <b>istog browsera</b> (Firebase još nije podešen).', 'Local mode: players join from the <b>same browser</b> (Firebase not set up).')}<br>`
               : `<span class="join-url">${esc(url.replace(/^https?:\/\//, ''))}</span><br>`}
-            <button class="link" data-action="open-player">➕ Otvori igrača u novoj kartici</button>
+            <button class="link" data-action="open-player">➕ ${L('Otvori igrača u novoj kartici', 'Open a player in a new tab')}</button>
           </p>
         </div>
 
         <div class="lobby-players">
-          <h2>Igrači <small>${state.players.length}/${MAX_PLAYERS}</small></h2>
+          <h2>${L('Igrači', 'Players')} <small>${state.players.length}/${MAX_PLAYERS}</small></h2>
           <ul class="player-grid">${slots}${empty}</ul>
 
-          <h2 class="games-title">Igre <small class="muted">${only ? '' : `— izabrano ${state.selected.length}/${GAME_ORDER.length}, redosled je nasumičan 🎲`}</small></h2>
+          <h2 class="games-title">${L('Igre', 'Games')} <small class="muted">${only ? '' : L(`— izabrano ${state.selected.length}/${GAME_ORDER.length}, redosled je nasumičan 🎲`, `— ${state.selected.length}/${GAME_ORDER.length} picked, random order 🎲`)}</small></h2>
           ${only ? '' : `<div class="quick-picks">
-            <button class="btn" data-action="pick" data-game="all">✅ Sve</button>
-            <button class="btn" data-action="pick" data-game="random5">🎲 Nasumično 5</button>
-            <button class="btn" data-action="pick" data-game="blitz">⚡ Samo blic</button>
-            <button class="btn" data-action="pick" data-game="none">Ništa</button>
+            <button class="btn" data-action="pick" data-game="all">✅ ${L('Sve', 'All')}</button>
+            <button class="btn" data-action="pick" data-game="random5">🎲 ${L('Nasumično 5', 'Random 5')}</button>
+            <button class="btn" data-action="pick" data-game="blitz">⚡ ${L('Samo blic', 'Quick only')}</button>
+            <button class="btn" data-action="pick" data-game="none">${L('Ništa', 'None')}</button>
           </div>`}
           <div class="game-cards compact">
             ${GAME_ORDER.map((gid) => {
@@ -435,12 +437,12 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           </div>
 
           <p class="sound-line">${online ? '' : !isRunning()
-            ? '<span class="sound-hint">🔇 Klikni bilo gde na ovom ekranu da uključiš zvuk i muziku</span>'
-            : `<button class="btn" data-action="music">${musicMuted() ? '🎵 Uključi muziku' : '🔇 Isključi muziku'}</button>`}</p>
-          <p class="muted penalty-count">🎡 Kazni za točak: <b>${state.penalties.length}</b> od društva + ${DEFAULT_PENALTIES.length} podrazumevanih · upisuju se sa telefona</p>
+            ? `<span class="sound-hint">🔇 ${L('Klikni bilo gde na ovom ekranu da uključiš zvuk i muziku', 'Click anywhere on this screen to turn on sound and music')}</span>`
+            : `<button class="btn" data-action="music">${musicMuted() ? `🎵 ${L('Uključi muziku', 'Music on')}` : `🔇 ${L('Isključi muziku', 'Music off')}`}</button>`}</p>
+          <p class="muted penalty-count">🎡 ${L(`Kazni za točak: <b>${state.penalties.length}</b> od društva + ${defaultPenalties().length} podrazumevanih · upisuju se sa telefona`, `Wheel forfeits: <b>${state.penalties.length}</b> from the group + ${defaultPenalties().length} built-in · add them from your phone`)}</p>
 
           <button class="btn primary big" data-action="start" ${active < MIN_PLAYERS || !state.selected.length ? 'disabled' : ''}>
-            ${active < MIN_PLAYERS ? `Treba bar ${MIN_PLAYERS} igrača` : !state.selected.length ? 'Izaberi bar jednu igru' : only ? 'Počni igru ▶' : `Počni žurku ▶ <small>(${state.selected.length} ${state.selected.length === 1 ? 'igra' : 'igara'}, nasumičnim redom)</small>`}
+            ${active < MIN_PLAYERS ? L(`Treba bar ${MIN_PLAYERS} igrača`, `Need at least ${MIN_PLAYERS} players`) : !state.selected.length ? L('Izaberi bar jednu igru', 'Pick at least one game') : only ? L('Počni igru ▶', 'Start game ▶') : L(`Počni žurku ▶ <small>(${state.selected.length} ${state.selected.length === 1 ? 'igra' : 'igara'}, nasumičnim redom)</small>`, `Start the party ▶ <small>(${state.selected.length} ${state.selected.length === 1 ? 'game' : 'games'}, random order)</small>`)}
           </button>
         </div>
       </section>`;
@@ -471,7 +473,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       return `
         ${renderWheelHost(state.wheel, ctx.player)}
         <div class="actions wheel-actions ${state.wheel.done ? '' : 'hidden'}">
-          <button class="btn big" data-action="lobby">Nova žurka 🎉</button>
+          <button class="btn big" data-action="lobby">${L('Nova žurka', 'New party')} 🎉</button>
         </div>`;
     }
 
@@ -483,12 +485,12 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       const ranked = [...state.players].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0));
       return `
         <section class="final">
-          <h1>🎉 Kraj žurke!</h1>
-          <p class="muted">${single ? `${GAMES[state.gameId].meta.emoji} ${GAMES[state.gameId].meta.name}` : `Ukupno posle ${party.index + 1} ${party.index === 0 ? 'igre' : 'igara'}`}</p>
+          <h1>🎉 ${L('Kraj žurke!', 'Party over!')}</h1>
+          <p class="muted">${single ? `${GAMES[state.gameId].meta.emoji} ${GAMES[state.gameId].meta.name}` : L(`Ukupno posle ${party.index + 1} ${party.index === 0 ? 'igre' : 'igara'}`, `Total after ${party.index + 1} ${party.index === 0 ? 'game' : 'games'}`)}</p>
           ${podiumHtml(ranked, key)}
           <div class="actions">
-            <button class="btn primary big" data-action="spin">🎡 Točak kazne za poslednjeg</button>
-            <button class="btn big" data-action="lobby">Nova žurka 🎉</button>
+            <button class="btn primary big" data-action="spin">🎡 ${L('Točak kazne za poslednjeg', 'Forfeit wheel for last place')}</button>
+            <button class="btn big" data-action="lobby">${L('Nova žurka', 'New party')} 🎉</button>
           </div>
         </section>`;
     }
@@ -500,19 +502,19 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     const totals = [...state.players].sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
     return `
       <section class="final party-final">
-        <h1>${game.emoji} ${game.name} — gotovo!</h1>
+        <h1>${game.emoji} ${game.name} — ${L('gotovo!', 'done!')}</h1>
         <div class="final-split">
           <div>${podiumHtml(ranked, 'score')}</div>
           <div class="totals">
-            <h2>Žurka <small>igra ${party.index + 1}/${party.queue.length}</small></h2>
-            <p class="muted small">Za žurku: 1. mesto 10 · 2. 7 · 3. 5 · 4. 4 …</p>
+            <h2>${L('Žurka', 'Party')} <small>${L('igra', 'game')} ${party.index + 1}/${party.queue.length}</small></h2>
+            <p class="muted small">${L('Za žurku: 1. mesto 10 · 2. 7 · 3. 5 · 4. 4 …', 'Party points: 1st 10 · 2nd 7 · 3rd 5 · 4th 4 …')}</p>
             <ol>${totals.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p.total ?? 0}</b></li>`).join('')}</ol>
           </div>
         </div>
         <div class="next-up">
-          <span>Sledeća: <b>${next.emoji} ${next.name}</b></span>
+          <span>${L('Sledeća', 'Next')}: <b>${next.emoji} ${next.name}</b></span>
           <div class="countdown"><div style="animation-duration:${NEXT_IN * speed}ms"></div></div>
-          <button class="btn primary" data-action="next">Dalje ▶</button>
+          <button class="btn primary" data-action="next">${L('Dalje', 'Next')} ▶</button>
         </div>
       </section>`;
   }

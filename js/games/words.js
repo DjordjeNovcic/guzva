@@ -4,33 +4,55 @@
 // latinice (sa svim oblicima: kuća, kuće, kućama…).
 // Poeni: koliko slova ima tvoja najduža reč. Najduža u rundi: još +3.
 import { esc, shuffle } from '../ui.js';
+import { L, getLang } from '../i18n.js';
 
 export const meta = {
   id: 'words',
-  name: 'Najduža reč',
+  get name() { return L('Najduža reč', 'Longest Word'); },
   emoji: '🔤',
-  rules: 'Od ponuđenih slova složi <b>što dužu pravu reč</b> za 60 sekundi. Poen po slovu, najduža reč u rundi <b>+3</b>.',
+  get rules() {
+    return L(
+      'Od ponuđenih slova složi <b>što dužu pravu reč</b> za 60 sekundi. Poen po slovu, najduža reč u rundi <b>+3</b>.',
+      'Use the letters to make <b>the longest real word</b> you can in 60 seconds. A point per letter, longest word of the round <b>+3</b>.',
+    );
+  },
 };
 
 const ROUNDS = 3;
 const ROUND_MS = 60000;
 const LETTERS = 13;
 const LONGEST_BONUS = 3;
-// Dopunska slova, otprilike po učestalosti u srpskom.
-const BAG = 'aaaaaaeeeeeiiiiioooooouuunnnnrrrrssssttttjjjkkklllmmmdddvvvpppgggzzbbcčćšž';
+// Dopunska slova, otprilike po učestalosti u jeziku (srpski / engleski).
+const BAGS = {
+  sr: 'aaaaaaeeeeeiiiiioooooouuunnnnrrrrssssttttjjjkkklllmmmdddvvvpppgggzzbbcčćšž',
+  en: 'eeeeeeeaaaaaiiiiiooooouuttttnnnnnsssssrrrrrllllddddccchhhmmmpppggbbyywfkv',
+};
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 // --- rečnik (učitava ga samo glavni ekran, kad igra počne) -----------------
-let dict = null;
-function loadDict() {
-  dict ??= fetch(new URL('../../vendor/words-sr.txt', import.meta.url))
-    .then((r) => r.text())
+// Rečnik po jeziku sobe (vendor/words-<lang>.txt). Ako fali — srpski.
+const dicts = {};
+let gameLang = 'sr'; // jezik rečnika za igru koja traje
+function loadDict(lang = gameLang) {
+  if (!BAGS[lang]) lang = 'sr';
+  dicts[lang] ??= fetch(new URL(`../../vendor/words-${lang}.txt`, import.meta.url))
+    .then((r) => {
+      if (!r.ok) throw new Error(`words-${lang}.txt: ${r.status}`);
+      return r.text();
+    })
     .then((text) => {
-      const list = text.split('\n').filter(Boolean);
-      return { set: new Set(list), list, seeds: list.filter((w) => w.length >= 9 && w.length <= 11) };
+      const list = text.split('\n').map((w) => w.trim()).filter(Boolean);
+      const seeds = list.filter((w) => w.length >= 9 && w.length <= 11);
+      if (!seeds.length) throw new Error(`words-${lang}.txt: empty`);
+      return { lang, set: new Set(list), list, seeds };
+    })
+    .catch((err) => {
+      if (lang === 'sr') { delete dicts.sr; throw err; }
+      console.warn('Rečnik nije učitan, ide srpski:', err);
+      return loadDict('sr');
     });
-  return dict;
+  return dicts[lang];
 }
 
 const countLetters = (letters) => {
@@ -51,7 +73,8 @@ function fits(word, counts) {
 function makeLetters(d) {
   const seed = pick(d.seeds);
   const letters = [...seed];
-  while (letters.length < LETTERS) letters.push(pick(BAG));
+  const bag = BAGS[d.lang] ?? BAGS.sr;
+  while (letters.length < LETTERS) letters.push(pick(bag));
   return shuffle(letters);
 }
 
@@ -75,6 +98,7 @@ function longestPossible(d, letters) {
 let roundStartedAt = 0;
 
 export function start(ctx) {
+  gameLang = BAGS[getLang()] ? getLang() : 'sr';
   loadDict();
   ctx.state.game = {
     id: 'words',
@@ -132,7 +156,7 @@ export async function onMessage(ctx, from, type, payload) {
   if (ok && word.length > (g.best[from]?.length ?? 0)) {
     g.best[from] = word;
     const p = ctx.player(from);
-    g.alert = { text: `${p?.avatar ?? ''} ${p?.name ?? '?'}: reč od ${word.length} slova!`, seq: (g.alert?.seq ?? 0) + 1 };
+    g.alert = { text: L(`${p?.avatar ?? ''} ${p?.name ?? '?'}: reč od ${word.length} slova!`, `${p?.avatar ?? ''} ${p?.name ?? '?'}: a ${word.length}-letter word!`), seq: (g.alert?.seq ?? 0) + 1 };
     ctx.sound('cash');
   } else if (!ok) {
     ctx.sound('out');
@@ -180,11 +204,11 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.rounds} runde · ${LETTERS} slova · ${ROUND_MS / 1000} s · reč možeš da pošalješ više puta — računa se najduža</p>
+        <p class="muted">${L(`${g.rounds} runde · ${LETTERS} slova · ${ROUND_MS / 1000} s · reč možeš da pošalješ više puta — računa se najduža`, `${g.rounds} rounds · ${LETTERS} letters · ${ROUND_MS / 1000} s · send as many words as you like — your longest counts`)}</p>
       </section>`;
   }
 
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
 
   if (g.step === 'result') {
     const { rows, longest } = g.result;
@@ -200,12 +224,12 @@ export function renderHost(ctx) {
                 <span class="place">${r.word ? i + 1 : '–'}</span>
                 <span class="avatar">${p?.avatar ?? '❔'}</span>
                 <span class="name">${esc(p?.name ?? '?')} ${r.top ? `<span class="tag-pill lion">🏆 +${LONGEST_BONUS}</span>` : ''}</span>
-                <span class="${r.word ? 'ms word-found' : 'bad'}">${r.word ? esc(r.word.toUpperCase()) : 'bez reči'}</span>
+                <span class="${r.word ? 'ms word-found' : 'bad'}">${r.word ? esc(r.word.toUpperCase()) : L('bez reči', 'no word')}</span>
                 <span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span>
               </li>`;
           }).join('')}
         </ol>
-        ${longest.length ? `<p class="muted longest">Najduže moguće: <b>${longest.map((w) => esc(w.toUpperCase())).join(', ')}</b> (${longest[0].length} slova)</p>` : ''}
+        ${longest.length ? `<p class="muted longest">${L('Najduže moguće', 'Longest possible')}: <b>${longest.map((w) => esc(w.toUpperCase())).join(', ')}</b> (${longest[0].length} ${L('slova', 'letters')})</p>` : ''}
       </section>`;
   }
 
@@ -238,7 +262,7 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        <p class="muted">Tapkaj slova redom, pa „Pošalji“. Probaj više puta!</p>
+        <p class="muted">${L('Tapkaj slova redom, pa „Pošalji“. Probaj više puta!', 'Tap the letters in order, then “Send”. Try as often as you like!')}</p>
       </section>`;
   }
 
@@ -247,9 +271,9 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone result">
         <div class="huge">${r?.top ? '🏆' : r?.word ? '📖' : '🤐'}</div>
-        <h2>${r?.word ? esc(r.word.toUpperCase()) : 'Bez reči'}</h2>
+        <h2>${r?.word ? esc(r.word.toUpperCase()) : L('Bez reči', 'No word')}</h2>
         <p class="pts-big">+${r?.pts ?? 0}</p>
-        ${g.result.longest.length ? `<p class="muted">Najduže moguće: <b>${esc(g.result.longest[0].toUpperCase())}</b></p>` : ''}
+        ${g.result.longest.length ? `<p class="muted">${L('Najduže moguće', 'Longest possible')}: <b>${esc(g.result.longest[0].toUpperCase())}</b></p>` : ''}
       </section>`;
   }
 
@@ -262,12 +286,12 @@ export function renderPlayer(pc) {
   const last = g.last?.[id];
   const feedback = last
     ? last.ok
-      ? `✅ ${esc(last.word.toUpperCase())} — ${last.word.length} slova`
-      : `❌ ${esc(last.word.toUpperCase())} — ${last.reason === 'slova' ? 'nema tih slova' : 'nije u rečniku'}`
-    : 'Složi reč i pošalji';
+      ? `✅ ${esc(last.word.toUpperCase())} — ${last.word.length} ${L('slova', 'letters')}`
+      : `❌ ${esc(last.word.toUpperCase())} — ${last.reason === 'slova' ? L('nema tih slova', 'letters not there') : L('nije u rečniku', 'not in the dictionary')}`
+    : L('Složi reč i pošalji', 'Make a word and send it');
   return `
     <section class="tap-zone words-phone">
-      <div class="round-label">Runda ${g.round}/${g.rounds}</div>
+      <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
       ${timer(g.total, left)}
       <div class="word-now">${word ? esc(word.toUpperCase()) : '<span class="muted">…</span>'}</div>
       <div class="phone-tiles">
@@ -276,10 +300,10 @@ export function renderPlayer(pc) {
       <div class="word-actions">
         <button class="btn" data-w="back">⌫</button>
         <button class="btn" data-w="clear">✖</button>
-        <button class="btn primary" data-w="send" ${word.length < 2 ? 'disabled' : ''}>Pošalji</button>
+        <button class="btn primary" data-w="send" ${word.length < 2 ? 'disabled' : ''}>${L('Pošalji', 'Send')}</button>
       </div>
       <p class="word-feedback ${last ? (last.ok ? 'ok' : 'bad') : ''}">${feedback}</p>
-      <p class="muted">Tvoja najduža: <b>${best ? `${esc(best.toUpperCase())} (${best.length})` : '—'}</b></p>
+      <p class="muted">${L('Tvoja najduža', 'Your longest')}: <b>${best ? `${esc(best.toUpperCase())} (${best.length})` : '—'}</b></p>
     </section>`;
 }
 

@@ -1,5 +1,6 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
 import { connect, netFlags } from './net.js';
+import { L, ordinal, setLang } from './i18n.js';
 import { AVATARS, esc, joinUrl, morph, store, uid } from './ui.js';
 import { musicMuted, musicVolume, needsTap, onSoundState, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound, wake as wakeSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
@@ -43,6 +44,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (from !== 'host') return;
     if (type === 'state') {
       state = payload;
+      // Telefon priča jezikom sobe (pitanja, pravila i tabla su na tom jeziku).
+      if (state.lang) setLang(state.lang, false);
       hostGone = false;
       const me = state.players.find((p) => p.id === id);
       if (me && !joined) {
@@ -69,7 +72,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
       }
       if (joined) render();
     }
-    if (type === 'full') { error = 'Soba je puna (max 10 igrača).'; joining = false; clearInterval(retry); render(); }
+    if (type === 'full') { error = L('Soba je puna (max 10 igrača).', 'The room is full (max 10 players).'); joining = false; clearInterval(retry); render(); }
     if (type === 'closed') { hostGone = true; render(); }
     if (type === 'rtc') { voice?.onSignal(payload); return; }
     // Privatne poruke samo za ovaj telefon (npr. tajna uloga u Saboteru).
@@ -78,7 +81,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
   function join() {
     profile.name = profile.name.trim().slice(0, 14);
-    if (!profile.name) { error = 'Upiši ime 🙂'; return render(); }
+    if (!profile.name) { error = L('Upiši ime 🙂', 'Enter your name 🙂'); return render(); }
     store.set('guzva:name', profile.name);
     store.set('guzva:avatar', profile.avatar);
     joining = true;
@@ -89,7 +92,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
       if (joined) return clearInterval(retry);
       net.send('join', profile);
       if (Date.now() - startedAt > 3000 && !error) {
-        error = `Soba ${code} nije pronađena. Da li je soba još otvorena?`;
+        error = L(`Soba ${code} nije pronađena. Da li je soba još otvorena?`, `Room ${code} not found. Is the room still open?`);
         render();
       }
     };
@@ -189,9 +192,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (hostGone) return show(`
       <section class="center-card">
         <div class="huge">📺💤</div>
-        <h2>Glavni ekran je zatvoren</h2>
-        <p>Kad se soba ponovo otvori, dobićeš novu šifru.</p>
-        <a class="btn" href="./">Početna</a>
+        <h2>${L('Glavni ekran je zatvoren', 'The main screen was closed')}</h2>
+        <p>${L('Kad se soba ponovo otvori, dobićeš novu šifru.', "When the room is opened again, you'll get a new code.")}</p>
+        <a class="btn" href="./">${L('Početna', 'Home')}</a>
       </section>`);
     if (!joined) return show(renderJoin());
 
@@ -226,16 +229,16 @@ export function startPlayer(app, code, { creator = false } = {}) {
     return `
       <form class="join" autocomplete="off">
         ${creator
-          ? '<h2 class="online-title">🌍 Online soba</h2><p class="muted">Bez TV-a: svako igra sa svog telefona, gde god da je. Prvo — ko si ti?</p>'
-          : `<p class="room-label">Soba <b>${esc(code)}</b></p>`}
-        <label for="name">Kako se zoveš?</label>
-        <input id="name" name="name" maxlength="14" value="${esc(profile.name)}" placeholder="Ime" ${joining ? 'disabled' : ''}>
-        <p class="label">Izaberi lika</p>
+          ? `<h2 class="online-title">🌍 ${L('Online soba', 'Online room')}</h2><p class="muted">${L('Bez TV-a: svako igra sa svog telefona, gde god da je. Prvo — ko si ti?', 'No TV needed: everyone plays on their own phone, wherever they are. First — who are you?')}</p>`
+          : `<p class="room-label">${L('Soba', 'Room')} <b>${esc(code)}</b></p>`}
+        <label for="name">${L('Kako se zoveš?', "What's your name?")}</label>
+        <input id="name" name="name" maxlength="14" value="${esc(profile.name)}" placeholder="${L('Ime', 'Name')}" ${joining ? 'disabled' : ''}>
+        <p class="label">${L('Izaberi lika', 'Pick a character')}</p>
         <div class="avatar-grid">
           ${AVATARS.map((a) => `<button type="button" class="avatar-pick ${a === profile.avatar ? 'selected' : ''}" data-action="avatar" data-value="${a}">${a}</button>`).join('')}
         </div>
         ${error ? `<p class="error">${esc(error)}</p>` : ''}
-        <button class="btn primary big" type="submit" ${joining ? 'disabled' : ''}>${joining ? 'Ulazim…' : 'Uđi u igru'}</button>
+        <button class="btn primary big" type="submit" ${joining ? 'disabled' : ''}>${joining ? L('Ulazim…', 'Joining…') : L('Uđi u igru', 'Join the game')}</button>
       </form>`;
   }
 
@@ -248,23 +251,23 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
     const start = isVip
       ? (inRoom.length >= 2 && selected.length
-        ? `<button class="btn primary big" data-action="start">Kreni žurku ▶ <small>(${selected.length} ${selected.length === 1 ? 'igra' : 'igara'})</small></button>`
-        : `<p class="lobby-wait">${selected.length ? `Čekamo još bar jednog igrača${state.online ? ' — pozovi društvo ☝️' : ''}` : 'Štikliraj bar jednu igru 👇'}</p>`)
-      : `<p class="lobby-wait">👑 ${esc(vip?.name ?? 'Prvi igrač')} bira igre i pokreće žurku</p>`;
+        ? `<button class="btn primary big" data-action="start">${L(`Kreni žurku ▶ <small>(${selected.length} ${selected.length === 1 ? 'igra' : 'igara'})</small>`, `Start the party ▶ <small>(${selected.length} ${selected.length === 1 ? 'game' : 'games'})</small>`)}</button>`
+        : `<p class="lobby-wait">${selected.length ? L(`Čekamo još bar jednog igrača${state.online ? ' — pozovi društvo ☝️' : ''}`, `Waiting for at least one more player${state.online ? ' — invite your friends ☝️' : ''}`) : L('Štikliraj bar jednu igru 👇', 'Tick at least one game 👇')}</p>`)
+      : `<p class="lobby-wait">${L(`👑 ${esc(vip?.name ?? 'Prvi igrač')} bira igre i pokreće žurku`, `👑 ${esc(vip?.name ?? 'The first player')} picks the games and starts the party`)}</p>`;
 
     const gamesOpen = isVip && local.gamesOpen;
     const games = `
       <div class="lobby-box">
         <button class="box-head" data-action="${isVip ? 'games' : ''}" ${isVip ? '' : 'disabled'}>
-          <span>🎮 Igre: <b>${selected.length}/${total}</b> · nasumičnim redom</span>
-          ${isVip ? `<span class="box-toggle">${gamesOpen ? 'Zatvori ▴' : 'Izmeni ▾'}</span>` : ''}
+          <span>${L(`🎮 Igre: <b>${selected.length}/${total}</b> · nasumičnim redom`, `🎮 Games: <b>${selected.length}/${total}</b> · random order`)}</span>
+          ${isVip ? `<span class="box-toggle">${gamesOpen ? L('Zatvori ▴', 'Close ▴') : L('Izmeni ▾', 'Edit ▾')}</span>` : ''}
         </button>
         ${gamesOpen ? `
           <div class="quick-picks small-picks">
-            <button class="chip-btn" data-action="pick" data-game="all">✅ Sve</button>
-            <button class="chip-btn" data-action="pick" data-game="random5">🎲 Nasumično 5</button>
-            <button class="chip-btn" data-action="pick" data-game="blitz">⚡ Blic</button>
-            <button class="chip-btn" data-action="pick" data-game="none">Ništa</button>
+            <button class="chip-btn" data-action="pick" data-game="all">✅ ${L('Sve', 'All')}</button>
+            <button class="chip-btn" data-action="pick" data-game="random5">🎲 ${L('Nasumično 5', 'Random 5')}</button>
+            <button class="chip-btn" data-action="pick" data-game="blitz">⚡ ${L('Blic', 'Quick')}</button>
+            <button class="chip-btn" data-action="pick" data-game="none">${L('Ništa', 'None')}</button>
           </div>
           <div class="games-grid">
             ${GAME_ORDER.map((gid) => {
@@ -278,16 +281,16 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const penalties = `
       <div class="lobby-box">
         <button class="box-head" data-action="penalties">
-          <span>🎡 Kazne za točak: <b>${state.penaltyCount ?? 0}</b> od društva</span>
-          <span class="box-toggle">${local.penaltiesOpen ? 'Zatvori ▴' : 'Dodaj ▾'}</span>
+          <span>${L(`🎡 Kazne za točak: <b>${state.penaltyCount ?? 0}</b> od društva`, `🎡 Wheel forfeits: <b>${state.penaltyCount ?? 0}</b> from the group`)}</span>
+          <span class="box-toggle">${local.penaltiesOpen ? L('Zatvori ▴', 'Close ▴') : L('Dodaj ▾', 'Add ▾')}</span>
         </button>
         ${local.penaltiesOpen ? `
           <form id="penalty-form" class="penalty-form" autocomplete="off">
             <div class="row">
-              <input id="penalty" name="penalty" maxlength="80" placeholder="npr. Otpevaj himnu 🎤" value="${esc(penaltyDraft)}">
+              <input id="penalty" name="penalty" maxlength="80" placeholder="${L('npr. Otpevaj himnu 🎤', 'e.g. Sing the national anthem 🎤')}" value="${esc(penaltyDraft)}">
               <button class="btn" type="submit">➕</button>
             </div>
-            ${penaltiesAdded ? `<p class="muted small">Dodao/la si ${penaltiesAdded} ✅</p>` : ''}
+            ${penaltiesAdded ? `<p class="muted small">${L(`Dodao/la si ${penaltiesAdded} ✅`, `You added ${penaltiesAdded} ✅`)}</p>` : ''}
           </form>` : ''}
       </div>`;
 
@@ -295,11 +298,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
       <section class="lobby-phone center-card">
         <header class="me-row">
           <span class="me-avatar">${me.avatar}</span>
-          <div class="me-text"><b>${esc(me.name)}</b><small>${isVip ? '👑 ti vodiš sobu' : 'unutra si! 🎉'}</small></div>
+          <div class="me-text"><b>${esc(me.name)}</b><small>${isVip ? L('👑 ti vodiš sobu', "👑 you're the host") : L('unutra si! 🎉', "you're in! 🎉")}</small></div>
         </header>
-        ${state.online ? renderInvite() : '<p class="lobby-tv">📺 Gledaj u glavni ekran</p>'}
+        ${state.online ? renderInvite() : `<p class="lobby-tv">📺 ${L('Gledaj u glavni ekran', 'Watch the main screen')}</p>`}
         <div class="who-row">
-          <span class="muted">U sobi (${inRoom.length}):</span>
+          <span class="muted">${L('U sobi', 'In the room')} (${inRoom.length}):</span>
           ${inRoom.map((p) => `<span class="who-chip ${p.id === id ? 'me' : ''} ${voice?.talking(p.id) ? 'talking' : ''}">${p.avatar} ${esc(p.name)}${(state.voice ?? []).includes(p.id) ? ' 🎙️' : ''}</span>`).join('')}
         </div>
         ${state.online ? voiceBar() : ''}
@@ -318,7 +321,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
       return `
         <section class="center-card wheel-phone ${state.wheel.victim === id ? 'victim' : ''}">
           ${renderWheelPlayer(state.wheel, id, state.players)}
-          ${isVip && state.wheel.done ? '<button class="btn primary big" data-action="lobby">Nova žurka 🎉</button>' : ''}
+          ${isVip && state.wheel.done ? `<button class="btn primary big" data-action="lobby">${L('Nova žurka', 'New party')} 🎉</button>` : ''}
           ${state.online ? voiceBar() : ''}
         </section>`;
     }
@@ -331,11 +334,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
       return `
         <section class="center-card">
           <div class="huge">${medalFor(totalPlace)}</div>
-          <h2>${totalPlace}. mesto na žurci!</h2>
-          <p>Ukupno: <b>${me?.total ?? 0}</b> bodova za žurku</p>
+          <h2>${L(`${totalPlace}. mesto na žurci!`, `${ordinal(totalPlace)} place in the party!`)}</h2>
+          <p>${L(`Ukupno: <b>${me?.total ?? 0}</b> bodova za žurku`, `Total: <b>${me?.total ?? 0}</b> party points`)}</p>
           ${isVip ? `
-            <button class="btn primary big" data-action="spin">🎡 Točak kazne</button>
-            <button class="btn" data-action="lobby">Nova žurka 🎉</button>` : '<p class="muted">Gledaj tablu — sledi Točak kazne? 😈</p>'}
+            <button class="btn primary big" data-action="spin">🎡 ${L('Točak kazne', 'Forfeit wheel')}</button>
+            <button class="btn" data-action="lobby">${L('Nova žurka', 'New party')} 🎉</button>` : `<p class="muted">${L('Gledaj tablu — sledi Točak kazne? 😈', 'Watch the board — forfeit wheel next? 😈')}</p>`}
           ${state.online ? voiceBar() : ''}
         </section>`;
     }
@@ -347,11 +350,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
     return `
       <section class="center-card">
         <div class="huge">${medalFor(place)}</div>
-        <h2>${place}. mesto u ovoj igri</h2>
-        <p>${me?.score ?? 0} poena u igri → <b class="gain">+${me?.gain ?? 0}</b> za žurku</p>
-        <p>Žurka: <b>${me?.total ?? 0}</b> (${totalPlace}. mesto)</p>
-        ${next ? `<p class="next-phone">Sledeća: <b>${next.emoji} ${next.name}</b></p>` : ''}
-        ${isVip ? '<button class="btn primary big" data-action="next">Dalje ▶</button>' : '<p class="muted">Kreće za par sekundi…</p>'}
+        <h2>${L(`${place}. mesto u ovoj igri`, `${ordinal(place)} place in this game`)}</h2>
+        <p>${L(`${me?.score ?? 0} poena u igri → <b class="gain">+${me?.gain ?? 0}</b> za žurku`, `${me?.score ?? 0} points in the game → <b class="gain">+${me?.gain ?? 0}</b> party points`)}</p>
+        <p>${L(`Žurka: <b>${me?.total ?? 0}</b> (${totalPlace}. mesto)`, `Party: <b>${me?.total ?? 0}</b> (${ordinal(totalPlace)} place)`)}</p>
+        ${next ? `<p class="next-phone">${L('Sledeća', 'Next')}: <b>${next.emoji} ${next.name}</b></p>` : ''}
+        ${isVip ? `<button class="btn primary big" data-action="next">${L('Dalje', 'Next')} ▶</button>` : `<p class="muted">${L('Kreće za par sekundi…', 'Starting in a few seconds…')}</p>`}
         ${state.online ? voiceBar() : ''}
       </section>`;
   }
@@ -380,8 +383,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const on = voice.enabled;
     const others = (state.voice ?? []).filter((pid) => pid !== id);
     const linked = others.filter((pid) => voice.connected(pid)).length;
-    let note = 'Uključi da se čujete u sobi i između igara. Glas mora da uključi svako ko želi da priča.';
-    if (on) note = others.length ? `Čuješ ${linked}/${others.length} · tokom igre je tišina 🤫` : 'Čekamo da još neko uključi glas…';
+    let note = L('Uključi da se čujete u sobi i između igara. Glas mora da uključi svako ko želi da priča.', 'Turn on to talk in the room and between games. Everyone who wants to talk has to turn it on.');
+    if (on) note = others.length ? L(`Čuješ ${linked}/${others.length} · tokom igre je tišina 🤫`, `You hear ${linked}/${others.length} · silence during games 🤫`) : L('Čekamo da još neko uključi glas…', 'Waiting for someone else to turn on voice…');
     // Ko je uključio glas i da li smo povezani — da se vidi gde zapinje.
     const LABEL = { connected: '✅', relay: '📡', failed: '❌', disconnected: '⚠️', closed: '❌' };
     const people = on && others.length ? `<div class="voice-people">${others.map((pid) => {
@@ -389,14 +392,14 @@ export function startPlayer(app, code, { creator = false } = {}) {
       const st = voice.state(pid);
       return `<span>${p?.avatar ?? ''} ${esc(p?.name ?? '')} ${LABEL[st] ?? '⏳'}</span>`;
     }).join('')}</div>` : '';
-    if (on && others.some((pid) => voice.state(pid) === 'relay')) note += ' · 📡 = preko servera (malo kasni)';
+    if (on && others.some((pid) => voice.state(pid) === 'relay')) note += L(' · 📡 = preko servera (malo kasni)', ' · 📡 = via server (slight delay)');
     return `
       <div class="voice-bar ${compact ? 'compact' : ''}">
         <button class="toggle ${on ? 'on' : ''}" data-action="voice" aria-pressed="${on}">
-          <span>${on ? '🎙️' : '🔇'}</span> Glas <b>${on ? 'uključen' : 'isključen'}</b>
+          <span>${on ? '🎙️' : '🔇'}</span> ${L('Glas', 'Voice')} <b>${on ? L('uključen', 'on') : L('isključen', 'off')}</b>
         </button>
         <button class="toggle ${musicMuted() ? '' : 'on'}" data-action="music" aria-pressed="${!musicMuted()}">
-          <span>${musicMuted() ? '🔇' : '🎵'}</span> Muzika <b>${musicMuted() ? 'isključena' : 'uključena'}</b>
+          <span>${musicMuted() ? '🔇' : '🎵'}</span> ${L('Muzika', 'Music')} <b>${musicMuted() ? L('isključena', 'off') : L('uključena', 'on')}</b>
         </button>
         ${compact ? '' : `${people}<span class="muted small">${note}</span>`}
         ${voice.error ? `<p class="error small">${esc(voice.error)}</p>` : ''}
@@ -409,12 +412,12 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (local.skipAsk && local.skipAsk === state.game?.nonce) {
       return `
         <div class="skip-confirm">
-          <span>Preskočiti ovu igru?</span>
-          <button class="btn primary" data-action="skip">⏭ Da</button>
-          <button class="btn" data-action="skip-no">Ne</button>
+          <span>${L('Preskočiti ovu igru?', 'Skip this game?')}</span>
+          <button class="btn primary" data-action="skip">⏭ ${L('Da', 'Yes')}</button>
+          <button class="btn" data-action="skip-no">${L('Ne', 'No')}</button>
         </div>`;
     }
-    return '<button class="skip-btn" data-action="skip-ask" aria-label="Preskoči igru">⏭</button>';
+    return `<button class="skip-btn" data-action="skip-ask" aria-label="${L('Preskoči igru', 'Skip game')}">⏭</button>`;
   }
 
   // --- „Spreman“ pre svake igre --------------------------------------------
@@ -430,9 +433,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
     return `
       <div class="ready-bar">
         ${mine
-          ? `<p>✅ Spreman/na si · čekamo: ${waiting.map((p) => esc(p.name)).join(', ') || 'još sekund…'}</p>`
-          : '<button class="btn primary big" data-action="ready">Spreman ✋</button>'}
-        ${isVip && mine && waiting.length ? '<button class="link" data-action="go">Kreni bez čekanja ▶</button>' : ''}
+          ? `<p>${L(`✅ Spreman/na si · čekamo: ${waiting.map((p) => esc(p.name)).join(', ') || 'još sekund…'}`, `✅ You're ready · waiting for: ${waiting.map((p) => esc(p.name)).join(', ') || 'one more second…'}`)}</p>`
+          : `<button class="btn primary big" data-action="ready">${L('Spreman', 'Ready')} ✋</button>`}
+        ${isVip && mine && waiting.length ? `<button class="link" data-action="go">${L('Kreni bez čekanja', "Start without waiting")} ▶</button>` : ''}
         ${state.online ? voiceBar(true) : ''}
       </div>`;
   }
@@ -442,23 +445,23 @@ export function startPlayer(app, code, { creator = false } = {}) {
     return `
       <div class="invite">
         <div class="invite-row">
-          <div><p class="muted small">Šifra sobe</p><div class="invite-code">${esc(code)}</div></div>
-          <button class="btn primary" data-action="share">📤 Pozovi</button>
+          <div><p class="muted small">${L('Šifra sobe', 'Room code')}</p><div class="invite-code">${esc(code)}</div></div>
+          <button class="btn primary" data-action="share">📤 ${L('Pozovi', 'Invite')}</button>
         </div>
         ${toast ? `<p class="toast">${esc(toast)}</p>` : ''}
-        ${creator ? '<p class="muted small">📱 Tvoj telefon vodi igru — ne zaključavaj ga i ne izlazi iz browsera.</p>' : ''}
+        ${creator ? `<p class="muted small">📱 ${L('Tvoj telefon vodi igru — ne zaključavaj ga i ne izlazi iz browsera.', "Your phone runs the game — don't lock it or leave the browser.")}</p>` : ''}
       </div>`;
   }
 
   async function share() {
-    const text = `Ludnica! Uđi u moju sobu ${code} 🎉`;
+    const text = L(`Ludnica! Uđi u moju sobu ${code} 🎉`, `Ludnica! Join my room ${code} 🎉`);
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Ludnica!', text, url: link });
         return;
       }
       await navigator.clipboard.writeText(link);
-      toast = 'Link kopiran ✅ — pošalji ga u grupu';
+      toast = L('Link kopiran ✅ — pošalji ga u grupu', 'Link copied ✅ — send it to the group');
     } catch {
       toast = link;
     }
@@ -479,7 +482,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     wrap.className = 'board-wrap';
     boardFrame = document.createElement('iframe');
     boardFrame.className = 'board';
-    boardFrame.title = 'Tabla igre';
+    boardFrame.title = L('Tabla igre', 'Game board');
     boardFrame.setAttribute('aria-hidden', 'true');
     boardFrame.tabIndex = -1;
     const css = new URL('css/style.css', location.href).href;
@@ -532,7 +535,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   const soundHint = document.createElement('div');
   soundHint.className = 'sound-wake';
   soundHint.hidden = true;
-  soundHint.textContent = '🔇 Zvuk je pauziran — tapni bilo gde';
+  soundHint.textContent = L('🔇 Zvuk je pauziran — tapni bilo gde', '🔇 Sound paused — tap anywhere');
   document.body.append(soundHint);
   onSoundState(() => { soundHint.hidden = !needsTap(); });
 

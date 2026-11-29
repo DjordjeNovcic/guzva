@@ -1,7 +1,7 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
 import { connect, netFlags } from './net.js';
 import { L, ordinal, setLang } from './i18n.js';
-import { AVATARS, esc, joinUrl, morph, store, uid } from './ui.js';
+import { AVATARS, confetti, esc, joinUrl, morph, store, uid } from './ui.js';
 import { musicMuted, musicVolume, needsTap, onSoundState, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound, wake as wakeSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { renderWheelPlayer } from './wheel.js';
@@ -147,7 +147,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'pick') net.send('pick', { game: target.dataset.game });
     if (action === 'spin') net.send('spin');
     if (action === 'next') net.send('next');
-    if (action === 'ready') { local.readyKey = gateKey(); net.send('ready'); render(); }
+    if (action === 'ready') { local.readyKey = gateKey(); local.readyAt = performance.now(); net.send('ready'); render(); }
     if (action === 'go') net.send('go');
     if (action === 'voice') {
       if (!voice?.enabled) voice?.enable().then((ok) => { if (ok) { setMusicDucked(true); net.send('voice', { on: true }); voice.sync(state.voice, talkTime()); } });
@@ -211,10 +211,37 @@ export function startPlayer(app, code, { creator = false } = {}) {
     return show(renderFinal(me));
   }
 
+  // Animacije na telefonu: ekran se pri svakom stanju crta ispočetka (innerHTML), pa bi svaka
+  // animacija stalno kretala iz početka. Zato CSS dobija dva „sata“:
+  //   --t  = pre koliko je ms počeo ovaj ekran/korak igre (negativno, kao animation-delay),
+  //   --ft = pre koliko se promenilo stanje unutar koraka (npr. „ispao“, „rešeno“).
+  // Nov element nastavlja animaciju tamo gde je stari stao; kad istekne — miruje.
+  const fx = { key: null, at: 0, sub: null, subAt: 0 };
+  function screenKey() {
+    if (hostGone) return 'gone';
+    if (!joined) return 'join';
+    if (state.phase === 'lobby') return 'lobby';
+    if (state.phase === 'game') return `g:${state.gameId}:${state.game?.nonce ?? ''}:${state.game?.step ?? ''}`;
+    const w = state.wheel;
+    return `f:${state.party?.index ?? 0}:${state.party?.done ? 'end' : 'next'}:${w ? `w${w.seq}${w.done ? 'd' : ''}` : ''}`;
+  }
+  function stampFx(html) {
+    const now = performance.now();
+    const key = screenKey();
+    if (key !== fx.key) { fx.key = key; fx.at = now; }
+    // Stanje unutar koraka: klasa glavnog elementa (bez „heat-N“, koja se menja usput) + sve data-fx oznake.
+    const root = (html.match(/class="([^"]*)"/)?.[1] ?? '').replace(/\bheat-\d\b/, '');
+    const sub = `${key}|${root}|${(html.match(/data-fx="[^"]*"/g) ?? []).join()}`;
+    if (sub !== fx.sub) { fx.sub = sub; fx.subAt = now; }
+    app.style.setProperty('--t', `${Math.round(fx.at - now)}ms`);
+    app.style.setProperty('--ft', `${Math.round(fx.subAt - now)}ms`);
+  }
+
   // Osvežavanje ekrana ne sme da „pojede“ polje u koje neko upravo kuca.
   function show(html, mode = '') {
     document.body.className = `player ${mode} ${state?.online && joined ? 'online' : ''} ${state?.phase === 'lobby' ? 'board-hidden' : ''}`;
     const focused = document.activeElement?.name;
+    stampFx(html);
     app.innerHTML = html;
     if (focused) {
       const el = app.querySelector(`[name="${focused}"]`);
@@ -240,6 +267,14 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${error ? `<p class="error">${esc(error)}</p>` : ''}
         <button class="btn primary big" type="submit" ${joining ? 'disabled' : ''}>${joining ? L('Ulazim…', 'Joining…') : L('Uđi u igru', 'Join the game')}</button>
       </form>`;
+  }
+
+  // Kad je ko prvi put viđen u sobi — novi igrač „iskoči“ (a ne svi pri svakom osvežavanju).
+  const seenAt = new Map();
+  function sinceSeen(pid) {
+    const now = performance.now();
+    if (!seenAt.has(pid)) seenAt.set(pid, now);
+    return Math.round(seenAt.get(pid) - now);
   }
 
   function renderLobby(me) {
@@ -303,7 +338,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${state.online ? renderInvite() : `<p class="lobby-tv">📺 ${L('Gledaj u glavni ekran', 'Watch the main screen')}</p>`}
         <div class="who-row">
           <span class="muted">${L('U sobi', 'In the room')} (${inRoom.length}):</span>
-          ${inRoom.map((p) => `<span class="who-chip ${p.id === id ? 'me' : ''} ${voice?.talking(p.id) ? 'talking' : ''}">${p.avatar} ${esc(p.name)}${(state.voice ?? []).includes(p.id) ? ' 🎙️' : ''}</span>`).join('')}
+          ${inRoom.map((p) => `<span class="who-chip ${p.id === id ? 'me' : ''} ${voice?.talking(p.id) ? 'talking' : ''}" style="--since:${sinceSeen(p.id)}ms">${p.avatar} ${esc(p.name)}${(state.voice ?? []).includes(p.id) ? ' 🎙️' : ''}</span>`).join('')}
         </div>
         ${state.online ? voiceBar() : ''}
         ${start}
@@ -332,7 +367,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     // Kraj cele žurke.
     if (party.done) {
       return `
-        <section class="center-card">
+        <section class="center-card final-phone party-end ${totalPlace === 1 ? 'winner' : ''}">
+          ${totalPlace === 1 ? confetti(26) : ''}
           <div class="huge">${medalFor(totalPlace)}</div>
           <h2>${L(`${totalPlace}. mesto na žurci!`, `${ordinal(totalPlace)} place in the party!`)}</h2>
           <p>${L(`Ukupno: <b>${me?.total ?? 0}</b> bodova za žurku`, `Total: <b>${me?.total ?? 0}</b> party points`)}</p>
@@ -348,7 +384,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const place = ranked.filter((p) => p.score > (me?.score ?? 0)).length + 1;
     const next = GAMES[party.next]?.meta;
     return `
-      <section class="center-card">
+      <section class="center-card final-phone ${place === 1 ? 'winner' : ''}">
         <div class="huge">${medalFor(place)}</div>
         <h2>${L(`${place}. mesto u ovoj igri`, `${ordinal(place)} place in this game`)}</h2>
         <p>${L(`${me?.score ?? 0} poena u igri → <b class="gain">+${me?.gain ?? 0}</b> za žurku`, `${me?.score ?? 0} points in the game → <b class="gain">+${me?.gain ?? 0}</b> party points`)}</p>
@@ -433,8 +469,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     return `
       <div class="ready-bar">
         ${mine
-          ? `<p>${L(`✅ Spreman/na si · čekamo: ${waiting.map((p) => esc(p.name)).join(', ') || 'još sekund…'}`, `✅ You're ready · waiting for: ${waiting.map((p) => esc(p.name)).join(', ') || 'one more second…'}`)}</p>`
-          : `<button class="btn primary big" data-action="ready">${L('Spreman', 'Ready')} ✋</button>`}
+          ? `<p class="ready-ok" style="--since:${Math.round((local.readyAt ?? -1e6) - performance.now())}ms">${L(`✅ Spreman/na si · čekamo: ${waiting.map((p) => esc(p.name)).join(', ') || 'još sekund…'}`, `✅ You're ready · waiting for: ${waiting.map((p) => esc(p.name)).join(', ') || 'one more second…'}`)}</p>`
+          : `<button class="btn primary big ready-btn" data-action="ready">${L('Spreman', 'Ready')} ✋</button>`}
         ${isVip && mine && waiting.length ? `<button class="link" data-action="go">${L('Kreni bez čekanja', "Start without waiting")} ▶</button>` : ''}
         ${state.online ? voiceBar(true) : ''}
       </div>`;

@@ -1,7 +1,7 @@
 // Glavni ekran (TV / laptop). Drži stanje sobe i igre, i šalje ga telefonima.
 import { NET_MODE, connect, netFlags } from './net.js';
 import { getLang, L } from './i18n.js';
-import { AVATARS, esc, joinUrl, makeCode, morph, qrSvg, shuffle } from './ui.js';
+import { AVATARS, confetti, esc, joinUrl, makeCode, morph, qrSvg, shuffle } from './ui.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { isRunning, musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock } from './sound.js';
 import { SPIN_MS, animateWheel, defaultPenalties, makeSpin, renderWheelHost } from './wheel.js';
@@ -358,8 +358,17 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   // --- prikaz ---------------------------------------------------------------
   function boardHtml() {
     if (state.phase === 'lobby') return renderLobby();
-    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx) + readyStrip() + (online ? '' : `<button class="btn skip-tv" data-action="skip">⏭ ${L('Preskoči igru', 'Skip game')}</button>`);
-    return renderFinal();
+    // „Scena“ sa ključem: kad se promeni korak igre, ceo ekran se pravi nov,
+    // pa ulazne animacije krenu ispočetka (vidi morph u ui.js).
+    if (state.phase === 'game') {
+      const g = state.game;
+      const step = String(g?.step ?? '').replace(/[^\w-]/g, '');
+      // Traka „Spreman“ i ⏭ idu PRE scene: tako ostaju isti elementi kad se scena zameni novom.
+      return (online ? '' : `<button class="btn skip-tv" data-action="skip">⏭ ${L('Preskoči igru', 'Skip game')}</button>`) + readyStrip()
+        + `<div class="stage" data-key="g:${state.gameId}:${g?.nonce ?? ''}:${step}" data-game="${state.gameId}" data-step="${step}">${GAMES[state.gameId].renderHost(ctx)}</div>`;
+    }
+    const party = state.party;
+    return `<div class="stage" data-key="f:${party?.index ?? 0}:${party?.done ? 'end' : 'next'}:${state.wheel ? 'wheel' : ''}" data-step="final">${renderFinal()}</div>`;
   }
 
   function readyStrip() {
@@ -423,12 +432,12 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
             <button class="btn" data-action="pick" data-game="none">${L('Ništa', 'None')}</button>
           </div>`}
           <div class="game-cards compact">
-            ${GAME_ORDER.map((gid) => {
+            ${GAME_ORDER.map((gid, i) => {
               const meta = metaOf(gid);
               const on = state.selected.includes(gid);
               const few = active < (meta.min ?? MIN_PLAYERS);
               return `
-                <button class="game-card ${on ? 'selected' : ''} ${few ? 'few' : ''}" data-action="pick" data-game="${gid}" aria-pressed="${on}">
+                <button class="game-card ${on ? 'selected' : ''} ${few ? 'few' : ''}" style="--i:${i}" data-action="pick" data-game="${gid}" aria-pressed="${on}">
                   <span class="check">${on ? '☑' : '☐'}</span>
                   <span class="game-badge">${meta.emoji} ${meta.name}</span>
                   ${meta.min ? `<span class="min">${meta.min}+</span>` : ''}
@@ -441,7 +450,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
             : `<button class="btn" data-action="music">${musicMuted() ? `🎵 ${L('Uključi muziku', 'Music on')}` : `🔇 ${L('Isključi muziku', 'Music off')}`}</button>`}</p>
           <p class="muted penalty-count">🎡 ${L(`Kazni za točak: <b>${state.penalties.length}</b> od društva + ${defaultPenalties().length} podrazumevanih · upisuju se sa telefona`, `Wheel forfeits: <b>${state.penalties.length}</b> from the group + ${defaultPenalties().length} built-in · add them from your phone`)}</p>
 
-          <button class="btn primary big" data-action="start" ${active < MIN_PLAYERS || !state.selected.length ? 'disabled' : ''}>
+          <button class="btn primary big start-btn" data-action="start" ${active < MIN_PLAYERS || !state.selected.length ? 'disabled' : ''}>
             ${active < MIN_PLAYERS ? L(`Treba bar ${MIN_PLAYERS} igrača`, `Need at least ${MIN_PLAYERS} players`) : !state.selected.length ? L('Izaberi bar jednu igru', 'Pick at least one game') : only ? L('Počni igru ▶', 'Start game ▶') : L(`Počni žurku ▶ <small>(${state.selected.length} ${state.selected.length === 1 ? 'igra' : 'igara'}, nasumičnim redom)</small>`, `Start the party ▶ <small>(${state.selected.length} ${state.selected.length === 1 ? 'game' : 'games'}, random order)</small>`)}
           </button>
         </div>
@@ -457,14 +466,14 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           const place = ranked.filter((o) => (o[key] ?? 0) > (p[key] ?? 0)).length + 1; // nerešeno = isto mesto
           return `
             <div class="podium-spot place-${place}">
-              <span class="avatar">${p.avatar}</span>
+              <span class="avatar">${place === 1 ? '<i class="rays" aria-hidden="true"></i>' : ''}${p.avatar}</span>
               <span class="name">${esc(p.name)}</span>
               <span class="score">${p[key] ?? 0} p${key === 'score' && p.gain ? ` <em class="gain">+${p.gain}</em>` : ''}</span>
               <div class="block">${place}</div>
             </div>`;
         }).join('')}
       </div>
-      ${rest.length ? `<ol class="rest" start="4">${rest.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p[key] ?? 0} p</b>${key === 'score' && p.gain ? ` <em class="gain">+${p.gain}</em>` : ''}</li>`).join('')}</ol>` : ''}`;
+      ${rest.length ? `<ol class="rest" start="4">${rest.map((p, i) => `<li style="--i:${i}">${p.avatar} ${esc(p.name)} <b>${p[key] ?? 0} p</b>${key === 'score' && p.gain ? ` <em class="gain">+${p.gain}</em>` : ''}</li>`).join('')}</ol>` : ''}`;
   }
 
   function renderFinal() {
@@ -484,7 +493,8 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       const key = single ? 'score' : 'total';
       const ranked = [...state.players].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0));
       return `
-        <section class="final">
+        <section class="final party-end">
+          ${confetti(36)}
           <h1>🎉 ${L('Kraj žurke!', 'Party over!')}</h1>
           <p class="muted">${single ? `${GAMES[state.gameId].meta.emoji} ${GAMES[state.gameId].meta.name}` : L(`Ukupno posle ${party.index + 1} ${party.index === 0 ? 'igre' : 'igara'}`, `Total after ${party.index + 1} ${party.index === 0 ? 'game' : 'games'}`)}</p>
           ${podiumHtml(ranked, key)}
@@ -508,7 +518,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           <div class="totals">
             <h2>${L('Žurka', 'Party')} <small>${L('igra', 'game')} ${party.index + 1}/${party.queue.length}</small></h2>
             <p class="muted small">${L('Za žurku: 1. mesto 10 · 2. 7 · 3. 5 · 4. 4 …', 'Party points: 1st 10 · 2nd 7 · 3rd 5 · 4th 4 …')}</p>
-            <ol>${totals.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p.total ?? 0}</b></li>`).join('')}</ol>
+            <ol>${totals.map((p, i) => `<li style="--i:${i}">${p.avatar} ${esc(p.name)} <b>${p.total ?? 0}</b></li>`).join('')}</ol>
           </div>
         </div>
         <div class="next-up">

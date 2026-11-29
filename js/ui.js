@@ -92,3 +92,43 @@ function patchNode(el, src) {
   if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return; // ne diraj ono što se kuca
   patchChildren(el, src);
 }
+
+// --- sitnice za „živost“ -----------------------------------------------------
+
+// Konfete: čist CSS (bez JS animacije), pa rade i na tabli koja se šalje telefonima.
+// Raspored je uvek isti (bez Math.random), da ponovno crtanje ne pomera komadiće.
+const CONFETTI_COLORS = ['#ffcf3f', '#ff4f8b', '#33d17a', '#3b82f6', '#a855f7', '#f97316', '#ffffff'];
+export function confetti(count = 32) {
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const bits = Array.from({ length: count }, (_, i) => {
+    const x = Math.round(rnd() * 100);
+    const drift = Math.round((rnd() - 0.5) * 30);
+    const delay = Math.round(rnd() * 900);
+    const dur = 2200 + Math.round(rnd() * 1600);
+    const spin = (rnd() > 0.5 ? 1 : -1) * (360 + Math.round(rnd() * 720));
+    const shape = i % 3 === 0 ? 'dot' : i % 3 === 1 ? 'strip' : '';
+    return `<i class="${shape}" style="--x:${x}%;--dx:${drift}vw;--d:${delay}ms;--dur:${dur}ms;--spin:${spin}deg;--c:${CONFETTI_COLORS[i % CONFETTI_COLORS.length]}"></i>`;
+  }).join('');
+  return `<div class="confetti" aria-hidden="true">${bits}</div>`;
+}
+
+// Dodir/klik ostavlja mali talas na mestu dodira. Živi van #app, pa preživi ponovno crtanje ekrana.
+export function enableTapFx() {
+  if (document.querySelector('.fx-layer')) return;
+  const layer = document.createElement('div');
+  layer.className = 'fx-layer';
+  layer.setAttribute('aria-hidden', 'true');
+  document.body.append(layer);
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.target?.closest?.('button, a, .btn, .tap-zone, [data-action], summary')) return;
+    if (event.target.closest('input, textarea, canvas, svg.maze')) return;
+    while (layer.childElementCount > 5) layer.firstElementChild.remove();
+    const dot = document.createElement('i');
+    dot.className = 'tap-ripple';
+    dot.style.left = `${event.clientX}px`;
+    dot.style.top = `${event.clientY}px`;
+    layer.append(dot);
+    setTimeout(() => dot.remove(), 600);
+  }, { capture: true, passive: true });
+}

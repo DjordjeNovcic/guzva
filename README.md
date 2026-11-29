@@ -41,7 +41,7 @@ Party igre za društvo. Igraju se na dva načina:
   - Ko se trgne na lažni signal (PUH!, PUŽ!, PUK?…) ili pre vremena, gubi.
   - Ostali se na telefonu klade ko će pobediti. Tačna opklada donosi +1.
   - Telefon meri nagib (`deviceorientation`). Na iPhone-u se senzori uključuju dugmetom, jer iOS traži dozvolu.
-  - Bez senzora se igra **prstom**: drži prst na ekranu i pusti ga na PUC!
+  - Uređaji bez senzora (npr. računar) ne ulaze u dvoboj, samo se klade.
   - Parovi se biraju tako da svi igraju podjednako. Sa 2 ili 3 igrača igraju se 3 dvoboja, inače onoliko koliko ima igrača (najviše 8).
 - **🗿 Statua**: svi drže telefon, a na njemu je čaša vode. Svaki pokret prosipa vodu, a ko je prospe svu, ispada.
   - TV za to vreme izdaje zadatke („Podigni jednu nogu 🦩“, „Zatvori oči 🙈“, „Napravi facu kao da si zagrizao/la limun 🍋“…).
@@ -130,8 +130,8 @@ node tests/play.cjs http://localhost:4180 [folder-za-slike]   # Refleks, jedan i
 node tests/bomb.cjs http://localhost:4180 [folder-za-slike]   # Bomba, botovi rešavaju zadatke i bacaju
 node tests/chicken.cjs http://localhost:4180 [folder-za-slike] # Kukavica, jedan izlazi rano, jedan kasno, jedan nikad
 node tests/clock.cjs http://localhost:4180 [folder-za-slike]   # Unutrašnji sat, proverava i preciznost merenja
-node tests/duel.cjs http://localhost:4180 [folder-za-slike]    # Dvoboj, jedan bot senzorom, dva prstom, jedan se trgne
-node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan miran prst, jedan mrdne, jedan protrese senzor
+node tests/duel.cjs http://localhost:4180 [folder-za-slike]    # Dvoboj, svi senzorima, jedan se trgne
+node tests/statue.cjs http://localhost:4180 [folder-za-slike]  # Statua, jedan miran, dvojica protresu telefon
 node tests/rope.cjs http://localhost:4180 [folder-za-slike]    # Konopac + Točak kazne (i upis kazne usred osvežavanja)
 node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Saboter, provera da TV otkriva pravog sabotera
 node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba bez TV-a: Refleks i Bomba, tabla na telefonima

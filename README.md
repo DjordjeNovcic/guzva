@@ -87,7 +87,7 @@ Party igre za društvo. Igraju se na dva načina:
 
 ## Online soba (bez TV-a)
 
-- 🎙️ **Glas:** u online sobi svako može da uključi glas („🎙️ Uključi glas“) i svi se čuju. Mikrofon i zvuk se isključuju posebno. Tokom igre mikrofoni su automatski utišani, a u sobi i između igara se čujete. Zvuk ide direktno sa telefona na telefon (WebRTC), a glavni ekran samo prosleđuje kratko „upoznavanje“ telefona. Bez relejnog (TURN) servera, na nekim mobilnim mrežama veza između dva telefona možda neće uspeti.
+- 🎙️ **Glas:** u online sobi svako može da uključi glas („🎙️ Uključi glas“) i svi se čuju. Mikrofon i zvuk se isključuju posebno. Tokom igre mikrofoni su automatski utišani, a u sobi i između igara se čujete. Kad uključiš glas, muzika u sobi se sama utiša, a kad ga isključiš, vrati se. Zvuk ide direktno sa telefona na telefon (WebRTC), a glavni ekran samo prosleđuje kratko „upoznavanje“ telefona. Bez relejnog (TURN) servera, na nekim mobilnim mrežama veza između dva telefona možda neće uspeti.
 
 - Na početnoj klikni **🌍 Online soba**, upiši ime, pa **📤 Pozovi društvo** pošalje link (ili kopira link na računaru).
 - Ostali uđu preko linka ili šifre.

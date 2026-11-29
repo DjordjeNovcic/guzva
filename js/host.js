@@ -530,6 +530,27 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       </section>`;
   }
 
+  // Ekran koji vodi igru ne sme da se ugasi (laptop/TV bi inače zatamnio ekran usred žurke).
+  let wakeLock = null;
+  const keepAwake = async () => {
+    try {
+      if (!wakeLock && navigator.wakeLock && document.visibilityState === 'visible') {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } catch { /* nije podržano */ }
+  };
+  if (!online) {
+    keepAwake();
+    document.addEventListener('visibilitychange', keepAwake);
+    document.addEventListener('pointerdown', keepAwake, { once: true });
+  }
+
+  // Zatvaranje ovog ekrana briše sobu svima — pitaj pre nego što se slučajno zatvori.
+  window.addEventListener('beforeunload', (event) => {
+    if (state.players.some((p) => p.connected)) { event.preventDefault(); event.returnValue = ''; }
+  });
+
   render();
   return code;
 }

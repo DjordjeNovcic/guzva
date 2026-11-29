@@ -6,13 +6,19 @@
 //
 // Poeni: tačan odgovor +1 · pogodio/la sabotera +2 · saboter +1 po sabotaži i +3 ako se izvukao.
 import { esc, shuffle } from '../ui.js';
+import { L } from '../i18n.js';
 
 export const meta = {
   id: 'sabotage',
-  name: 'Saboter',
+  get name() { return L('Saboter', 'Saboteur'); },
   emoji: '🕵️',
   min: 3,
-  rules: 'Jedan od vas je <b>tajni saboter</b> i kvari ekrane ostalima dok rešavaju zadatke. Na kraju runde — <b>glasajte ko je to bio</b>. (I TV ponekad nasumično sabotira — da se saboter ne izvuče time što ga niko ne dira 😈)',
+  get rules() {
+    return L(
+      'Jedan od vas je <b>tajni saboter</b> i kvari ekrane ostalima dok rešavaju zadatke. Na kraju runde — <b>glasajte ko je to bio</b>. (I TV ponekad nasumično sabotira — da se saboter ne izvuče time što ga niko ne dira 😈)',
+      'One of you is a <b>secret saboteur</b>, messing up everyone else\'s screens while they solve tasks. At the end of the round — <b>vote on who it was</b>. (The TV also sabotages people at random — so nobody gets off just because they were never hit 😈)',
+    );
+  },
 };
 
 const TASKS = 6;
@@ -23,18 +29,18 @@ const MAX_SABOTAGE = 5;
 const CATCH = 2;
 const ESCAPE = 3;
 const COLORS = [
-  { id: 'red', word: 'CRVENA' },
-  { id: 'blue', word: 'PLAVA' },
-  { id: 'green', word: 'ZELENA' },
-  { id: 'yellow', word: 'ŽUTA' },
-  { id: 'purple', word: 'LJUBIČASTA' },
-  { id: 'orange', word: 'NARANDŽASTA' },
+  { id: 'red', get word() { return L('CRVENA', 'RED'); } },
+  { id: 'blue', get word() { return L('PLAVA', 'BLUE'); } },
+  { id: 'green', get word() { return L('ZELENA', 'GREEN'); } },
+  { id: 'yellow', get word() { return L('ŽUTA', 'YELLOW'); } },
+  { id: 'purple', get word() { return L('LJUBIČASTA', 'PURPLE'); } },
+  { id: 'orange', get word() { return L('NARANDŽASTA', 'ORANGE'); } },
 ];
 export const POWERS = {
-  freeze: { emoji: '🧊', name: 'Zamrzni', ms: 1800, tv: 'je zamrznut/a!' },
-  shuffle: { emoji: '🌀', name: 'Izmešaj', ms: 3000, tv: 'ima izmešana dugmad!' },
-  shrink: { emoji: '🔍', name: 'Smanji', ms: 3000, tv: 'ima mikro dugmad!' },
-  flip: { emoji: '🙃', name: 'Obrni', ms: 3500, tv: 'gleda naopačke!' },
+  freeze: { emoji: '🧊', get name() { return L('Zamrzni', 'Freeze'); }, ms: 1800, get tv() { return L('je zamrznut/a!', 'is frozen!'); } },
+  shuffle: { emoji: '🌀', get name() { return L('Izmešaj', 'Shuffle'); }, ms: 3000, get tv() { return L('ima izmešana dugmad!', 'has shuffled buttons!'); } },
+  shrink: { emoji: '🔍', get name() { return L('Smanji', 'Shrink'); }, ms: 3000, get tv() { return L('ima mikro dugmad!', 'has tiny buttons!'); } },
+  flip: { emoji: '🙃', get name() { return L('Obrni', 'Flip'); }, ms: 3500, get tv() { return L('gleda naopačke!', 'is upside down!'); } },
 };
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -220,19 +226,19 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.rounds} runde · tačan odgovor +1 · pogodiš sabotera +${CATCH} · saboter +1 po sabotaži, +${ESCAPE} ako se izvuče<br>Ne pokazuj nikome svoj telefon 🤫</p>
+        <p class="muted">${L(`${g.rounds} runde · tačan odgovor +1 · pogodiš sabotera +${CATCH} · saboter +1 po sabotaži, +${ESCAPE} ako se izvuče<br>Ne pokazuj nikome svoj telefon 🤫`, `${g.rounds} rounds · right answer +1 · catch the saboteur +${CATCH} · saboteur +1 per sabotage, +${ESCAPE} for getting away<br>Don't show your phone to anyone 🤫`)}</p>
       </section>`;
   }
 
-  const label = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
 
   if (g.step === 'secret') {
     return `
       <section class="sab-live">
         ${label}
         <div class="huge">🤫</div>
-        <h1>Pogledaj svoj telefon — krišom</h1>
-        <p class="rules">Jedan od vas je upravo postao saboter…</p>
+        <h1>${L('Pogledaj svoj telefon — krišom', 'Check your phone — secretly')}</h1>
+        <p class="rules">${L('Jedan od vas je upravo postao saboter…', 'One of you just became the saboteur…')}</p>
       </section>`;
   }
 
@@ -252,8 +258,8 @@ export function renderHost(ctx) {
     return `
       <section class="sab-live">
         ${label}
-        <p class="muted">Zadatak ${t.n}/${t.total} · tapni na telefonu boju koja PIŠE</p>
-        <div class="sab-word ink-${t.ink}" data-seq="${t.seq}" data-answer="${t.color}">${t.word}</div>
+        <p class="muted">${L(`Zadatak ${t.n}/${t.total} · tapni na telefonu boju koja PIŠE`, `Task ${t.n}/${t.total} · tap the colour that's WRITTEN`)}</p>
+        <div class="sab-word ink-${t.ink}" data-seq="${t.seq}" data-answer="${t.color}">${COLORS.find((c) => c.id === t.color)?.word ?? t.word}</div>
         <div class="sab-timer" style="animation-duration:${TASK_MS * ctx.speed}ms" data-seq="${t.seq}"></div>
         ${alert}
         <ul class="player-row">${chips}</ul>
@@ -266,8 +272,8 @@ export function renderHost(ctx) {
       <section class="sab-live">
         ${label}
         <div class="huge">🗳️</div>
-        <h1>Ko je saboter?</h1>
-        <p class="rules">Glasajte na telefonu · glasalo: <b>${voted}/${g.ids.length}</b></p>
+        <h1>${L('Ko je saboter?', 'Who\'s the saboteur?')}</h1>
+        <p class="rules">${L('Glasajte na telefonu · glasalo', 'Vote on your phones · voted')}: <b>${voted}/${g.ids.length}</b></p>
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${id in g.votes ? 'cashed' : ''}"><span class="avatar">${P(id)?.avatar}</span><span class="name">${esc(P(id)?.name ?? '?')}</span><span>${id in g.votes ? '✅' : '🤔'}</span></li>`).join('')}</ul>
       </section>`;
   }
@@ -281,17 +287,17 @@ export function renderHost(ctx) {
   return `
     <section class="sab-live">
       ${label}
-      <p class="muted">Saboter je bio/la…</p>
+      <p class="muted">${L('Saboter je bio/la…', 'The saboteur was…')}</p>
       <div class="sab-unmask"><span class="avatar">${sab?.avatar ?? '❔'}</span> ${esc(sab?.name ?? '?')} 🕵️</div>
-      <h1 class="${r.caught ? 'caught' : 'escaped'}">${r.caught ? 'UHVAĆEN/A! 🚨' : `Izvukao/la se! 😎 (+${ESCAPE})`}</h1>
-      <p class="muted">Sabotaža u rundi: ${r.uses}</p>
+      <h1 class="${r.caught ? 'caught' : 'escaped'}">${r.caught ? L('UHVAĆEN/A! 🚨', 'CAUGHT! 🚨') : L(`Izvukao/la se! 😎 (+${ESCAPE})`, `Got away with it! 😎 (+${ESCAPE})`)}</h1>
+      <p class="muted">${L('Sabotaža u rundi', 'Sabotages this round')}: ${r.uses}</p>
       <ol class="results sab-votes">
         ${rows.map((row, i) => `
           <li class="result-row ${row.id === r.saboteur ? '' : 'is-out'}" style="--i:${i}">
-            <span class="place" title="glasova">${row.votes}×</span>
+            <span class="place" title="${L('glasova', 'votes')}">${row.votes}×</span>
             <span class="avatar">${P(row.id)?.avatar ?? '❔'}</span>
             <span class="name">${esc(P(row.id)?.name ?? '?')} ${row.id === r.saboteur ? '🕵️' : ''}</span>
-            <span class="muted">${g.votes[row.id] ? `🗳️ → ${P(g.votes[row.id])?.avatar ?? ''} ${esc(P(g.votes[row.id])?.name ?? '?')}` : 'nije glasao/la'}</span>
+            <span class="muted">${g.votes[row.id] ? `🗳️ → ${P(g.votes[row.id])?.avatar ?? ''} ${esc(P(g.votes[row.id])?.name ?? '?')}` : L('nije glasao/la', 'didn\'t vote')}</span>
             <span class="pts ${row.pts > 0 ? 'plus' : ''}">+${row.pts}</span>
           </li>`).join('')}
       </ol>
@@ -360,29 +366,29 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        <p class="muted">Drži telefon tako da ga niko ne vidi 🤫</p>
+        <p class="muted">${L('Drži telefon tako da ga niko ne vidi 🤫', 'Keep your phone where nobody can see it 🤫')}</p>
       </section>`;
   }
 
   if (!g.ids.includes(id)) {
-    return '<section class="tap-zone intro"><div class="huge">🍿</div><h2>Gledaj i sumnjaj</h2><p class="muted">Igraš od sledeće runde</p></section>';
+    return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Gledaj i sumnjaj', 'Watch and suspect')}</h2><p class="muted">${L('Igraš od sledeće runde', 'You\'re in from next round')}</p></section>`;
   }
 
   const sab = amSaboteur(pc);
 
   if (g.step === 'secret') {
-    if (!pc.local.role) return '<section class="tap-zone intro"><div class="huge">⏳</div><h2>Čekaj…</h2></section>';
+    if (!pc.local.role) return `<section class="tap-zone intro"><div class="huge">⏳</div><h2>${L('Čekaj…', 'Hold on…')}</h2></section>`;
     return sab
       ? `<section class="tap-zone sab-phone secret evil">
           <div class="huge">🕵️</div>
-          <h2>TI SI SABOTER</h2>
-          <p>Kvari ekrane ostalima dok rešavaju zadatke. Ne dozvoli da te provale. 😈</p>
-          <p class="muted">Pravi se da igraš normalno…</p>
+          <h2>${L('TI SI SABOTER', 'YOU ARE THE SABOTEUR')}</h2>
+          <p>${L('Kvari ekrane ostalima dok rešavaju zadatke. Ne dozvoli da te provale. 😈', 'Mess up everyone\'s screens while they solve tasks. Don\'t get caught. 😈')}</p>
+          <p class="muted">${L('Pravi se da igraš normalno…', 'Act natural…')}</p>
         </section>`
       : `<section class="tap-zone sab-phone secret">
           <div class="huge">🙂</div>
-          <h2>Ti si igrač</h2>
-          <p>Rešavaj zadatke i <b>gledaj ko se čudno ponaša</b>.</p>
+          <h2>${L('Ti si igrač', 'You\'re a player')}</h2>
+          <p>${L('Rešavaj zadatke i <b>gledaj ko se čudno ponaša</b>.', 'Solve the tasks and <b>watch who\'s acting weird</b>.')}</p>
         </section>`;
   }
 
@@ -400,18 +406,18 @@ export function renderPlayer(pc) {
       return `
         <section class="tap-zone done ${answer === true || answer === 'sent' ? 'ok' : 'out'}">
           <div class="huge">${answer === true ? '✅' : answer === false ? '❌' : '⏳'}</div>
-          <h2>${answer === true ? 'Tačno! +1' : answer === false ? 'Pogrešno' : 'Poslato…'}</h2>
-          <p class="muted">Sledeći zadatak stiže…</p>
+          <h2>${answer === true ? L('Tačno! +1', 'Correct! +1') : answer === false ? L('Pogrešno', 'Wrong') : L('Poslato…', 'Sent…')}</h2>
+          <p class="muted">${L('Sledeći zadatak stiže…', 'Next task coming…')}</p>
         </section>`;
     }
     return `
       <section class="tap-zone sab-phone tasks fx-${fx ?? 'none'}">
-        <p class="muted">Zadatak ${t.n}/${t.total} · ${pc.state.online ? 'boja piše gore na tabli' : 'gledaj TV'} ⬆️</p>
+        <p class="muted">${L('Zadatak', 'Task')} ${t.n}/${t.total} · ${pc.state.online ? L('boja piše gore na tabli', 'the colour is on the board above') : L('gledaj TV', 'watch the TV')} ⬆️</p>
         <div class="color-grid">
           ${local.order.map((c) => `<button class="color-btn c-${c}" data-sab="ans" data-v="${c}" aria-label="${c}"></button>`).join('')}
         </div>
-        ${fx === 'freeze' ? '<div class="freeze-overlay">🧊<br>Zamrznut/a si!</div>' : ''}
-        ${fx ? `<p class="fx-note">${POWERS[fx].emoji} Neko te sabotira!</p>` : ''}
+        ${fx === 'freeze' ? `<div class="freeze-overlay">🧊<br>${L('Zamrznut/a si!', 'You\'re frozen!')}</div>` : ''}
+        ${fx ? `<p class="fx-note">${POWERS[fx].emoji} ${L('Neko te sabotira!', 'Someone\'s sabotaging you!')}</p>` : ''}
       </section>`;
   }
 
@@ -421,13 +427,13 @@ export function renderPlayer(pc) {
       return `
         <section class="tap-zone intro">
           <div class="huge">${P(mine)?.avatar ?? '🗳️'}</div>
-          <h2>Glas: ${esc(P(mine)?.name ?? '?')}</h2>
-          <p class="muted">Čekamo ostale…</p>
+          <h2>${L('Glas', 'Vote')}: ${esc(P(mine)?.name ?? '?')}</h2>
+          <p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>
         </section>`;
     }
     return `
       <section class="tap-zone intro bet-zone">
-        <h2>${sab ? 'Glasaj — da ne bude sumnjivo 😏' : 'Ko je saboter? 🕵️'}</h2>
+        <h2>${sab ? L('Glasaj — da ne bude sumnjivo 😏', 'Vote — so it doesn\'t look suspicious 😏') : L('Ko je saboter? 🕵️', 'Who\'s the saboteur? 🕵️')}</h2>
         <div class="throw-grid">
           ${g.ids.filter((pid) => pid !== id).map((pid) => `
             <button class="throw-target" data-sab="vote" data-v="${pid}">
@@ -441,9 +447,9 @@ export function renderPlayer(pc) {
   const r = g.reveal;
   const pts = r.gained[id] ?? 0;
   let big = '🤷'; let line = '';
-  if (r.saboteur === id) { big = r.caught ? '🚨' : '😎'; line = r.caught ? 'Provalili su te!' : 'Izvukao/la si se!'; }
-  else if (g.votes[id] === r.saboteur) { big = '🎯'; line = 'Pogodio/la si sabotera!'; }
-  else { big = '🙈'; line = `Saboter je bio/la ${esc(P(r.saboteur)?.name ?? '?')}`; }
+  if (r.saboteur === id) { big = r.caught ? '🚨' : '😎'; line = r.caught ? L('Provalili su te!', 'They got you!') : L('Izvukao/la si se!', 'You got away with it!'); }
+  else if (g.votes[id] === r.saboteur) { big = '🎯'; line = L('Pogodio/la si sabotera!', 'You caught the saboteur!'); }
+  else { big = '🙈'; line = L(`Saboter je bio/la ${esc(P(r.saboteur)?.name ?? '?')}`, `The saboteur was ${esc(P(r.saboteur)?.name ?? '?')}`); }
   return `
     <section class="tap-zone result">
       <div class="huge">${big}</div>
@@ -463,13 +469,13 @@ function renderPowers(pc) {
   const cooling = local.coolUntil && performance.now() < local.coolUntil;
   return `
     <section class="tap-zone sab-phone powers fx-${fx ?? 'none'}">
-      ${fx === 'freeze' ? '<div class="freeze-overlay">🧊<br>Zamrznut/a si!</div>' : ''}
-      <p class="muted">🕵️ Saboter · preostalo: <b>${left}</b>${cooling ? ' · ⏳ punjenje…' : ''}</p>
+      ${fx === 'freeze' ? `<div class="freeze-overlay">🧊<br>${L('Zamrznut/a si!', 'You\'re frozen!')}</div>` : ''}
+      <p class="muted">🕵️ ${L('Saboter · preostalo', 'Saboteur · left')}: <b>${left}</b>${cooling ? L(' · ⏳ punjenje…', ' · ⏳ recharging…') : ''}</p>
       <div class="power-row">
         ${Object.entries(POWERS).map(([key, p]) => `
           <button class="power ${local.power === key ? 'on' : ''}" data-sab="power" data-v="${key}">${p.emoji}<span>${p.name}</span></button>`).join('')}
       </div>
-      <p>Koga? 👇</p>
+      <p>${L('Koga? 👇', 'Who? 👇')}</p>
       <div class="throw-grid">
         ${g.ids.filter((pid) => pid !== id).map((pid) => `
           <button class="throw-target ${cooling || left <= 0 ? 'dim' : ''}" data-sab="target" data-v="${pid}">

@@ -5,21 +5,27 @@
 // Fitilj je nasumičan i niko ne zna koliko traje — samo tiktakanje ubrzava.
 // Kod koga eksplodira: −2. Svi ostali: +1.
 import { esc, shuffle } from '../ui.js';
+import { L } from '../i18n.js';
 
 export const meta = {
   id: 'bomb',
-  name: 'Bomba',
+  get name() { return L('Bomba', 'Bomb'); },
   emoji: '💣',
-  rules: 'Kod koga je bomba, reši zadatak na telefonu i <b>baci je nekom drugom</b>. Fitilj je tajan. Kod koga pukne: <b>−2</b>, svi ostali <b>+1</b>. Pazi — ko <b>prenapumpa</b> bombu, puca odmah! 🎈',
+  get rules() {
+    return L(
+      'Kod koga je bomba, reši zadatak na telefonu i <b>baci je nekom drugom</b>. Fitilj je tajan. Kod koga pukne: <b>−2</b>, svi ostali <b>+1</b>. Pazi — ko <b>prenapumpa</b> bombu, puca odmah! 🎈',
+      'Got the bomb? Solve the task on your phone and <b>throw it to someone else</b>. The fuse is secret. Whoever’s holding it when it blows: <b>−2</b>, everyone else <b>+1</b>. Careful — <b>overpump</b> the bomb and it goes off instantly! 🎈',
+    );
+  },
 };
 
 const ROUNDS = 3;
 const FUSE = [18000, 35000]; // ms, nasumično u ovom opsegu
 const WIRES = [
-  { color: 'red', word: 'CRVENU' },
-  { color: 'blue', word: 'PLAVU' },
-  { color: 'green', word: 'ZELENU' },
-  { color: 'yellow', word: 'ŽUTU' },
+  { color: 'red', word: () => L('CRVENU', 'RED') },
+  { color: 'blue', word: () => L('PLAVU', 'BLUE') },
+  { color: 'green', word: () => L('ZELENU', 'GREEN') },
+  { color: 'yellow', word: () => L('ŽUTU', 'YELLOW') },
 ];
 
 // Parovi koji liče — „nađi drugačiji“.
@@ -153,11 +159,11 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.rounds} runde · prvu bombu dobija ${first?.avatar ?? ''} <b>${esc(first?.name ?? '?')}</b> 😬</p>
+        <p class="muted">${L(`${g.rounds} runde · prvu bombu dobija`, `${g.rounds} rounds · first bomb goes to`)} ${first?.avatar ?? ''} <b>${esc(first?.name ?? '?')}</b> 😬</p>
       </section>`;
   }
 
-  const roundLabel = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  const roundLabel = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
 
   if (g.step === 'boom') {
     const victim = ctx.player(g.boom);
@@ -169,10 +175,10 @@ export function renderHost(ctx) {
         <div class="flash"></div>
         ${roundLabel}
         <div class="boom-emoji">💥</div>
-        <h1>BUM! ${victim?.avatar ?? ''} ${esc(victim?.name ?? '?')}</h1>
-        ${g.why === 'overload' ? '<p class="rules">🎈 Prenapumpao/la je bombu! 😂</p>' : ''}
-        <p class="rules">${esc(victim?.name ?? '?')} <span class="pts minus">−2</span> · svi ostali <span class="pts plus">+1</span></p>
-        ${top ? `<p class="muted">Najbrže ruke: ${top.avatar} ${esc(top.name)} (${topCount}× bacio/la)</p>` : ''}
+        <h1>${L('BUM!', 'BOOM!')} ${victim?.avatar ?? ''} ${esc(victim?.name ?? '?')}</h1>
+        ${g.why === 'overload' ? `<p class="rules">${L('🎈 Prenapumpao/la je bombu! 😂', '🎈 Overpumped the bomb! 😂')}</p>` : ''}
+        <p class="rules">${esc(victim?.name ?? '?')} <span class="pts minus">−2</span> · ${L('svi ostali', 'everyone else')} <span class="pts plus">+1</span></p>
+        ${top ? `<p class="muted">${L('Najbrže ruke', 'Fastest hands')}: ${top.avatar} ${esc(top.name)} (${L(`${topCount}× bacio/la`, `${topCount}× thrown`)})</p>` : ''}
         <div class="scoreboard">
           ${ranked.map((p) => `<span class="score-chip">${p.avatar} ${esc(p.name)} <b>${p.score}</b></span>`).join('')}
         </div>
@@ -196,8 +202,8 @@ export function renderHost(ctx) {
     <section class="bomb-live heat-${g.heat}">
       ${roundLabel}
       <div class="bomb-big" aria-hidden="true">💣</div>
-      <h1 class="bomb-holder">Kod: ${holder?.avatar ?? ''} ${esc(holder?.name ?? '?')}</h1>
-      <p class="muted">${giver ? `← dobio/la od ${giver.avatar} ${esc(giver.name)}` : 'Bacaj, bacaj!'}</p>
+      <h1 class="bomb-holder">${L('Kod', 'Holding')}: ${holder?.avatar ?? ''} ${esc(holder?.name ?? '?')}</h1>
+      <p class="muted">${giver ? `← ${L('dobio/la od', 'got it from')} ${giver.avatar} ${esc(giver.name)}` : L('Bacaj, bacaj!', 'Throw it, throw it!')}</p>
       <ul class="player-row">${chips}</ul>
     </section>`;
 }
@@ -229,7 +235,7 @@ function makeTask() {
   if (type === 'wire') {
     const target = pick(WIRES);
     const ink = pick(WIRES.filter((w) => w !== target)); // reč je jedna boja, a napisana drugom 😈
-    return { type, target: target.color, word: target.word, ink: ink.color, order: shuffle(WIRES).map((w) => w.color) };
+    return { type, target: target.color, word: target.word(), ink: ink.color, order: shuffle(WIRES).map((w) => w.color) };
   }
   if (type === 'math') {
     const a = randInt(3, 12);
@@ -256,7 +262,7 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        <p class="${mine ? 'error' : 'muted'}">${mine ? 'Prva bomba je TVOJA. Spremi se! 😬' : 'Drži telefon u ruci!'}</p>
+        <p class="${mine ? 'error' : 'muted'}">${mine ? L('Prva bomba je TVOJA. Spremi se! 😬', 'The first bomb is YOURS. Get ready! 😬') : L('Drži telefon u ruci!', 'Keep your phone in hand!')}</p>
       </section>`;
   }
 
@@ -265,7 +271,7 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone result ${me ? 'boom-me' : ''}">
         <div class="huge">${me ? '💥' : '😅'}</div>
-        <h2>${me ? (g.why === 'overload' ? 'BUM! Prenapumpao/la si! 🎈' : 'BUM! Kod tebe je puklo.') : 'Preživeo/la si!'}</h2>
+        <h2>${me ? (g.why === 'overload' ? L('BUM! Prenapumpao/la si! 🎈', 'BOOM! You overpumped it! 🎈') : L('BUM! Kod tebe je puklo.', 'BOOM! It blew up on you.')) : L('Preživeo/la si!', 'You survived!')}</h2>
         <p class="pts-big">${me ? '−2' : '+1'}</p>
       </section>`;
   }
@@ -275,11 +281,11 @@ export function renderPlayer(pc) {
     const holder = find(g.holder);
     return `
       <section class="tap-zone bomb-watch">
-        <div class="round-label">Runda ${g.round}/${g.rounds}</div>
-        <p class="muted">Bomba je kod</p>
+        <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+        <p class="muted">${L('Bomba je kod', 'The bomb is with')}</p>
         <div class="huge">${holder?.avatar ?? '❔'}</div>
         <h2>${esc(holder?.name ?? '?')}</h2>
-        <p class="muted">${g.from === id ? 'Rešio/la si je se! 😎' : 'Samo da ne dođe kod tebe…'}</p>
+        <p class="muted">${g.from === id ? L('Rešio/la si je se! 😎', 'Got rid of it! 😎') : L('Samo da ne dođe kod tebe…', 'Just pray it doesn’t come to you…')}</p>
       </section>`;
   }
 
@@ -300,28 +306,28 @@ export function renderPlayer(pc) {
 
   let body;
   if (local.thrown) {
-    body = local.task?.level > PUMP_MAX ? '<div class="huge">💥</div><h2>Prenapumpano!</h2>' : '<div class="huge">✈️</div><h2>Leti…</h2>';
+    body = local.task?.level > PUMP_MAX ? `<div class="huge">💥</div><h2>${L('Prenapumpano!', 'Overpumped!')}</h2>` : `<div class="huge">✈️</div><h2>${L('Leti…', 'Flying…')}</h2>`;
   } else if (local.solved) {
     const blocked = g.ids.length > 2 ? g.from : null;
     const targets = players.filter((p) => p.connected && p.id !== id && p.id !== blocked);
     body = `
-      <h2>Kome je baciš?</h2>
+      <h2>${L('Kome je baciš?', 'Who gets it?')}</h2>
       <div class="throw-grid">
         ${targets.map((p) => `
           <button class="throw-target" data-bomb="throw" data-v="${p.id}">
             <span class="avatar">${p.avatar}</span><span class="name">${esc(p.name)}</span>
           </button>`).join('')}
       </div>
-      ${blocked ? `<p class="muted small">${esc(find(blocked)?.name ?? '')} ti je baš dao/la bombu — ne može nazad.</p>` : ''}`;
+      ${blocked ? `<p class="muted small">${L(`${esc(find(blocked)?.name ?? '')} ti je baš dao/la bombu — ne može nazad.`, `${esc(find(blocked)?.name ?? '')} just gave you the bomb — no throwing it back.`)}</p>` : ''}`;
   } else if (local.lockUntil > performance.now()) {
-    body = '<div class="huge">🔒</div><h2>Pogrešno!</h2><p>Sekund kazne…</p>';
+    body = `<div class="huge">🔒</div><h2>${L('Pogrešno!', 'Wrong!')}</h2><p>${L('Sekund kazne…', 'Penalty second…')}</p>`;
   } else {
     body = renderTask(local.task);
   }
 
   return `
     <section class="tap-zone bomb-holder-phone heat-${g.heat}">
-      <div class="bomb-banner">💣 BOMBA JE KOD TEBE!</div>
+      <div class="bomb-banner">💣 ${L('BOMBA JE KOD TEBE!', 'YOU’VE GOT THE BOMB!')}</div>
       <div class="bomb-task">${body}</div>
     </section>`;
 }
@@ -329,9 +335,9 @@ export function renderPlayer(pc) {
 function renderTask(task) {
   if (task.type === 'wire') {
     return `
-      <h2>Preseci <span class="ink ink-${task.ink}">${task.word}</span> žicu</h2>
+      <h2>${L('Preseci', 'Cut the')} <span class="ink ink-${task.ink}">${task.word}</span> ${L('žicu', 'wire')}</h2>
       <div class="wires">
-        ${task.order.map((c) => `<button class="wire wire-${c}" data-bomb="wire" data-v="${c}" aria-label="žica"></button>`).join('')}
+        ${task.order.map((c) => `<button class="wire wire-${c}" data-bomb="wire" data-v="${c}" aria-label="${L('žica', 'wire')}"></button>`).join('')}
       </div>`;
   }
   if (task.type === 'math') {
@@ -344,36 +350,36 @@ function renderTask(task) {
   if (task.type === 'pump') {
     const pct = (v) => `${(v / PUMP_MAX) * 100}%`;
     return `
-      <h2>Napumpaj do <span class="pump-green">zelenog</span></h2>
-      <p class="muted small">Svaki tap: +1 ili +2 · preko vrha = 💥 kod tebe!</p>
+      <h2>${L('Napumpaj do <span class="pump-green">zelenog</span>', 'Pump to the <span class="pump-green">green</span>')}</h2>
+      <p class="muted small">${L('Svaki tap: +1 ili +2 · preko vrha = 💥 kod tebe!', 'Each tap: +1 or +2 · over the top = 💥 on you!')}</p>
       <div class="pump-row">
         <div class="pump-gauge" data-level="${task.level}" data-lo="${task.lo}" data-hi="${task.hi}">
           <div class="pump-zone" style="bottom:${pct(task.lo - 0.5)};height:${pct(task.hi - task.lo + 1)}"></div>
           <div class="pump-fill ${task.level > task.hi ? 'over' : ''}" style="height:${pct(task.level)}"></div>
         </div>
         <div class="pump-buttons">
-          <button class="pump-btn" data-bomb="pump">🎈<span>Pumpaj</span></button>
-          <button class="btn primary" data-bomb="pump-done">Gotovo ✅</button>
+          <button class="pump-btn" data-bomb="pump">🎈<span>${L('Pumpaj', 'Pump')}</span></button>
+          <button class="btn primary" data-bomb="pump-done">${L('Gotovo', 'Done')} ✅</button>
         </div>
       </div>`;
   }
   if (task.type === 'odd') {
     return `
-      <h2>Tapni drugačiji!</h2>
+      <h2>${L('Tapni drugačiji!', 'Tap the odd one!')}</h2>
       <div class="odd-grid">
         ${Array.from({ length: 12 }, (_, i) => `<button class="odd-cell" data-bomb="odd" data-v="${i}">${i === task.at ? task.other : task.same}</button>`).join('')}
       </div>`;
   }
   if (task.type === 'code') {
     return `
-      <h2>Šifra: <span class="code-digits">${task.digits.map((d, i) => `<b class="${i < task.typed ? 'done' : ''}">${d}</b>`).join('')}</span></h2>
+      <h2>${L('Šifra', 'Code')}: <span class="code-digits">${task.digits.map((d, i) => `<b class="${i < task.typed ? 'done' : ''}">${d}</b>`).join('')}</span></h2>
       <div class="keypad">
         ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button class="key" data-bomb="key" data-v="${d}">${d}</button>`).join('')}
       </div>`;
   }
   if (task.type === 'arrow') {
     return `
-      <h2>${task.flip ? '<span class="ink ink-red">SUPROTNO</span> od' : '<span class="ink ink-green">ISTO</span> kao'} <span class="arrow-big">${ARROWS[task.dir]}</span></h2>
+      <h2>${task.flip ? L('<span class="ink ink-red">SUPROTNO</span> od', '<span class="ink ink-red">OPPOSITE</span> of') : L('<span class="ink ink-green">ISTO</span> kao', '<span class="ink ink-green">SAME</span> as')} <span class="arrow-big">${ARROWS[task.dir]}</span></h2>
       <div class="arrow-pad">
         ${['up', 'left', 'right', 'down'].map((d) => `<button class="arrow-btn arrow-${d}" data-bomb="arrow" data-v="${d}">${ARROWS[d]}</button>`).join('')}
       </div>`;
@@ -381,12 +387,12 @@ function renderTask(task) {
   if (task.type === 'cool') {
     const holding = task.holdStart > 0;
     return `
-      <h2>Ohladi bombu!</h2>
-      <p class="muted small">Drži 🧊 prstom dok se ne ohladi — ako pustiš ranije, kreće ispočetka.</p>
+      <h2>${L('Ohladi bombu!', 'Cool the bomb!')}</h2>
+      <p class="muted small">${L('Drži 🧊 prstom dok se ne ohladi — ako pustiš ranije, kreće ispočetka.', 'Hold 🧊 until it cools down — let go early and it starts over.')}</p>
       <button class="cool-btn ${holding ? 'holding' : ''}" data-bomb="cool" style="--cool:${COOL_MS}ms">🧊<span class="cool-bar"><i></i></span></button>`;
   }
   return `
-    <h2>Tapni bombu ${task.need}×</h2>
+    <h2>${L(`Tapni bombu ${task.need}×`, `Tap the bomb ${task.need}×`)}</h2>
     <button class="tap-bomb" data-bomb="tap">💣<span>${task.count}/${task.need}</span></button>`;
 }
 

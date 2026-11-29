@@ -4,13 +4,19 @@
 // ko je još unutra, dobija 0. Prvi koji izađe je 🐔 Kukavica runde, a ko je izašao
 // poslednji pre pucanja je 🦁 Lav runde i dobija bonus.
 import { esc } from '../ui.js';
+import { L } from '../i18n.js';
 
 export const meta = {
   id: 'chicken',
-  name: 'Kukavica',
+  get name() { return L('Kukavica', 'Chicken'); },
   emoji: '🐔',
   blitz: true,
-  rules: 'Balon raste, poeni rastu. Tapni <b>IZLAZIM!</b> i uzmi koliko piše — ali ako balon pukne dok si unutra, <b>dobijaš 0</b>.',
+  get rules() {
+    return L(
+      'Balon raste, poeni rastu. Tapni <b>IZLAZIM!</b> i uzmi koliko piše — ali ako balon pukne dok si unutra, <b>dobijaš 0</b>.',
+      'The balloon grows, the points grow. Tap <b>I’M OUT!</b> to bank what’s shown — but if it pops while you’re still in, <b>you get 0</b>.',
+    );
+  },
 };
 
 const ROUNDS = 4;
@@ -163,33 +169,33 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${g.rounds} runde · prvi koji izađe je 🐔 · poslednji preživeli je 🦁 (+${LION_BONUS})</p>
+        <p class="muted">${L(`${g.rounds} runde · prvi koji izađe je 🐔 · poslednji preživeli je 🦁 (+${LION_BONUS})`, `${g.rounds} rounds · first one out is the 🐔 · last survivor is the 🦁 (+${LION_BONUS})`)}</p>
       </section>`;
   }
 
-  const roundLabel = `<div class="round-label">Runda ${g.round}/${g.rounds}</div>`;
+  const roundLabel = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
 
   if (g.step === 'pop') {
     const r = g.result;
     const rows = r.rows.map((row, i) => {
       const p = ctx.player(row.id);
       const tags = [
-        row.id === r.lion ? `<span class="tag-pill lion">🦁 Lav +${LION_BONUS}</span>` : '',
-        row.id === r.chicken ? '<span class="tag-pill chick">🐔 Kukavica</span>' : '',
+        row.id === r.lion ? `<span class="tag-pill lion">🦁 ${L('Lav', 'Lion')} +${LION_BONUS}</span>` : '',
+        row.id === r.chicken ? `<span class="tag-pill chick">🐔 ${L('Kukavica', 'Chicken')}</span>` : '',
       ].join('');
       return `
         <li class="result-row ${row.caught ? 'is-out' : ''}" style="--i:${i}">
           <span class="place">${row.caught ? '–' : i + 1}</span>
           <span class="avatar">${p?.avatar ?? '❔'}</span>
           <span class="name">${esc(p?.name ?? '?')} ${tags}</span>
-          ${row.caught ? '<span class="bad">💥 bio/la unutra</span>' : `<span class="ms">izašao/la na ${row.value}</span>`}
+          ${row.caught ? `<span class="bad">💥 ${L('bio/la unutra', 'still inside')}</span>` : `<span class="ms">${L(`izašao/la na ${row.value}`, `out at ${row.value}`)}</span>`}
           <span class="pts ${row.pts > 0 ? 'plus' : ''}">+${row.pts}</span>
         </li>`;
     }).join('');
     return `
       <section class="game-result">
         ${roundLabel}
-        <h1 class="pop-title">${r.allOut ? `Svi napolju! Puklo bi tek na <b>${r.bust}</b> 😱` : `💥 Puklo na <b>${r.bust}</b>!`}</h1>
+        <h1 class="pop-title">${r.allOut ? L(`Svi napolju! Puklo bi tek na <b>${r.bust}</b> 😱`, `Everyone’s out! It would’ve popped at <b>${r.bust}</b> 😱`) : L(`💥 Puklo na <b>${r.bust}</b>!`, `💥 Popped at <b>${r.bust}</b>!`)}</h1>
         <ol class="results">${rows}</ol>
       </section>`;
   }
@@ -212,7 +218,7 @@ export function renderHost(ctx) {
       ${roundLabel}
       <div class="balloon-stage"><div id="crash-balloon" class="balloon ${now > 8 ? 'nervous' : ''}" style="${balloonStyle(now)}">🎈</div></div>
       <div id="crash-value" class="crash-value">${now}</div>
-      <p class="muted">Ko je još unutra? 🤫</p>
+      <p class="muted">${L('Ko je još unutra? 🤫', 'Who’s still in? 🤫')}</p>
       <ul class="player-row">${chips}</ul>
     </section>`;
 }
@@ -252,22 +258,22 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        <p class="muted">Ceo ekran je dugme za izlaz. Koliko imaš živaca? 😏</p>
+        <p class="muted">${L('Ceo ekran je dugme za izlaz. Koliko imaš živaca? 😏', 'The whole screen is your exit button. How strong are your nerves? 😏')}</p>
       </section>`;
   }
 
   if (g.step === 'pop') {
     const r = g.result;
     const row = r.rows.find((x) => x.id === id);
-    let big = '👀'; let line = 'Gledao/la si ovu rundu';
-    if (row?.caught) { big = '💥'; line = `Puklo na ${r.bust} — bio/la si unutra`; }
-    else if (row) { big = row.id === r.lion ? '🦁' : row.id === r.chicken ? '🐔' : '💰'; line = `Izašao/la na ${row.value}`; }
+    let big = '👀'; let line = L('Gledao/la si ovu rundu', 'You watched this round');
+    if (row?.caught) { big = '💥'; line = L(`Puklo na ${r.bust} — bio/la si unutra`, `Popped at ${r.bust} — you were still in`); }
+    else if (row) { big = row.id === r.lion ? '🦁' : row.id === r.chicken ? '🐔' : '💰'; line = L(`Izašao/la na ${row.value}`, `You cashed out at ${row.value}`); }
     return `
       <section class="tap-zone result ${row?.caught ? 'boom-me' : ''}">
         <div class="huge">${big}</div>
         <h2>${line}</h2>
         ${row ? `<p class="pts-big">+${row.pts}${row.bonus ? ` <small>(🦁 +${row.bonus})</small>` : ''}</p>` : ''}
-        ${r.allOut ? `<p class="muted">Moglo je do ${r.bust} 😅</p>` : ''}
+        ${r.allOut ? `<p class="muted">${L(`Moglo je do ${r.bust} 😅`, `Could’ve gone to ${r.bust} 😅`)}</p>` : ''}
       </section>`;
   }
 
@@ -282,7 +288,7 @@ export function renderPlayer(pc) {
   if (local.roundKey !== roundKey) { local.roundKey = roundKey; local.sent = false; }
 
   if (!g.ids.includes(id)) {
-    return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>Ulaziš od sledeće runde</h2></section>`;
+    return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Ulaziš od sledeće runde', 'You’re in from next round')}</h2></section>`;
   }
 
   const mine = g.cashed?.[id];
@@ -290,22 +296,22 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone done ok">
         <div class="huge">💰</div>
-        <h2>Uzeo/la si ${mine}</h2>
-        <p>Pssst 🤫 ne odaj nikome da si izašao/la!</p>
+        <h2>${L(`Uzeo/la si ${mine}`, `You banked ${mine}`)}</h2>
+        <p>${L('Pssst 🤫 ne odaj nikome da si izašao/la!', 'Shhh 🤫 don’t tell anyone you’re out!')}</p>
       </section>`;
   }
 
   if (local.sent) {
-    return `<section class="tap-zone done ok"><div class="huge">🏃</div><h2>Izlaziš…</h2></section>`;
+    return `<section class="tap-zone done ok"><div class="huge">🏃</div><h2>${L('Izlaziš…', 'Getting out…')}</h2></section>`;
   }
 
   startPhoneLoop(pc);
   return `
     <section class="tap-zone chicken-phone">
-      <div class="round-label">Runda ${g.round}/${g.rounds}</div>
-      <div class="chicken-now"><span id="p-value">${phoneValue(pc)}</span><small>poena</small></div>
-      <div class="cash-btn">IZLAZIM! 🏃</div>
-      <p class="muted">ili čekaj još malo… 😈</p>
+      <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+      <div class="chicken-now"><span id="p-value">${phoneValue(pc)}</span><small>${L('poena', 'points')}</small></div>
+      <div class="cash-btn">${L('IZLAZIM!', 'I’M OUT!')} 🏃</div>
+      <p class="muted">${L('ili čekaj još malo… 😈', 'or hold on a bit longer… 😈')}</p>
     </section>`;
 }
 

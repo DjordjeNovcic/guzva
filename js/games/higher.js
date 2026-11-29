@@ -3,14 +3,20 @@
 // 💰 uzme ono što je skupio. Svaki pogodak uvećava tvoj ulog (1, 2, 4, 7, 11, 16…), a promašaj
 // znači da gubiš sve iz te runde. Ista karta = preživiš, ali bez dobitka. Ko ne izabere na vreme — uzima.
 import { esc, shuffle } from '../ui.js';
+import { L } from '../i18n.js';
 import { P, intro, introPhone, startTimer, stopTimer, timerHost, timerPhone } from './common.js';
 
 export const meta = {
   id: 'higher',
-  name: 'Veća ili manja',
+  get name() { return L('Veća ili manja', 'Higher or Lower'); },
   emoji: '🃏',
   blitz: true,
-  rules: 'Da li je sledeća karta <b>veća ili manja</b>? Svaki pogodak uvećava ulog — <b>💰 uzmi</b> na vreme, jer promašaj nosi sve.',
+  get rules() {
+    return L(
+      'Da li je sledeća karta <b>veća ili manja</b>? Svaki pogodak uvećava ulog — <b>💰 uzmi</b> na vreme, jer promašaj nosi sve.',
+      'Is the next card <b>higher or lower</b>? Every hit grows your pot — <b>💰 cash out</b> in time, because a miss loses it all.',
+    );
+  },
 };
 
 const ROUNDS = 3;
@@ -130,8 +136,8 @@ function statusText(g, id) {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, `${g.rounds} runde · ulog raste: ${POT.slice(1, 7).join(', ')}… · ista karta = ništa se ne menja · A je najjači`);
-  const label2 = `<div class="round-label">Runda ${g.round}/${g.rounds} · karta ${g.cards.length}/${MAX_CARDS + 1}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · ulog raste: ${POT.slice(1, 7).join(', ')}… · ista karta = ništa se ne menja · A je najjači`, `${g.rounds} rounds · the pot grows: ${POT.slice(1, 7).join(', ')}… · same card = nothing changes · A is highest`));
+  const label2 = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)} · ${L('karta', 'card')} ${g.cards.length}/${MAX_CARDS + 1}</div>`;
   const current = g.cards[g.cards.length - 1];
   const history = g.cards.slice(0, -1).slice(-6);
   const rows = g.ids.map((id) => {
@@ -142,9 +148,9 @@ export function renderHost(ctx) {
       <span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span>
       <span>${icon} ${statusText(g, id)}</span></li>`;
   }).join('');
-  let head = `<h1>⬆️ Veća ili manja ⬇️</h1><p class="muted">Odlučilo: ${Object.keys(g.calls ?? {}).length}/${inGame(g).length}</p>`;
-  if (g.step === 'flip') head = `<h1>${current.v > g.cards[g.cards.length - 2].v ? '⬆️ Veća!' : current.v < g.cards[g.cards.length - 2].v ? '⬇️ Manja!' : '🟰 Ista!'}</h1>`;
-  if (g.step === 'result') head = '<h1>🃏 Kraj runde</h1>';
+  let head = `<h1>⬆️ ${L('Veća ili manja', 'Higher or lower')} ⬇️</h1><p class="muted">${L('Odlučilo', 'Decided')}: ${Object.keys(g.calls ?? {}).length}/${inGame(g).length}</p>`;
+  if (g.step === 'flip') head = `<h1>${current.v > g.cards[g.cards.length - 2].v ? L('⬆️ Veća!', '⬆️ Higher!') : current.v < g.cards[g.cards.length - 2].v ? L('⬇️ Manja!', '⬇️ Lower!') : L('🟰 Ista!', '🟰 Same!')}</h1>`;
+  if (g.step === 'result') head = `<h1>🃏 ${L('Kraj runde', 'End of round')}</h1>`;
   return `
     <section class="talk-live">${label2}
       ${head}
@@ -157,8 +163,8 @@ export function renderHost(ctx) {
 export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
-  if (g.step === 'intro') return introPhone(meta, 'Uzmi na vreme! Promašaj nosi sve iz runde 😬');
-  if (!g.ids.includes(id)) return '<section class="tap-zone intro"><div class="huge">🍿</div><h2>Igraš od sledeće runde</h2></section>';
+  if (g.step === 'intro') return introPhone(meta, L('Uzmi na vreme! Promašaj nosi sve iz runde 😬', 'Cash out in time! A miss loses the whole round 😬'));
+  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You\'re in from next round')}</h2></section>`;
   const current = g.cards[g.cards.length - 1];
   const st = g.status[id];
   const pot = POT[g.streak[id]];
@@ -166,30 +172,30 @@ export function renderPlayer(pc) {
 
   if (g.step === 'result') {
     const pts = g.result.banked[id] ?? 0;
-    return `<section class="tap-zone result"><div class="huge">${st === 'bust' ? '💥' : pts ? '💰' : '🤷'}</div><h2>${st === 'bust' ? 'Promašaj — sve izgubljeno' : `Uzeo/la si ${pts}`}</h2><p class="pts-big">+${pts}</p></section>`;
+    return `<section class="tap-zone result"><div class="huge">${st === 'bust' ? '💥' : pts ? '💰' : '🤷'}</div><h2>${st === 'bust' ? L('Promašaj — sve izgubljeno', 'Miss — lost it all') : L(`Uzeo/la si ${pts}`, `You took ${pts}`)}</h2><p class="pts-big">+${pts}</p></section>`;
   }
-  if (st === 'took') return `<section class="tap-zone done ok"><div class="huge">💰</div><h2>Uzeo/la si ${g.banked[id]}</h2><p class="muted">Gledaj kako ostali rizikuju 😏</p></section>`;
-  if (st === 'bust') return `<section class="tap-zone done out"><div class="huge">💥</div><h2>Promašaj!</h2><p>Ova runda: 0. Čekaj sledeću.</p></section>`;
+  if (st === 'took') return `<section class="tap-zone done ok"><div class="huge">💰</div><h2>${L(`Uzeo/la si ${g.banked[id]}`, `You took ${g.banked[id]}`)}</h2><p class="muted">${L('Gledaj kako ostali rizikuju 😏', 'Watch the others push their luck 😏')}</p></section>`;
+  if (st === 'bust') return `<section class="tap-zone done out"><div class="huge">💥</div><h2>${L('Promašaj!', 'Miss!')}</h2><p>${L('Ova runda: 0. Čekaj sledeću.', 'This round: 0. Wait for the next one.')}</p></section>`;
 
   if (g.step === 'flip') {
     const o = g.last?.outcome?.[id];
-    return `<section class="tap-zone intro"><div class="card-row">${card(current, 'big flip')}</div><h2>${o === 'hit' ? `✅ Pogodak! Ulog: ${pot}` : o === 'same' ? '🟰 Ista karta — ulog ostaje' : ''}</h2></section>`;
+    return `<section class="tap-zone intro"><div class="card-row">${card(current, 'big flip')}</div><h2>${o === 'hit' ? L(`✅ Pogodak! Ulog: ${pot}`, `✅ Hit! Pot: ${pot}`) : o === 'same' ? L('🟰 Ista karta — ulog ostaje', '🟰 Same card — pot stays') : ''}</h2></section>`;
   }
 
   const key = `${g.nonce}:${g.round}:${g.cards.length}`;
   if (local.callKey === key) {
-    return `<section class="tap-zone intro"><div class="card-row">${card(current, 'big')}</div><h2>${{ up: '⬆️ Veća', down: '⬇️ Manja', take: '💰 Uzimaš' }[local.call]}</h2><p class="muted">Čekamo ostale…</p>${timerPhone(g, local)}</section>`;
+    return `<section class="tap-zone intro"><div class="card-row">${card(current, 'big')}</div><h2>${{ up: L('⬆️ Veća', '⬆️ Higher'), down: L('⬇️ Manja', '⬇️ Lower'), take: L('💰 Uzimaš', '💰 Cashing out') }[local.call]}</h2><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}</section>`;
   }
   return `
     <section class="tap-zone talk-phone higher-phone">
-      <div class="round-label">Runda ${g.round}/${g.rounds}</div>
+      <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
       <div class="card-row">${card(current, 'big')}</div>
-      <p>Ulog: <b class="accent">${pot}</b>${nextPot != null ? ` · pogodak → <b>${nextPot}</b>` : ''}</p>
+      <p>${L('Ulog', 'Pot')}: <b class="accent">${pot}</b>${nextPot != null ? ` · ${L('pogodak', 'hit')} → <b>${nextPot}</b>` : ''}</p>
       ${timerPhone(g, local)}
       <div class="higher-buttons">
-        <button class="btn primary big" data-g="up">⬆️ Veća</button>
-        <button class="btn primary big" data-g="down">⬇️ Manja</button>
-        <button class="btn big take-btn" data-g="take">💰 Uzmi ${pot}</button>
+        <button class="btn primary big" data-g="up">⬆️ ${L('Veća', 'Higher')}</button>
+        <button class="btn primary big" data-g="down">⬇️ ${L('Manja', 'Lower')}</button>
+        <button class="btn big take-btn" data-g="take">💰 ${L('Uzmi', 'Take')} ${pot}</button>
       </div>
     </section>`;
 }

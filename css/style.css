@@ -221,6 +221,7 @@ body.host #app { padding: clamp(16px, 3vw, 40px); }
 .podium-spot .avatar { font-size: 64px; }
 .podium-spot .name { font-weight: 800; font-size: 22px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .podium-spot .score { color: var(--muted); margin-bottom: 8px; }
+.gain { color: var(--good); font-style: normal; font-weight: 800; }
 .podium-spot .block {
   width: 100%; display: grid; place-items: center;
   border-radius: 14px 14px 0 0; font-size: 48px; font-weight: 900;

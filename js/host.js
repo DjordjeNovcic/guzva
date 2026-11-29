@@ -75,6 +75,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   // Žurka: igre idu redom jedna za drugom (od izabrane), poeni se sabiraju,
   // a na kraju je ukupni pobednik i Točak kazne.
   const NEXT_IN = 12000;
+  const PLACE_POINTS = [10, 7, 5, 4, 3, 2, 1]; // bodovi za žurku po mestu u igri
 
   function startParty() {
     if (state.phase !== 'lobby' || ctx.activePlayers().length < MIN_PLAYERS) return;
@@ -82,7 +83,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     if (!state.selected.length) return;
     const order = fixedOrder ?? (only ? [state.selected[0]] : shuffle(state.selected));
     state.party = { queue: order, index: 0, done: false };
-    state.players.forEach((p) => { p.total = 0; });
+    state.players.forEach((p) => { p.total = 0; p.gain = 0; });
     unlockAudio();
     startGame();
   }
@@ -124,7 +125,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
 
   function finish() {
     ctx.clearTimers();
-    state.players.forEach((p) => { p.total = (p.total ?? 0) + p.score; });
+    awardPartyPoints();
     state.phase = 'final';
     const party = state.party;
     const more = party.queue.slice(party.index + 1).some((gid) => ctx.activePlayers().length >= minFor(gid));
@@ -137,6 +138,19 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     }
     sound('end');
     broadcast();
+  }
+
+  // Bodovi za žurku po mestu u igri, a ne po poenima — igre imaju vrlo različite poene
+  // (neka nosi 3, neka 60), pa bi inače jedna igra odlučila celu žurku.
+  // Nerešeno = isto mesto i isti bodovi. Ako su svi isti (npr. igra odmah preskočena) — niko ništa.
+  function awardPartyPoints() {
+    const players = state.players;
+    const allSame = players.every((p) => p.score === players[0]?.score);
+    for (const p of players) {
+      const place = players.filter((o) => o.score > p.score).length;
+      p.gain = allSame ? 0 : PLACE_POINTS[place] ?? 0;
+      p.total = (p.total ?? 0) + p.gain;
+    }
   }
 
   // Preskoči igru koja traje: poeni do sada ostaju, žurka ide dalje.
@@ -438,17 +452,17 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     return `
       <div class="podium">
         ${podium.map((p) => {
-          const place = ranked.indexOf(p) + 1;
+          const place = ranked.filter((o) => (o[key] ?? 0) > (p[key] ?? 0)).length + 1; // nerešeno = isto mesto
           return `
             <div class="podium-spot place-${place}">
               <span class="avatar">${p.avatar}</span>
               <span class="name">${esc(p.name)}</span>
-              <span class="score">${p[key] ?? 0} p</span>
+              <span class="score">${p[key] ?? 0} p${key === 'score' && p.gain ? ` <em class="gain">+${p.gain}</em>` : ''}</span>
               <div class="block">${place}</div>
             </div>`;
         }).join('')}
       </div>
-      ${rest.length ? `<ol class="rest" start="4">${rest.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p[key] ?? 0} p</b></li>`).join('')}</ol>` : ''}`;
+      ${rest.length ? `<ol class="rest" start="4">${rest.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p[key] ?? 0} p</b>${key === 'score' && p.gain ? ` <em class="gain">+${p.gain}</em>` : ''}</li>`).join('')}</ol>` : ''}`;
   }
 
   function renderFinal() {
@@ -487,7 +501,8 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
         <div class="final-split">
           <div>${podiumHtml(ranked, 'score')}</div>
           <div class="totals">
-            <h2>Ukupno <small>igra ${party.index + 1}/${party.queue.length}</small></h2>
+            <h2>Žurka <small>igra ${party.index + 1}/${party.queue.length}</small></h2>
+            <p class="muted small">Za žurku: 1. mesto 10 · 2. 7 · 3. 5 · 4. 4 …</p>
             <ol>${totals.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p.total ?? 0}</b></li>`).join('')}</ol>
           </div>
         </div>

@@ -83,3 +83,13 @@ export function choiceButtons(items, action) {
   return `<div class="choice-list">${items.map((it) => `
     <button class="choice" data-g="${action}" data-v="${esc(it.value)}">${it.label}</button>`).join('')}</div>`;
 }
+
+// Animacije na telefonu: ekran se stalno crta ispočetka, pa element dobija „sat“ —
+// pre koliko ms je nastupilo stanje `key` (negativan broj, za animation-delay preko --since).
+// Tako animacija krene jednom, kad se stanje promeni, a ne pri svakom osvežavanju.
+export function since(local, name, key) {
+  const now = performance.now();
+  local.fxClock ??= {};
+  if (local.fxClock[name]?.key !== key) local.fxClock[name] = { key, at: now };
+  return `${Math.round(local.fxClock[name].at - now)}ms`;
+}

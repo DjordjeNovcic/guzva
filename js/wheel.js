@@ -60,11 +60,12 @@ export function renderWheelHost(wheel, player) {
   const labels = wheel.items.map((text, i) => `
     <span class="slice-label" style="transform: rotate(${(i + 0.5) * slice}deg)"><span>${esc(short(text))}</span></span>`).join('');
   return `
-    <section class="wheel-stage">
+    <section class="wheel-stage ${wheel.done ? 'done' : 'spinning'}">
       <h1>🎡 ${L('Točak kazne za', 'Forfeit wheel for')} ${victim?.avatar ?? ''} <b>${esc(victim?.name ?? '?')}</b></h1>
       <div class="wheel-wrap">
         <div class="wheel-pointer">▼</div>
         <div class="wheel" id="wheel" data-seq="${wheel.seq}" data-angle="${wheel.angle}" style="background: conic-gradient(${gradient})">${labels}</div>
+        <div class="wheel-hub" aria-hidden="true">🎡</div>
       </div>
       <div class="wheel-result ${wheel.done ? 'show' : ''}">${wheel.done ? esc(wheel.items[wheel.pick]) : L('Vrti se… 😱', 'Spinning… 😱')}</div>
     </section>`;
@@ -99,7 +100,7 @@ export function renderWheelPlayer(wheel, me, players) {
       <h2>${mine ? L('Točak se vrti… za TEBE 😱', 'The wheel spins… for YOU 😱') : L(`Točak se vrti za ${esc(victim?.name ?? '?')}`, `The wheel spins for ${esc(victim?.name ?? '?')}`)}</h2>`;
   }
   return `
-    <div class="huge">${mine ? '😬' : '😈'}</div>
+    <div class="huge wheel-face">${mine ? '😬' : '😈'}</div>
     <p class="muted">${mine ? L('Tvoja kazna:', 'Your forfeit:') : L(`Kazna za ${esc(victim?.name ?? '?')}:`, `Forfeit for ${esc(victim?.name ?? '?')}:`)}</p>
     <h2 class="penalty-text">${esc(wheel.items[wheel.pick])}</h2>`;
 }

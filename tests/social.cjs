@@ -10,7 +10,7 @@ const path = require('path');
 const GAME = process.argv[2] || 'all';
 const BASE = process.argv[3] || 'http://localhost:4180';
 const SHOTS = process.argv[4] || null;
-const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
+const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', 'games', f), 'utf8');
 const norm = (t) => String(t).toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 

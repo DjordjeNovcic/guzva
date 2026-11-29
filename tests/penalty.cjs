@@ -22,7 +22,7 @@ const SIDE = { 'Đorđe': 'left', Mika: 'mid', 'Žika': 'left' }; // Đorđe i �
   await tap.goto(`${BASE}/?room=XXXX${FLAG}`);
   await tap.evaluate((room) => {
     window.reveals = {};
-    const ch = new BroadcastChannel(`guzva:${room}`);
+    const ch = new BroadcastChannel(`ludnica:${room}`);
     ch.onmessage = (e) => {
       const g = e.data?.type === 'state' && e.data.payload.game;
       if (g?.id === 'penalty' && g.step === 'reveal') window.reveals[g.round] = { shooter: g.shooter, keeper: g.keeper, result: g.result, rounds: g.rounds };

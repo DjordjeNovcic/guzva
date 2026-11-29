@@ -8,7 +8,7 @@ const path = require('path');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
 const SHOTS = process.argv[3] || null;
-const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
+const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 const WORDS = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'words-sr.txt'), 'utf8').split('\n').filter(Boolean);
 
 const counts = (letters) => letters.reduce((c, l) => ({ ...c, [l]: (c[l] ?? 0) + 1 }), {});

@@ -1,6 +1,6 @@
 import { startHost } from './host.js';
 import { startPlayer } from './player.js';
-import { esc, makeCode } from './ui.js';
+import { enableTapFx, esc, makeCode } from './ui.js';
 import { freeRoomCode } from './net.js';
 import { GAME_ORDER, metaOf } from './games/index.js';
 import { L, LANGS, getLang, setLang } from './i18n.js';
@@ -28,6 +28,8 @@ const only = params.has('only');
 const autoready = params.has('autoready');
 const order = params.get('order')?.split(',').filter(Boolean) ?? null;
 
+let homeShown = false; // logo „upada“ samo pri prvom otvaranju, ne pri svakoj promeni pogleda
+enableTapFx();
 boot();
 
 async function boot() {
@@ -119,10 +121,15 @@ function renderHome(view = 'start', error = '') {
       <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
   };
   app.innerHTML = `
-    <section class="home-card">
+    <section class="home-card view-${view} ${homeShown ? '' : 'first'}">
       <h1 class="logo">Ludnica<span>!</span></h1>
       ${views[view]}
     </section>`;
+  homeShown = true;
+  // Ukras u pozadini: živi van #app, da promena pogleda ne prekida lebdenje.
+  if (!document.querySelector('.home-deco')) {
+    document.body.insertAdjacentHTML('afterbegin', `<div class="home-deco" aria-hidden="true">${['🎉', '💣', '🎈', '⚡', '🎡', '🤠', '🧠', '🎨'].map((e, i) => `<i style="--i:${i}">${e}</i>`).join('')}</div>`);
+  }
 
   app.querySelectorAll('[data-home]').forEach((el) => el.addEventListener('click', () => renderHome(el.dataset.home)));
   app.querySelectorAll('[data-lang]').forEach((el) => el.addEventListener('click', () => { setLang(el.dataset.lang); renderHome(view); }));

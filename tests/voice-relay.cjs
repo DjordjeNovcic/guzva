@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
 // Telefoni su odvojeni browseri, pa ide samo preko Firebase-a (emulator ili pravi).
-const FLAG = `&${process.env.GUZVA_NET || 'emu'}&relayonly`;
+const FLAG = `&${process.env.LUDNICA_NET || 'emu'}&relayonly`;
 
 // Mikrofon iz fajla: Đorđe „priča“ (ton), ostali ćute.
 const fs = require('fs');
@@ -24,7 +24,7 @@ function wav(file, loud) {
 }
 
 (async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guzva-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ludnica-'));
   const errors = [];
   const browsers = [];
   async function phone(loud) {
@@ -34,7 +34,7 @@ function wav(file, loud) {
     await context.grantPermissions(['microphone']);
     return context.newPage();
   }
-  const v = (p) => p.evaluate(() => window.__guzvaVoice());
+  const v = (p) => p.evaluate(() => window.__ludnicaVoice());
 
   const creator = await phone(true);
   creator.on('pageerror', (e) => errors.push(`Đorđe: ${e.message}`));

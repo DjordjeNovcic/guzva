@@ -145,7 +145,7 @@ Otvori http://localhost:4180 i klikni **📺 Napravi sobu**. Zatim klikni **➕ 
 
 ## Podešavanje Firebase-a (jednom)
 
-1. Na [console.firebase.google.com](https://console.firebase.google.com) napravi projekat, npr. `guzva`. Google Analytics nije potreban.
+1. Na [console.firebase.google.com](https://console.firebase.google.com) napravi projekat, npr. `ludnica`. Google Analytics nije potreban.
 2. **Build → Realtime Database → Create database**. Lokacija može biti `europe-west1`. Počni u *locked mode*.
 3. U istoj bazi otvori karticu **Rules**, zameni sadržaj onim iz [`database.rules.json`](database.rules.json) i klikni **Publish**.
    - Pravila dozvoljavaju samo sobe sa šifrom od 4 velika slova i samo poznata polja, uz ograničenu veličinu poruka. Sve ostalo je zabranjeno.
@@ -160,7 +160,7 @@ Workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) objavljuje
 
 Jednom podesi: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-Adresa sajta je `https://<korisnik>.github.io/guzva/`. Senzori (Dvoboj, Statua) traže HTTPS, a GitHub Pages ga ima.
+Adresa sajta je `https://<korisnik>.github.io/ludnica/`. Senzori (Dvoboj, Statua) traže HTTPS, a GitHub Pages ga ima.
 
 ## Automatska proba
 
@@ -197,8 +197,8 @@ VIEW_PHONE=320x568 VIEW_HOST=1920x1080 node --require ./tests/audit-hook.cjs tes
 Iste probe mogu da idu i **preko Firebase-a**, kroz lokalni emulator sa pravim pravilima baze (treba Java i `firebase-tools`):
 
 ```bash
-npx firebase-tools emulators:start --only database --project demo-guzva &
-GUZVA_NET=emu node tests/play.cjs http://localhost:4180
+npx firebase-tools emulators:start --only database --project demo-ludnica &
+LUDNICA_NET=emu node tests/play.cjs http://localhost:4180
 ```
 
 ## Struktura

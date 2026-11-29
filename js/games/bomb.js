@@ -6,6 +6,7 @@
 // Kod koga eksplodira: −2. Svi ostali: +1.
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
+import { since } from './common.js';
 
 export const meta = {
   id: 'bomb',
@@ -202,7 +203,7 @@ export function renderHost(ctx) {
     <section class="bomb-live heat-${g.heat}">
       ${roundLabel}
       <div class="bomb-big" aria-hidden="true">💣</div>
-      <h1 class="bomb-holder">${L('Kod', 'Holding')}: ${holder?.avatar ?? ''} ${esc(holder?.name ?? '?')}</h1>
+      <h1 class="bomb-holder" data-key="${g.passSeq ?? 0}">${L('Kod', 'Holding')}: ${holder?.avatar ?? ''} ${esc(holder?.name ?? '?')}</h1>
       <p class="muted">${giver ? `← ${L('dobio/la od', 'got it from')} ${giver.avatar} ${esc(giver.name)}` : L('Bacaj, bacaj!', 'Throw it, throw it!')}</p>
       <ul class="player-row">${chips}</ul>
     </section>`;
@@ -305,9 +306,12 @@ export function renderPlayer(pc) {
   }
 
   let body;
+  let view = 'task'; // za animaciju: koji deo zadatka se vidi
   if (local.thrown) {
-    body = local.task?.level > PUMP_MAX ? `<div class="huge">💥</div><h2>${L('Prenapumpano!', 'Overpumped!')}</h2>` : `<div class="huge">✈️</div><h2>${L('Leti…', 'Flying…')}</h2>`;
+    view = 'thrown';
+    body = local.task?.level > PUMP_MAX ? `<div class="huge">💥</div><h2>${L('Prenapumpano!', 'Overpumped!')}</h2>` : `<div class="huge fly">✈️</div><h2>${L('Leti…', 'Flying…')}</h2>`;
   } else if (local.solved) {
+    view = 'solved';
     const blocked = g.ids.length > 2 ? g.from : null;
     const targets = players.filter((p) => p.connected && p.id !== id && p.id !== blocked);
     body = `
@@ -320,7 +324,8 @@ export function renderPlayer(pc) {
       </div>
       ${blocked ? `<p class="muted small">${L(`${esc(find(blocked)?.name ?? '')} ti je baš dao/la bombu — ne može nazad.`, `${esc(find(blocked)?.name ?? '')} just gave you the bomb — no throwing it back.`)}</p>` : ''}`;
   } else if (local.lockUntil > performance.now()) {
-    body = `<div class="huge">🔒</div><h2>${L('Pogrešno!', 'Wrong!')}</h2><p>${L('Sekund kazne…', 'Penalty second…')}</p>`;
+    view = 'lock';
+    body = `<div class="huge lock">🔒</div><h2>${L('Pogrešno!', 'Wrong!')}</h2><p>${L('Sekund kazne…', 'Penalty second…')}</p>`;
   } else {
     body = renderTask(local.task);
   }
@@ -328,7 +333,7 @@ export function renderPlayer(pc) {
   return `
     <section class="tap-zone bomb-holder-phone heat-${g.heat}">
       <div class="bomb-banner">💣 ${L('BOMBA JE KOD TEBE!', 'YOU’VE GOT THE BOMB!')}</div>
-      <div class="bomb-task">${body}</div>
+      <div class="bomb-task view-${view}" style="--since:${since(local, 'bomb-task', `${key}:${view}:${view === 'task' ? local.task?.type : ''}`)}">${body}</div>
     </section>`;
 }
 

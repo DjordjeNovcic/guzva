@@ -5,6 +5,7 @@
 // Poeni: koliko slova ima tvoja najduža reč. Najduža u rundi: još +3.
 import { esc, shuffle } from '../ui.js';
 import { L, getLang } from '../i18n.js';
+import { since } from './common.js';
 
 export const meta = {
   id: 'words',
@@ -302,7 +303,7 @@ export function renderPlayer(pc) {
         <button class="btn" data-w="clear">✖</button>
         <button class="btn primary" data-w="send" ${word.length < 2 ? 'disabled' : ''}>${L('Pošalji', 'Send')}</button>
       </div>
-      <p class="word-feedback ${last ? (last.ok ? 'ok' : 'bad') : ''}">${feedback}</p>
+      <p class="word-feedback ${last ? (last.ok ? 'ok' : 'bad') : ''}" style="--since:${since(local, 'word-feedback', `${key}:${last ? `${last.word}:${last.ok}:${last.n ?? ''}` : ''}`)}">${feedback}</p>
       <p class="muted">${L('Tvoja najduža', 'Your longest')}: <b>${best ? `${esc(best.toUpperCase())} (${best.length})` : '—'}</b></p>
     </section>`;
 }

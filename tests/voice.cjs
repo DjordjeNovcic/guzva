@@ -5,14 +5,14 @@
 const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
-const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
+const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.grantPermissions(['microphone']);
   const errors = [];
-  const v = (p) => p.evaluate(() => window.__guzvaVoice());
+  const v = (p) => p.evaluate(() => window.__ludnicaVoice());
 
   const creator = await context.newPage();
   creator.on('pageerror', (e) => errors.push(`Đorđe: ${e.message}`));
@@ -35,10 +35,10 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   // Muzika svira u sobi; kad se uključi glas, sama se utiša.
   for (const p of phones) await p.click('.who-row');
   await creator.waitForTimeout(600);
-  const before = (await creator.evaluate(() => window.__guzvaVoice()))?.musicVolume ?? 0;
+  const before = (await creator.evaluate(() => window.__ludnicaVoice()))?.musicVolume ?? 0;
   for (const p of phones) await p.click('[data-action=voice]');
   await creator.waitForTimeout(1500);
-  const afterVol = (await creator.evaluate(() => window.__guzvaVoice()))?.musicVolume ?? 0;
+  const afterVol = (await creator.evaluate(() => window.__ludnicaVoice()))?.musicVolume ?? 0;
   console.log(`muzika: pre glasa ${before.toFixed(3)} → sa glasom ${afterVol.toFixed(3)}`);
   if (!(before > 0.03 && afterVol < 0.02)) errors.push('muzika se nije utišala kad je uključen glas');
   // Svako treba da ima 2 povezana sagovornika i da prima zvuk od oba.

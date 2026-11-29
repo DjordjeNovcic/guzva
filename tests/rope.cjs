@@ -6,8 +6,8 @@ const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
 const SHOTS = process.argv[3] || null;
-// Podrazumevano lokalno; GUZVA_NET=emu → preko Firebase emulatora
-const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
+// Podrazumevano lokalno; LUDNICA_NET=emu → preko Firebase emulatora
+const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 
 (async () => {
   const browser = await chromium.launch();
@@ -24,7 +24,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   const phoneTap = await context.newPage();
   await phoneTap.goto(`${BASE}/?room=XXXX${FLAG}`);
   await phoneTap.evaluate((room) => {
-    const ch = new BroadcastChannel(`guzva:${room}`);
+    const ch = new BroadcastChannel(`ludnica:${room}`);
     ch.onmessage = (e) => { if (e.data?.type === 'state') window.lastState = e.data.payload; };
   }, code);
 

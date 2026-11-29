@@ -23,8 +23,9 @@ import * as straws from './straws.js';
 import * as higher from './higher.js';
 import * as penalty from './penalty.js';
 import * as chairs from './chairs.js';
+import * as squirt from './squirt.js';
 
-export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage, words, liar, sheep, draw, closest, who, imposter, memory, maze, stopper, rps, mole, straws, higher, penalty, chairs };
-export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage', 'words', 'liar', 'sheep', 'draw', 'closest', 'who', 'imposter', 'memory', 'maze', 'stopper', 'rps', 'mole', 'straws', 'higher', 'penalty', 'chairs'];
+export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage, words, liar, sheep, draw, closest, who, imposter, memory, maze, stopper, rps, mole, straws, higher, penalty, chairs, squirt };
+export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage', 'words', 'liar', 'sheep', 'draw', 'closest', 'who', 'imposter', 'memory', 'maze', 'stopper', 'rps', 'mole', 'straws', 'higher', 'penalty', 'chairs', 'squirt'];
 
 export const metaOf = (id) => GAMES[id]?.meta ?? { id, name: id, emoji: '🎲', rules: '' };

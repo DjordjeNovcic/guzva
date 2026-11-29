@@ -1578,3 +1578,19 @@ body.player.online #app:has(.ready-bar) .tap-zone.intro p { font-size: 15px; lin
 .chairs-phone.fake { background: #0c0818; }
 .chairs-phone .dance { animation: dance .5s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .chairs-live .player-chip.dancing, .chairs-phone .dance, .chair { animation: none; } }
+
+/* ---------- 🔫 Vodeni pištolj ---------- */
+.squirt-gun { font-size: clamp(80px, 12vw, 150px); line-height: 1; transform: scaleX(-1); }
+.squirt-live.splash .squirt-gun { animation: squirt-kick .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes squirt-kick { 30% { transform: scaleX(-1) rotate(-25deg) translateX(-20px); } }
+.squirt-cyl { display: flex; gap: 10px; justify-content: center; margin: 12px 0; }
+.squirt-cyl .cham { width: 30px; height: 30px; border-radius: 50%; background: #2b2150; border: 3px solid #6a5aa8; }
+.squirt-cyl .cham.used { background: #13101f; border-color: #3d3170; opacity: .6; }
+.squirt-cyl .cham.wet { background: #3b82f6; border-color: #93c5fd; box-shadow: 0 0 18px #3b82f6aa; animation: chairs-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.squirt-verdict { font-size: clamp(36px, 6vw, 72px); color: #93c5fd; margin: 6px 0; }
+.player-chip.wet { border-color: #3b82f6; background: #12305e; }
+.squirt-phone { background: #14102a; gap: 6px; }
+.squirt-phone.mine { background: #1d1544; }
+.squirt-phone .squirt-cyl .cham { width: 24px; height: 24px; }
+.squirt-buttons { display: grid; gap: 10px; width: 100%; max-width: 420px; margin-top: 10px; }
+.squirt-buttons .btn[disabled] { opacity: .4; }

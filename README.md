@@ -105,6 +105,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - **🃏 Veća ili manja** (blic): svi gledaju iste karte, pa za svaku sledeću biraš ⬆️ veća, ⬇️ manja ili 💰 uzmi. Svaki pogodak uvećava ulog (1, 2, 4, 7, 11, 16…), a promašaj nosi sve iz runde. Ista karta ne menja ništa, a ko ne izabere na vreme, uzima.
 - **⚽ Penali**: jedan na jedan, jedan šutira, a drugi brani. Obojica tajno biraju ⬅️ levo, ⬆️ sredinu ili ➡️ desno (strane gledano kao na tabli), a ostali pogađaju kuda ide šut. Gol: strelac +2. Odbrana: golman +2. Navijač koji pogodi stranu šuta: +1. Svako šutira i svako brani (sa dvoje po 3 penala, sa troje i četvoro po 2, sa više po 1). Ko ne izabere: strelac šutira nasumično, a golman ostaje na sredini.
 - **🪑 Muzičke stolice** (blic): muzika svira (na TV-u, a u online sobi na svakom telefonu). Kad stane i ekran pozeleni **SEDI!**, svi tapnu. Stolica ima jedna manje nego igrača, pa najsporiji ispada. Brzina se meri na samom telefonu, da internet ne odlučuje. Ponekad muzika stane **lažno** (ekran ne pozeleni), a ko tada tapne, ili tapne dok muzika svira, ispada odmah. Igra se dok ne ostane jedan. Za svaku rundu na stolici +1, a pobednik još +3.
+- **🔫 Vodeni pištolj**: pištolj ide u krug, a u jednoj od 6 komora je voda (tajno). Na potezu biraš 💦 **Okini** ili 👉 **Dodaj dalje** (dodaje se samo jednom po rundi). Svaki okidač koji prođe nosi sve više: +1, +2, +3… Koga pokvasi: −3 i runda je gotova. Tabla pokazuje koliko je komora ostalo i šansu za vodu. Ko ne odluči na vreme, dodaje ako može, a inače okida. Sa dvoje i troje igrača igraju se 3 runde, sa četvoro i petoro 2, a sa više 1.
 - **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
   - Saboter za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
@@ -183,6 +184,7 @@ node tests/social.cjs all http://localhost:4180 [folder-za-slike] # Lažov, Crna
 node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Zaustavi u okviru, Kamen-papir-makaze, Krtica, Šibice, Veća ili manja
 node tests/penalty.cjs http://localhost:4180 [folder-za-slike]   # Penali: svaki ishod i poeni
 node tests/chairs.cjs http://localhost:4180                      # Muzičke stolice: rani tap, redosled ispadanja, poeni
+node tests/squirt.cjs http://localhost:4180                      # Vodeni pištolj: okidači +1,+2,…, voda −3, dodavanje jednom
 node tests/voice-relay.cjs http://localhost:4180               # Glas preko servera (treba emulator)
 node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, čuju se uz pravila, tišina u igri, dugmad
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
@@ -240,6 +242,7 @@ js/games/mole.js    🔨 Krtica
 js/games/straws.js  🔥 Šibice
 js/games/penalty.js ⚽ Penali
 js/games/chairs.js  🪑 Muzičke stolice
+js/games/squirt.js  🔫 Vodeni pištolj
 js/games/higher.js  🃏 Veća ili manja
 js/games/common.js  zajedničko: polja za kucanje, glasanje, odbrojavanje
 js/wheel.js         🎡 Točak kazne

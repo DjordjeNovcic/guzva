@@ -242,7 +242,13 @@ function startTiltLoop(pc) {
     tilt.base ??= { beta: tilt.beta, gamma: tilt.gamma };
     const db = tilt.beta - tilt.base.beta;
     const dg = tilt.gamma - tilt.base.gamma;
-    if (Math.max(Math.abs(db), Math.abs(dg)) < TILT) return;
+    if (Math.max(Math.abs(db), Math.abs(dg)) < TILT) {
+      // Dok telefon „miruje“, ravan položaj polako prati ruku — da kuglica ne beži sama
+      // ako se držanje malo promeni tokom igre.
+      tilt.base.beta += db * 0.04;
+      tilt.base.gamma += dg * 0.04;
+      return;
+    }
     move(pc, Math.abs(dg) > Math.abs(db) ? (dg > 0 ? 'right' : 'left') : (db > 0 ? 'down' : 'up'));
   }, STEP_MS);
 }
@@ -286,7 +292,8 @@ export function renderPlayer(pc) {
     <section class="tap-zone maze-phone">
       <div class="maze-top"><span class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</span>${timerPhone(g, local)}</div>
       ${mazeSvg(g.maze, [...others, { x: local.at[0], y: local.at[1], label: P(players, id)?.avatar ?? '🔵', me: true }], 'phone')}
-      <p class="muted">${tilt.ok ? L('Naginji telefon 📱', 'Tilt your phone 📱') : L('Strelice ili prevlačenje 👆', 'Arrow keys or swipe 👆')}</p>
+      <p class="muted">${tilt.ok ? L('Naginji telefon 📱 ili prevuci prstom 👆', 'Tilt your phone 📱 or swipe 👆') : L('Strelice ili prevlačenje 👆', 'Arrow keys or swipe 👆')}</p>
+      ${tilt.ok ? `<button class="btn maze-center" data-maze="center">🎯 ${L('Centriraj', 'Re-centre')}</button>` : ''}
     </section>`;
 }
 
@@ -299,9 +306,16 @@ export function playerRelease(pc, event) {
     window.DeviceOrientationEvent.requestPermission().then((a) => { tilt.granted = a === 'granted'; pc.render(); }).catch(() => {});
     return;
   }
+  if (event?.target?.closest?.('[data-maze="center"]')) {
+    // „Centriraj“: ovaj položaj telefona je od sada ravno.
+    tilt.base = tilt.ok ? { beta: tilt.beta, gamma: tilt.gamma } : null;
+    navigator.vibrate?.(20);
+    return;
+  }
+  // Prevlačenje prstom radi uvek — i kad senzor radi (ako nekog telefon zeza, vozi prstom).
   const s = pc.local.swipe;
   pc.local.swipe = null;
-  if (!s || tilt.ok) return;
+  if (!s) return;
   const dx = event.clientX - s.x; const dy = event.clientY - s.y;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
   move(pc, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), true);

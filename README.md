@@ -105,6 +105,11 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - **⚽ Penali**: jedan na jedan, jedan šutira, a drugi brani. Obojica tajno biraju ⬅️ levo, ⬆️ sredinu ili ➡️ desno (strane gledano kao na tabli), a ostali pogađaju kuda ide šut. Gol: strelac +2. Odbrana: golman +2. Navijač koji pogodi stranu šuta: +1. Svako šutira i svako brani (sa dvoje po 3 penala, sa troje i četvoro po 2, sa više po 1). Ko ne izabere: strelac šutira nasumično, a golman ostaje na sredini.
 - **🪑 Muzičke stolice** (blic): muzika svira (na TV-u, a u online sobi na svakom telefonu). Kad stane i ekran pozeleni **SEDI!**, svi tapnu. Stolica ima jedna manje nego igrača, pa najsporiji ispada. Brzina se meri na samom telefonu, da internet ne odlučuje. Ponekad muzika stane **lažno** (ekran ne pozeleni), a ko tada tapne, ili tapne dok muzika svira, ispada odmah. Igra se dok ne ostane jedan. Za svaku rundu na stolici +1, a pobednik još +3.
 - **🔫 Vodeni pištolj**: pištolj ide u krug, a u jednoj od 6 komora je voda (tajno). Na potezu biraš 💦 **Okini** ili 👉 **Dodaj dalje** (dodaje se samo jednom po rundi). Svaki okidač koji prođe nosi sve više: +1, +2, +3… Koga pokvasi: −3 i runda je gotova. Tabla pokazuje koliko je komora ostalo i šansu za vodu. Ko ne odluči na vreme, dodaje ako može, a inače okida. Sa dvoje i troje igrača igraju se 3 runde, sa četvoro i petoro 2, a sa više 1.
+- **🍾 Šampanjac** (blic, pokret): svi mućkaju telefon što jače mogu. Na tabli svakom raste pritisak u boci, a kome prvom izleti čep, dobija +4, drugi +2, treći +1. Tri runde, svaka traži više mućkanja (45, 60, 80).
+- **🤠 Rodeo** (pokret): telefon je bik. Tabla izvikuje komande **nagni levo / nagni desno / protresi / miruj / naopako**, a vremena je sve manje. Ko ne stigne ili se mrdne na „MIRUJ“, pada. Svaka izdržana komanda +1, poslednji na biku +3. Ako svi padnu na istoj komandi, niko ne ispada.
+- **🎣 Pecanje** (pokret): držiš telefon mirno kao štap. Plovak ponekad samo zaigra (lažno), a kad riba zagrize i piše **VUCI!**, trgneš telefon naviše. Prvi +3, drugi +1. Ko trgne ranije, −1 i ostaje bez mamca u toj rundi. Pet rundi, svaka sa drugom „ribom“.
+- **🥔 Vruć krompir** (blic, pokret): svakom se krompir greje, a hladi se mućkanjem. Tempo koji treba stalno raste (od 2 do 7,5 mućkova u sekundi). Ko uspori, izgori i ispada. Svako ko te nadživi dobija +1, a poslednji još +3.
+- **Igre sa pokretom** koriste senzor pokreta telefona (`js/games/motion.js`). Na iPhone-u se pre igre jednom stisne „🔓 Uključi senzore“. Telefon bez senzora (ili računar) dobija zamenu: tapkanje po ekranu ili dugmad.
 - **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
   - Saboter za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
@@ -184,6 +189,7 @@ node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Za
 node tests/penalty.cjs http://localhost:4180 [folder-za-slike]   # Penali: svaki ishod i poeni
 node tests/chairs.cjs http://localhost:4180                      # Muzičke stolice: rani tap, redosled ispadanja, poeni
 node tests/squirt.cjs http://localhost:4180                      # Vodeni pištolj: okidači +1,+2,…, voda −3, dodavanje jednom
+node tests/motion.cjs all http://localhost:4180                  # Šampanjac, Vruć krompir, Pecanje, Rodeo (preko zamene za senzore)
 node tests/voice-relay.cjs http://localhost:4180               # Glas preko servera (treba emulator)
 node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, čuju se uz pravila, tišina u igri, dugmad
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
@@ -242,6 +248,11 @@ js/games/straws.js  🔥 Šibice
 js/games/penalty.js ⚽ Penali
 js/games/chairs.js  🪑 Muzičke stolice
 js/games/squirt.js  🔫 Vodeni pištolj
+js/games/motion.js  📳 zajednički senzori (mućkanje, trzaj, nagib)
+js/games/fizz.js    🍾 Šampanjac
+js/games/rodeo.js   🤠 Rodeo
+js/games/fishing.js 🎣 Pecanje
+js/games/potato.js  🥔 Vruć krompir
 js/games/common.js  zajedničko: polja za kucanje, glasanje, odbrojavanje
 js/wheel.js         🎡 Točak kazne
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)

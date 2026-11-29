@@ -4,6 +4,7 @@ import { AVATARS, esc, joinUrl, store, uid } from './ui.js';
 import { musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock as unlockSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { renderWheelPlayer } from './wheel.js';
+import { createVoice } from './voice.js';
 
 // creator = ovaj telefon je napravio online sobu (i vodi igru u pozadini).
 export function startPlayer(app, code, { creator = false } = {}) {
@@ -26,6 +27,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   let penaltyDraft = '';
   let penaltiesAdded = 0;
   let toast = '';
+  let voice = null; // 🎙️ glas (samo u online sobi)
   const link = joinUrl(code, netFlags());
 
   const pc = {
@@ -52,6 +54,12 @@ export function startPlayer(app, code, { creator = false } = {}) {
       // Tabla tek kad si u sobi — inače bi prekrila polje za ime (Firebase odmah šalje
       // trenutno stanje sobe i onome ko tek otvara link).
       if (state.online && joined) {
+        voice ??= createVoice({
+          myId: id,
+          send: (msg) => net.send('rtc', msg),
+          onChange: () => { if (state?.phase !== 'game') render(); },
+        });
+        voice.sync(state.voice, state.phase);
         updateBoard(state.board);
         playSfx();
         if (state.phase === 'lobby') startMusic();
@@ -61,6 +69,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     }
     if (type === 'full') { error = 'Soba je puna (max 10 igrača).'; joining = false; clearInterval(retry); render(); }
     if (type === 'closed') { hostGone = true; render(); }
+    if (type === 'rtc') { voice?.onSignal(payload); return; }
     // Privatne poruke samo za ovaj telefon (npr. tajna uloga u Saboteru).
     if (!['state', 'full', 'closed'].includes(type) && state?.gameId) GAMES[state.gameId]?.onPrivate?.(pc, type, payload);
   });
@@ -135,6 +144,10 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'next') net.send('next');
     if (action === 'ready') { local.readyKey = gateKey(); net.send('ready'); render(); }
     if (action === 'go') net.send('go');
+    if (action === 'voice-on') voice?.enable().then((ok) => { if (ok) net.send('voice', { on: true }); });
+    if (action === 'voice-off') { voice?.disable(); net.send('voice', { on: false }); }
+    if (action === 'voice-mic') voice?.toggleMic();
+    if (action === 'voice-sound') voice?.toggleSound();
     if (action === 'skip-ask') { local.skipAsk = state.game?.nonce; render(); }
     if (action === 'skip-no') { local.skipAsk = null; render(); }
     if (action === 'skip') { local.skipAsk = null; net.send('skip'); }
@@ -286,8 +299,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${state.online ? renderInvite() : '<p class="lobby-tv">📺 Gledaj u glavni ekran</p>'}
         <div class="who-row">
           <span class="muted">U sobi (${inRoom.length}):</span>
-          ${inRoom.map((p) => `<span class="who-chip ${p.id === id ? 'me' : ''}">${p.avatar} ${esc(p.name)}</span>`).join('')}
+          ${inRoom.map((p) => `<span class="who-chip ${p.id === id ? 'me' : ''} ${voice?.talking(p.id) ? 'talking' : ''}">${p.avatar} ${esc(p.name)}${(state.voice ?? []).includes(p.id) ? ' 🎙️' : ''}</span>`).join('')}
         </div>
+        ${state.online ? voiceBar() : ''}
         ${start}
         ${games}
         ${penalties}
@@ -304,6 +318,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         <section class="center-card wheel-phone ${state.wheel.victim === id ? 'victim' : ''}">
           ${renderWheelPlayer(state.wheel, id, state.players)}
           ${isVip && state.wheel.done ? '<button class="btn primary big" data-action="lobby">Nova žurka 🎉</button>' : ''}
+          ${state.online ? voiceBar() : ''}
         </section>`;
     }
 
@@ -320,6 +335,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
           ${isVip ? `
             <button class="btn primary big" data-action="spin">🎡 Točak kazne</button>
             <button class="btn" data-action="lobby">Nova žurka 🎉</button>` : '<p class="muted">Gledaj tablu — sledi Točak kazne? 😈</p>'}
+          ${state.online ? voiceBar() : ''}
         </section>`;
     }
 
@@ -334,6 +350,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         <p>${me?.score ?? 0} poena · ukupno <b>${me?.total ?? 0}</b> (${totalPlace}. mesto)</p>
         ${next ? `<p class="next-phone">Sledeća: <b>${next.emoji} ${next.name}</b></p>` : ''}
         ${isVip ? '<button class="btn primary big" data-action="next">Dalje ▶</button>' : '<p class="muted">Kreće za par sekundi…</p>'}
+        ${state.online ? voiceBar() : ''}
       </section>`;
   }
 
@@ -345,6 +362,28 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (lastSfx == null) { lastSfx = newest; return; } // stari zvuci od pre ulaska — preskoči
     for (const s of list) if (s.seq > lastSfx) play(s.kind, s.opts);
     lastSfx = Math.max(lastSfx, newest);
+  }
+
+  // --- 🎙️ glas ---------------------------------------------------------------
+  function voiceBar() {
+    if (!voice) return '';
+    if (!voice.enabled) {
+      return `
+        <div class="voice-bar">
+          <button class="btn" data-action="voice-on">🎙️ Uključi glas</button>
+          <span class="muted small">Čujete se u sobi i između igara — tokom igre mikrofoni su utišani.</span>
+          ${voice.error ? `<p class="error small">${esc(voice.error)}</p>` : ''}
+        </div>`;
+    }
+    const others = (state.voice ?? []).filter((pid) => pid !== id);
+    const linked = others.filter((pid) => voice.connected(pid)).length;
+    return `
+      <div class="voice-bar on">
+        <button class="btn ${voice.micOn ? 'primary' : ''}" data-action="voice-mic">${voice.micOn ? '🎙️ Mikrofon' : '🔇 Mikrofon'}</button>
+        <button class="btn ${voice.soundOn ? '' : 'off'}" data-action="voice-sound">${voice.soundOn ? '🔈 Zvuk' : '🔇 Zvuk'}</button>
+        <button class="link small" data-action="voice-off">Isključi glas</button>
+        <span class="muted small">${others.length ? `Povezano: ${linked}/${others.length}` : 'Čekamo da još neko uključi glas…'}</span>
+      </div>`;
   }
 
   // --- ⏭ preskakanje igre (samo prvi igrač) ----------------------------------
@@ -465,6 +504,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     } catch { /* nije podržano ili odbijeno */ }
   }
   document.addEventListener('visibilitychange', () => { if (boardFrame) keepAwake(); });
+
+  window.__guzvaVoice = () => voice?.debug() ?? null;
 
   // Ako se kartica osvežila usred igre, vrati se automatski.
   if (store.get(`guzva:joined:${code}`, 'session') && profile.name) join();

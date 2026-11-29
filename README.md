@@ -87,6 +87,8 @@ Party igre za društvo. Igraju se na dva načina:
 
 ## Online soba (bez TV-a)
 
+- 🎙️ **Glas:** u online sobi svako može da uključi glas („🎙️ Uključi glas“) i svi se čuju. Mikrofon i zvuk se isključuju posebno. Tokom igre mikrofoni su automatski utišani, a u sobi i između igara se čujete. Zvuk ide direktno sa telefona na telefon (WebRTC), a glavni ekran samo prosleđuje kratko „upoznavanje“ telefona. Bez relejnog (TURN) servera, na nekim mobilnim mrežama veza između dva telefona možda neće uspeti.
+
 - Na početnoj klikni **🌍 Online soba**, upiši ime, pa **📤 Pozovi društvo** pošalje link (ili kopira link na računaru).
 - Ostali uđu preko linka ili šifre.
 - Telefon onoga ko je napravio sobu vodi igru: dok traje partija, ne sme da ga zaključa niti da izađe iz browsera. Ekran se ne gasi sam (Wake Lock), gde browser to dozvoljava.
@@ -146,6 +148,7 @@ node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba be
 node tests/words.cjs http://localhost:4180 [folder-za-slike]   # Najduža reč: najduža moguća, kraća, izmišljena reč
 node tests/social.cjs all http://localhost:4180 [folder-za-slike] # Lažov, Crna ovca, Najbliži, Ko bi pre?, Uljez, Memorija, Nacrtaj!
 node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Zaustavi u okviru, Kamen-papir-makaze, Krtica, Šibice, Veća ili manja
+node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, utišano tokom igre, dugmad
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
 
@@ -169,7 +172,8 @@ GUZVA_NET=emu node tests/play.cjs http://localhost:4180
 ```
 index.html          jedna stranica, sama prepozna da li je glavni ekran ili telefon
 js/main.js          početna stranica i usmeravanje (?host / ?online / ?room=ABCD)
-js/sound.js         kratki zvuci na telefonu (online režim)
+js/sound.js         zvučni efekti i muzika
+js/voice.js         🎙️ glas u online sobi (WebRTC)
 js/net.js           mrežni sloj: Firebase ili lokalni (isti interfejs)
 js/firebase-config.js  ovde ide Firebase config
 js/host.js          glavni ekran: soba, igrači, poeni, kraj igre, zvuk

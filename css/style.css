@@ -985,3 +985,10 @@ body.board-body .skip-tv { display: none; }
 .higher-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 420px; }
 .higher-buttons .take-btn { grid-column: 1 / -1; }
 .higher-phone .round-label { position: static; margin: 0; }
+
+/* ---------- 🎙️ glas ---------- */
+.voice-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--bg-2); border-radius: var(--radius); padding: 12px 14px; }
+.voice-bar .btn { padding: 8px 14px; font-size: 15px; }
+.voice-bar .btn.off { opacity: .6; }
+.voice-bar .muted { flex-basis: 100%; }
+.who-chip.talking { outline: 3px solid var(--good); box-shadow: 0 0 12px #33d17a88; }

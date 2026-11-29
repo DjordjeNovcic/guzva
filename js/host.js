@@ -20,7 +20,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   const url = joinUrl(code, netFlags());
   const qr = qrSvg(url);
   const net = connect(code, 'host');
-  const state = { code, phase: 'lobby', players: [], vip: null, gameId: GAME_ORDER[0], selected: [...GAME_ORDER], game: null, penalties: [], wheel: null, party: null };
+  const state = { code, phase: 'lobby', players: [], vip: null, gameId: GAME_ORDER[0], selected: [...GAME_ORDER], voice: {}, game: null, penalties: [], wheel: null, party: null };
   const lastSeen = new Map();
   const shown = new Set(); // ko je već prikazan u sobi (animacija samo za nove)
   let timers = [];
@@ -62,6 +62,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       wheel: state.wheel,
       party: state.party,
       selected: state.selected,
+      voice: Object.keys(state.voice).filter((id) => state.voice[id] && ctx.player(id)?.connected),
       sfx: online ? state.sfx : undefined,
       gate: state.gate,
       penaltyCount: state.penalties.length,
@@ -241,6 +242,14 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
         return;
       case 'skip':
         if (from === state.vip) skipGame();
+        return;
+      // 🎙️ Glas: ko je uključio, i prosleđivanje „upoznavanja“ telefona (WebRTC) do onog kome je namenjeno.
+      case 'voice':
+        if (!player) return;
+        state.voice[from] = !!payload.on;
+        return broadcast();
+      case 'rtc':
+        if (player && ctx.player(payload.to)) net.send('rtc', { ...payload, from }, payload.to);
         return;
       case 'ready':
         if (player) markReady(from);

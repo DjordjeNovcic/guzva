@@ -100,6 +100,17 @@ let musicTimer = null;
 let nextTime = 0;
 let stepIndex = 0;
 let musicGain = null;
+let ducked = false;
+const MUSIC_VOLUME = 0.05;
+const DUCKED_VOLUME = 0.012; // kad je uključen glas — muzika tiho u pozadini
+
+export const musicVolume = () => (musicGain ? musicGain.gain.value : 0);
+
+// Utišaj muziku dok se razgovara (glas), pa je vrati kad se glas isključi.
+export function setMusicDucked(on) {
+  ducked = on;
+  if (musicGain && audio) musicGain.gain.setTargetAtTime(on ? DUCKED_VOLUME : MUSIC_VOLUME, audio.currentTime, 0.3);
+}
 
 export const musicMuted = () => store.get('guzva:music') === 'off';
 
@@ -113,7 +124,7 @@ export function startMusic() {
   musicWanted = true;
   if (musicMuted() || musicTimer || !audio || audio.state !== 'running') return;
   musicGain = audio.createGain();
-  musicGain.gain.value = 0.05;
+  musicGain.gain.value = ducked ? DUCKED_VOLUME : MUSIC_VOLUME;
   musicGain.connect(audio.destination);
   nextTime = audio.currentTime + 0.05;
   stepIndex = 0;

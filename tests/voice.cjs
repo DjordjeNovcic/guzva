@@ -32,7 +32,15 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
     phones.push(p);
   }
 
+  // Muzika svira u sobi; kad se uključi glas, sama se utiša.
+  for (const p of phones) await p.click('.me-row');
+  await creator.waitForTimeout(600);
+  const before = (await creator.evaluate(() => window.__guzvaVoice()))?.musicVolume ?? 0;
   for (const p of phones) await p.click('[data-action=voice-on]');
+  await creator.waitForTimeout(1500);
+  const afterVol = (await creator.evaluate(() => window.__guzvaVoice()))?.musicVolume ?? 0;
+  console.log(`muzika: pre glasa ${before.toFixed(3)} → sa glasom ${afterVol.toFixed(3)}`);
+  if (!(before > 0.03 && afterVol < 0.02)) errors.push('muzika se nije utišala kad je uključen glas');
   // Svako treba da ima 2 povezana sagovornika i da prima zvuk od oba.
   const t0 = Date.now();
   let all;

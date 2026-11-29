@@ -1,7 +1,7 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
 import { connect, netFlags } from './net.js';
 import { AVATARS, esc, joinUrl, store, uid } from './ui.js';
-import { musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock as unlockSound } from './sound.js';
+import { musicMuted, musicVolume, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { renderWheelPlayer } from './wheel.js';
 import { createVoice } from './voice.js';
@@ -144,8 +144,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'next') net.send('next');
     if (action === 'ready') { local.readyKey = gateKey(); net.send('ready'); render(); }
     if (action === 'go') net.send('go');
-    if (action === 'voice-on') voice?.enable().then((ok) => { if (ok) net.send('voice', { on: true }); });
-    if (action === 'voice-off') { voice?.disable(); net.send('voice', { on: false }); }
+    if (action === 'voice-on') voice?.enable().then((ok) => { if (ok) { setMusicDucked(true); net.send('voice', { on: true }); } });
+    if (action === 'voice-off') { voice?.disable(); setMusicDucked(false); net.send('voice', { on: false }); }
     if (action === 'voice-mic') voice?.toggleMic();
     if (action === 'voice-sound') voice?.toggleSound();
     if (action === 'skip-ask') { local.skipAsk = state.game?.nonce; render(); }
@@ -505,7 +505,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   }
   document.addEventListener('visibilitychange', () => { if (boardFrame) keepAwake(); });
 
-  window.__guzvaVoice = () => voice?.debug() ?? null;
+  window.__guzvaVoice = () => (voice ? { ...voice.debug(), musicVolume: musicVolume() } : null);
 
   // Ako se kartica osvežila usred igre, vrati se automatski.
   if (store.get(`guzva:joined:${code}`, 'session') && profile.name) join();

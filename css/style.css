@@ -1042,3 +1042,32 @@ body.board-body .skip-tv { display: none; }
 /* Zvuk pauziran (npr. posle poziva) — dodir ga vraća */
 .sound-wake { position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 50; background: var(--hot, #e5395a); color: #fff; font-weight: 800; font-size: 14px; padding: 8px 14px; border-radius: 999px; box-shadow: 0 6px 20px #0006; pointer-events: none; white-space: nowrap; }
 .sound-wake[hidden] { display: none; }
+
+/* ---------- ⚽ Penali ---------- */
+.pen-duel { display: flex; gap: 18px; align-items: center; justify-content: center; font-size: 28px; flex-wrap: wrap; }
+.pen-goal { position: relative; width: 560px; max-width: 90%; height: 220px; margin: 18px auto 10px; border: 10px solid #f4f4f4; border-bottom: 0; border-radius: 6px 6px 0 0; background: #1d6b3a; overflow: hidden; }
+.pen-net { position: absolute; inset: 0; background-image: linear-gradient(#ffffff22 1px, transparent 1px), linear-gradient(90deg, #ffffff22 1px, transparent 1px); background-size: 22px 22px; }
+.pen-keeper { position: absolute; left: 50%; bottom: 6px; font-size: 90px; transform: translateX(-50%); }
+.pen-ball { position: absolute; left: 50%; bottom: -60px; font-size: 54px; transform: translateX(-50%); }
+/* Otkrivanje: tabla se pravi nova, pa skok i šut idu kao animacija od sredine. */
+.pen-keeper.dive-left { animation: dive-left .45s cubic-bezier(.2, .8, .3, 1) forwards; }
+.pen-keeper.dive-right { animation: dive-right .45s cubic-bezier(.2, .8, .3, 1) forwards; }
+.pen-keeper.dive-mid { animation: dive-mid .45s ease-out forwards; }
+.pen-ball.shot-left { animation: shot-left .5s ease-out .1s forwards; }
+.pen-ball.shot-mid { animation: shot-mid .5s ease-out .1s forwards; }
+.pen-ball.shot-right { animation: shot-right .5s ease-out .1s forwards; }
+@keyframes dive-left { to { left: 18%; transform: translateX(-50%) rotate(-55deg); } }
+@keyframes dive-right { to { left: 82%; transform: translateX(-50%) rotate(55deg); } }
+@keyframes dive-mid { to { transform: translateX(-50%) translateY(-30px); } }
+@keyframes shot-left { to { left: 16%; bottom: 120px; } }
+@keyframes shot-mid { to { left: 50%; bottom: 140px; } }
+@keyframes shot-right { to { left: 84%; bottom: 120px; } }
+.pen-verdict { font-size: clamp(40px, 7vw, 84px); margin: 6px 0; }
+.pen-verdict.goal { color: #3ee07a; }
+.pen-verdict.save { color: #ffd166; }
+.pen-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 440px; }
+.pen-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 0; border-radius: 18px; border: 0; background: var(--card); color: var(--text); font: 800 16px var(--font); cursor: pointer; }
+.pen-btn span { font-size: 42px; }
+.pen-btn:active { transform: scale(.95); }
+.pen-phone.role-shoot { background: #14361f; }
+.pen-phone.role-keep { background: #3a2a0c; }

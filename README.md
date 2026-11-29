@@ -83,6 +83,7 @@ Party igre za društvo. Igraju se na dva načina:
 - **🔨 Krtica** (blic): na telefonu je 9 rupa, a krtice iskaču svima istim redom. 🐹 donosi +1, ⭐ +3, a 💣 −2. Sve su brže kako runda odmiče, a TV pokazuje poene uživo.
 - **🔥 Šibice** (3+): svako vidi samo svoju šibicu, pa je zadrži ili zameni naslepo sa nekim. Zamene idu redom kojim su poslate. Najduža +3, najkraća −1, ostali +1.
 - **🃏 Veća ili manja** (blic): svi gledaju iste karte, pa za svaku sledeću biraš ⬆️ veća, ⬇️ manja ili 💰 uzmi. Svaki pogodak uvećava ulog (1, 2, 4, 7, 11, 16…), a promašaj nosi sve iz runde. Ista karta ne menja ništa, a ko ne izabere na vreme, uzima.
+- **⚽ Penali**: jedan na jedan, jedan šutira, a drugi brani. Obojica tajno biraju ⬅️ levo, ⬆️ sredinu ili ➡️ desno (strane gledano kao na tabli), a ostali pogađaju kuda ide šut. Gol: strelac +2. Odbrana: golman +2. Navijač koji pogodi stranu šuta: +1. Svako šutira i svako brani (sa dvoje po 3 penala, sa troje i četvoro po 2, sa više po 1). Ko ne izabere: strelac šutira nasumično, a golman ostaje na sredini.
 - **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
   - Saboter za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
@@ -159,6 +160,7 @@ node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba be
 node tests/words.cjs http://localhost:4180 [folder-za-slike]   # Najduža reč: najduža moguća, kraća, izmišljena reč
 node tests/social.cjs all http://localhost:4180 [folder-za-slike] # Lažov, Crna ovca, Najbliži, Ko bi pre?, Uljez, Memorija, Nacrtaj!
 node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Zaustavi u okviru, Kamen-papir-makaze, Krtica, Šibice, Veća ili manja
+node tests/penalty.cjs http://localhost:4180 [folder-za-slike]   # Penali: svaki ishod i poeni
 node tests/voice-relay.cjs http://localhost:4180               # Glas preko servera (treba emulator)
 node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, čuju se uz pravila, tišina u igri, dugmad
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
@@ -214,6 +216,7 @@ js/games/stopper.js 🎯 Zaustavi u okviru
 js/games/rps.js     ✊ Kamen, papir, makaze
 js/games/mole.js    🔨 Krtica
 js/games/straws.js  🔥 Šibice
+js/games/penalty.js ⚽ Penali
 js/games/higher.js  🃏 Veća ili manja
 js/games/common.js  zajedničko: polja za kucanje, glasanje, odbrojavanje
 js/wheel.js         🎡 Točak kazne

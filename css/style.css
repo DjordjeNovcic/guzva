@@ -1635,7 +1635,7 @@ body::after {
 
 /* --- dugmad --- */
 .btn {
-  border: 4px solid var(--edge); border-radius: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: .3px;
+  border: 4px solid var(--edge); border-radius: 14px; font-weight: 900;
   background: #fff; color: var(--ink); box-shadow: 5px 5px 0 var(--drop);
   transition: transform .07s, box-shadow .07s, background .15s;
 }
@@ -1645,7 +1645,6 @@ body::after {
 .btn.primary:hover { background: #ff4b4b; }
 .btn.big { box-shadow: 7px 7px 0 var(--drop); }
 .btn.big:not(:disabled):active { transform: translate(6px, 6px); box-shadow: 1px 1px 0 var(--drop); }
-.btn small { text-transform: none; }
 .link { color: #fff; text-decoration-color: var(--accent); text-decoration-thickness: 3px; }
 input { background: #fff; color: var(--ink); border: 4px solid var(--edge); border-radius: 14px; box-shadow: 5px 5px 0 var(--drop); }
 input::placeholder { color: #9aa0b5; }
@@ -1658,11 +1657,11 @@ input::placeholder { color: #9aa0b5; }
 .logo span { color: #fff; }
 .tagline { display: inline-block; background: #fff; color: var(--ink); font-weight: 900; border: 3px solid var(--edge); border-radius: 50% 50% 50% 12% / 60% 60% 60% 30%; padding: 10px 18px; box-shadow: 4px 4px 0 var(--drop); }
 .huge { filter: drop-shadow(5px 5px 0 var(--ink)); }
-h1, h2 { text-transform: uppercase; }
+/* velika slova samo na „plakatnim“ naslovima — imena igrača i pitanja ostaju kako su napisana */
+.pen-verdict, .chairs-cue, .squirt-verdict, .bomb-banner, .home-btn { text-transform: uppercase; }
 .final h1, .talk-live > h1, .wheel-stage h1, .big-question, .tap-zone h2, .center-card h2 {
   color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink);
 }
-.big-question, .about h2, .lobby-players h2, .me-text b { text-transform: none; }
 .rules b { background: var(--accent); color: var(--ink); border-radius: 6px; padding: 0 6px; border: 2px solid var(--edge); }
 .round-label { background: var(--ink); color: var(--accent) !important; padding: 5px 14px; border-radius: 8px; letter-spacing: 1.5px; width: fit-content; margin-left: auto; margin-right: auto; transform: rotate(-2deg); }
 .tap-zone .round-label { left: 0; right: 0; margin: 0 auto; white-space: nowrap; }

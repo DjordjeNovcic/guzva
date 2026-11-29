@@ -1,6 +1,6 @@
 // Glavni ekran (TV / laptop). Drži stanje sobe i igre, i šalje ga telefonima.
 import { NET_MODE, connect, netFlags } from './net.js';
-import { getLang, L } from './i18n.js';
+import { gamesWord, getLang, L } from './i18n.js';
 import { AVATARS, confetti, esc, joinUrl, makeCode, morph, qrSvg, shuffle } from './ui.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { isRunning, musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock } from './sound.js';
@@ -451,7 +451,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           <p class="muted penalty-count">🎡 ${L(`Kazni za točak: <b>${state.penalties.length}</b> od društva + ${defaultPenalties().length} podrazumevanih · upisuju se sa telefona`, `Wheel forfeits: <b>${state.penalties.length}</b> from the group + ${defaultPenalties().length} built-in · add them from your phone`)}</p>
 
           <button class="btn primary big start-btn" data-action="start" ${active < MIN_PLAYERS || !state.selected.length ? 'disabled' : ''}>
-            ${active < MIN_PLAYERS ? L(`Treba bar ${MIN_PLAYERS} igrača`, `Need at least ${MIN_PLAYERS} players`) : !state.selected.length ? L('Izaberi bar jednu igru', 'Pick at least one game') : only ? L('Počni igru ▶', 'Start game ▶') : L(`Počni žurku ▶ <small>(${state.selected.length} ${state.selected.length === 1 ? 'igra' : 'igara'}, nasumičnim redom)</small>`, `Start the party ▶ <small>(${state.selected.length} ${state.selected.length === 1 ? 'game' : 'games'}, random order)</small>`)}
+            ${active < MIN_PLAYERS ? L(`Treba bar ${MIN_PLAYERS} igrača`, `Need at least ${MIN_PLAYERS} players`) : !state.selected.length ? L('Izaberi bar jednu igru', 'Pick at least one game') : only ? L('Počni igru ▶', 'Start game ▶') : L(`Počni žurku ▶ <small>(${state.selected.length} ${gamesWord(state.selected.length)}, nasumičnim redom)</small>`, `Start the party ▶ <small>(${state.selected.length} ${gamesWord(state.selected.length)}, random order)</small>`)}
           </button>
         </div>
       </section>`;
@@ -496,7 +496,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
         <section class="final party-end">
           ${confetti(36)}
           <h1>🎉 ${L('Kraj žurke!', 'Party over!')}</h1>
-          <p class="muted">${single ? `${GAMES[state.gameId].meta.emoji} ${GAMES[state.gameId].meta.name}` : L(`Ukupno posle ${party.index + 1} ${party.index === 0 ? 'igre' : 'igara'}`, `Total after ${party.index + 1} ${party.index === 0 ? 'game' : 'games'}`)}</p>
+          <p class="muted">${single ? `${GAMES[state.gameId].meta.emoji} ${GAMES[state.gameId].meta.name}` : L(`Ukupno posle ${party.index + 1} ${party.index === 0 ? 'igre' : gamesWord(party.index + 1)}`, `Total after ${party.index + 1} ${party.index === 0 ? 'game' : 'games'}`)}</p>
           ${podiumHtml(ranked, key)}
           <div class="actions">
             <button class="btn primary big" data-action="spin">🎡 ${L('Točak kazne za poslednjeg', 'Forfeit wheel for last place')}</button>

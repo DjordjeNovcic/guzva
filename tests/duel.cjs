@@ -89,10 +89,14 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   const lines = new Set();
   const shot = {};
   while (!(await host.locator('.final').count())) {
-    const line = host.locator('.duel-line');
-    if (await line.count()) {
-      const text = await line.innerText().catch(() => '');
-      const n = await host.locator('.round-label').innerText().catch(() => '');
+    // Ishod i broj dvoboja čitamo odjednom — inače bi se između dva čitanja mogao promeniti dvoboj.
+    const seen = await host.evaluate(() => {
+      const line = document.querySelector('.duel-line');
+      const label = document.querySelector('.round-label');
+      return line ? { text: line.innerText, n: label?.innerText ?? '' } : null;
+    }).catch(() => null);
+    if (seen) {
+      const { text, n } = seen;
       const key = `${n.toLowerCase()} — ${text}`;
       if (text && !lines.has(key)) {
         lines.add(key);

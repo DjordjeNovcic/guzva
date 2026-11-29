@@ -1523,3 +1523,38 @@ body:not(.home) .home-deco { display: none; }
   .pen-ball.shot-right { left: 84%; bottom: 120px; }
   .home-deco { display: none; }
 }
+
+/* Soba na laptopu/TV-u niske visine (npr. 1280×720): sve mora da stane bez skrolovanja. */
+@media (max-height: 860px) and (min-width: 900px) {
+  body.host .lobby { min-height: calc(100dvh - 48px); }
+  body.host #app { padding-top: 16px; padding-bottom: 16px; }
+  .lobby-players h2 { font-size: 26px; margin: 0 0 8px; }
+  .lobby-players h2 small { font-size: 16px; }
+  .games-title { font-size: 20px; margin: 0 0 6px; }
+  .player-grid { margin-bottom: 12px; gap: 8px; }
+  .player-grid .player-chip { padding-top: 6px; padding-bottom: 6px; }
+  .player-grid .player-chip .avatar { font-size: 26px; }
+  .quick-picks { margin-bottom: 8px; }
+  .quick-picks .btn { padding: 6px 14px; font-size: 15px; }
+  .game-cards.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+  .game-cards.compact .game-card { padding: 6px 8px; gap: 6px; }
+  .game-cards.compact .game-badge { font-size: 14px; line-height: 1.2; }
+  .game-cards.compact .check { font-size: 16px; }
+  .game-cards.compact .min { padding: 1px 6px; font-size: 11px; }
+  .room-code span { width: 60px; height: 72px; font-size: 44px; }
+  .qr { width: 170px; }
+  .hint { margin-top: 8px; }
+  .sound-line, .penalty-count { margin: 4px 0; }
+}
+
+/* Dok se čitaju pravila (traka „Spreman“ dole): tekst ne sme da ode ispod trake. */
+#app:has(.ready-bar) .tap-zone { padding-bottom: 150px; justify-content: center; overflow-y: auto; }
+body.player.online #app:has(.ready-bar) .tap-zone { padding-bottom: 130px; }
+/* Online: tabla gore već pokazuje naziv i ikonicu igre — na telefonu samo pravila, sitnije. */
+body.player.online #app:has(.ready-bar) .tap-zone.intro .huge { font-size: 40px; margin: 0; }
+body.player.online #app:has(.ready-bar) .tap-zone.intro h2 { font-size: 22px; margin: 2px 0 6px; }
+body.player.online #app:has(.ready-bar) .tap-zone.intro p { font-size: 15px; line-height: 1.4; margin: 4px 0; }
+@media (max-height: 640px) {
+  .ready-bar { padding-top: 8px; gap: 4px; }
+  .ready-bar .btn.big { padding: 12px 20px; font-size: 20px; }
+}

@@ -1,6 +1,6 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
 import { connect, netFlags } from './net.js';
-import { L, ordinal, setLang } from './i18n.js';
+import { gamesWord, L, ordinal, setLang } from './i18n.js';
 import { AVATARS, confetti, esc, joinUrl, morph, store, uid } from './ui.js';
 import { musicMuted, musicVolume, needsTap, onSoundState, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound, wake as wakeSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
@@ -286,7 +286,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
     const start = isVip
       ? (inRoom.length >= 2 && selected.length
-        ? `<button class="btn primary big" data-action="start">${L(`Kreni žurku ▶ <small>(${selected.length} ${selected.length === 1 ? 'igra' : 'igara'})</small>`, `Start the party ▶ <small>(${selected.length} ${selected.length === 1 ? 'game' : 'games'})</small>`)}</button>`
+        ? `<button class="btn primary big" data-action="start">${L(`Kreni žurku ▶ <small>(${selected.length} ${gamesWord(selected.length)})</small>`, `Start the party ▶ <small>(${selected.length} ${gamesWord(selected.length)})</small>`)}</button>`
         : `<p class="lobby-wait">${selected.length ? L(`Čekamo još bar jednog igrača${state.online ? ' — pozovi društvo ☝️' : ''}`, `Waiting for at least one more player${state.online ? ' — invite your friends ☝️' : ''}`) : L('Štikliraj bar jednu igru 👇', 'Tick at least one game 👇')}</p>`)
       : `<p class="lobby-wait">${L(`👑 ${esc(vip?.name ?? 'Prvi igrač')} bira igre i pokreće žurku`, `👑 ${esc(vip?.name ?? 'The first player')} picks the games and starts the party`)}</p>`;
 

@@ -36,7 +36,8 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
 
   // Igru bira glavni ekran, pokreće prvi igrač.
   await host.click('[data-game=bomb]');
-  await players[0].page.waitForSelector('.game-pick .btn.primary:has-text("Bomba")');
+  await players[0].page.click('[data-action=games]');
+  await players[0].page.waitForSelector('.game-chip.on[data-game=bomb]');
   if (SHOTS) {
     await host.screenshot({ path: `${SHOTS}/b1-soba.png` });
     await players[0].page.screenshot({ path: `${SHOTS}/b1-telefon-soba.png` });

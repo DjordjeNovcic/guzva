@@ -38,7 +38,8 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
   }
 
   await host.click('[data-game=duel]');
-  await bots[0].page.waitForSelector('.game-pick .btn.primary[data-game=duel]');
+  await bots[0].page.click('[data-action=games]');
+  await bots[0].page.waitForSelector('.game-chip.on[data-game=duel]');
   await bots[0].page.click('[data-action=start]');
 
   const tilt = (page, beta) => page.evaluate((b) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: 0 })), beta);

@@ -49,7 +49,7 @@ Party igre za društvo. Igraju se na dva načina:
   - TV uživo pokazuje svačiju čašu.
   - Poeni: koliko igrača si nadživeo/la. Ko izdrži do kraja, dobija još +2.
   - Igraju se 3 runde, najviše 45 s svaka.
-  - Pokret se meri senzorom (`devicemotion`), a bez senzora se igra prstom: drži ga mirno na tački. Ko pomeri ili pusti prst, prosipa vodu.
+  - Pokret se meri senzorima telefona (žiroskop, nagib i trzaji). Uređaj bez senzora (npr. laptop) tu igru samo gleda.
 - **🪢 Konopac**: dva tima se nadvlače. Na telefonu su dugmad LEVO i DESNO, a računa se samo naizmenično tapkanje, kao veslanje. Jedan prst koji zuji ne pomaže.
   - Timovi se mešaju svake runde. Tim sa manje igrača nije u nepovoljnijem položaju, jer se snaga deli brojem igrača.
   - Pobednički tim dobija +3 svako, a 💪 najjače ruke runde +2.

@@ -136,6 +136,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'ready') { local.readyKey = gateKey(); net.send('ready'); render(); }
     if (action === 'go') net.send('go');
     if (action === 'music') { setMusicMuted(!musicMuted()); render(); }
+    if (action === 'games') { local.gamesOpen = !local.gamesOpen; render(); }
+    if (action === 'penalties') { local.penaltiesOpen = !local.penaltiesOpen; render(); }
     if (action === 'share') share();
   });
 
@@ -189,7 +191,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
   // Osvežavanje ekrana ne sme da „pojede“ polje u koje neko upravo kuca.
   function show(html, mode = '') {
-    document.body.className = `player ${mode} ${state?.online && joined ? 'online' : ''}`;
+    document.body.className = `player ${mode} ${state?.online && joined ? 'online' : ''} ${state?.phase === 'lobby' ? 'board-hidden' : ''}`;
     const focused = document.activeElement?.name;
     app.innerHTML = html;
     if (focused) {
@@ -220,40 +222,70 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
   function renderLobby(me) {
     const isVip = state.vip === id;
-    const active = state.players.filter((p) => p.connected).length;
+    const inRoom = state.players.filter((p) => p.connected);
     const vip = state.players.find((p) => p.id === state.vip);
     const selected = state.selected ?? [];
-    const picker = isVip ? `
-      <p class="muted small">Štikliraj igre (redosled je nasumičan 🎲):</p>
-      <div class="game-pick">
-        ${GAME_ORDER.map((gid) => {
-          const m = metaOf(gid);
-          return `<button class="btn ${selected.includes(gid) ? 'primary' : ''}" data-action="pick" data-game="${gid}">${m.emoji} ${m.name}</button>`;
-        }).join('')}
-      </div>
-      <div class="quick-picks"><button class="link" data-action="pick" data-game="all">✅ Sve</button><button class="link" data-action="pick" data-game="random5">🎲 Nasumično 5</button><button class="link" data-action="pick" data-game="none">Ništa</button></div>`
-      : `<p class="game-now">${selected.length} ${selected.length === 1 ? 'igra' : 'igara'} u žurci 🎲</p>`;
-    return `
-      <section class="center-card">
-        <div class="huge">${me.avatar}</div>
-        <h2>${esc(me.name)}, unutra si!</h2>
-        ${state.online ? renderInvite() : ''}
-        <p>${state.online ? 'U sobi' : 'Gledaj u glavni ekran. U sobi'}: <b>${active}</b></p>
-        ${state.online ? `<button class="link" data-action="music">${musicMuted() ? '🎵 Uključi muziku' : '🔇 Isključi muziku'}</button>` : ''}
-        ${picker}
-        ${isVip
-          ? (active >= 2 && selected.length
-            ? '<button class="btn primary big" data-action="start">Svi su tu, kreni žurku! ▶</button><p class="muted small">Igre idu jedna za drugom, izmešanim redom.</p>'
-            : `<p class="muted">${selected.length ? 'Treba bar 2 igrača…' : 'Štikliraj bar jednu igru'}</p>`)
-          : `<p class="muted">${esc(vip?.name ?? 'Prvi igrač')} pokreće igru 👑</p>`}
-        <form id="penalty-form" class="penalty-form" autocomplete="off">
-          <label for="penalty">🎡 Dodaj kaznu za točak</label>
-          <div class="row">
-            <input id="penalty" name="penalty" maxlength="80" placeholder="npr. Otpevaj himnu 🎤" value="${esc(penaltyDraft)}">
-            <button class="btn" type="submit">➕</button>
+    const total = GAME_ORDER.length;
+
+    const start = isVip
+      ? (inRoom.length >= 2 && selected.length
+        ? `<button class="btn primary big" data-action="start">Kreni žurku ▶ <small>(${selected.length} ${selected.length === 1 ? 'igra' : 'igara'})</small></button>`
+        : `<p class="lobby-wait">${selected.length ? `Čekamo još bar jednog igrača${state.online ? ' — pozovi društvo ☝️' : ''}` : 'Štikliraj bar jednu igru 👇'}</p>`)
+      : `<p class="lobby-wait">👑 ${esc(vip?.name ?? 'Prvi igrač')} bira igre i pokreće žurku</p>`;
+
+    const gamesOpen = isVip && local.gamesOpen;
+    const games = `
+      <div class="lobby-box">
+        <button class="box-head" data-action="${isVip ? 'games' : ''}" ${isVip ? '' : 'disabled'}>
+          <span>🎮 Igre: <b>${selected.length}/${total}</b> · nasumičnim redom</span>
+          ${isVip ? `<span class="box-toggle">${gamesOpen ? 'Zatvori ▴' : 'Izmeni ▾'}</span>` : ''}
+        </button>
+        ${gamesOpen ? `
+          <div class="quick-picks small-picks">
+            <button class="chip-btn" data-action="pick" data-game="all">✅ Sve</button>
+            <button class="chip-btn" data-action="pick" data-game="random5">🎲 Nasumično 5</button>
+            <button class="chip-btn" data-action="pick" data-game="none">Ništa</button>
           </div>
-          <p class="muted small">${penaltiesAdded ? `Dodao/la si ${penaltiesAdded} · ` : ''}u točku: ${state.penaltyCount ?? 0} od društva</p>
-        </form>
+          <div class="games-grid">
+            ${GAME_ORDER.map((gid) => {
+              const m = metaOf(gid);
+              const on = selected.includes(gid);
+              return `<button class="game-chip ${on ? 'on' : ''}" data-action="pick" data-game="${gid}"><span class="tick">${on ? '✓' : ''}</span>${m.emoji} ${m.name}${m.min ? ` <small>${m.min}+</small>` : ''}</button>`;
+            }).join('')}
+          </div>` : ''}
+      </div>`;
+
+    const penalties = `
+      <div class="lobby-box">
+        <button class="box-head" data-action="penalties">
+          <span>🎡 Kazne za točak: <b>${state.penaltyCount ?? 0}</b> od društva</span>
+          <span class="box-toggle">${local.penaltiesOpen ? 'Zatvori ▴' : 'Dodaj ▾'}</span>
+        </button>
+        ${local.penaltiesOpen ? `
+          <form id="penalty-form" class="penalty-form" autocomplete="off">
+            <div class="row">
+              <input id="penalty" name="penalty" maxlength="80" placeholder="npr. Otpevaj himnu 🎤" value="${esc(penaltyDraft)}">
+              <button class="btn" type="submit">➕</button>
+            </div>
+            ${penaltiesAdded ? `<p class="muted small">Dodao/la si ${penaltiesAdded} ✅</p>` : ''}
+          </form>` : ''}
+      </div>`;
+
+    return `
+      <section class="lobby-phone center-card">
+        <header class="me-row">
+          <span class="me-avatar">${me.avatar}</span>
+          <div class="me-text"><b>${esc(me.name)}</b><small>${isVip ? '👑 ti vodiš sobu' : 'unutra si! 🎉'}</small></div>
+          ${state.online ? `<button class="icon-btn" data-action="music" aria-label="muzika">${musicMuted() ? '🔇' : '🎵'}</button>` : ''}
+        </header>
+        ${state.online ? renderInvite() : '<p class="lobby-tv">📺 Gledaj u glavni ekran</p>'}
+        <div class="who-row">
+          <span class="muted">U sobi (${inRoom.length}):</span>
+          ${inRoom.map((p) => `<span class="who-chip ${p.id === id ? 'me' : ''}">${p.avatar} ${esc(p.name)}</span>`).join('')}
+        </div>
+        ${start}
+        ${games}
+        ${penalties}
       </section>`;
   }
 
@@ -333,11 +365,12 @@ export function startPlayer(app, code, { creator = false } = {}) {
   function renderInvite() {
     return `
       <div class="invite">
-        <p class="muted">Šifra sobe</p>
-        <div class="invite-code">${esc(code)}</div>
-        <button class="btn primary" data-action="share">📤 Pozovi društvo</button>
+        <div class="invite-row">
+          <div><p class="muted small">Šifra sobe</p><div class="invite-code">${esc(code)}</div></div>
+          <button class="btn primary" data-action="share">📤 Pozovi</button>
+        </div>
         ${toast ? `<p class="toast">${esc(toast)}</p>` : ''}
-        ${creator ? '<p class="muted small">📱 Tvoj telefon vodi igru — ne zaključavaj ga i ne izlazi iz browsera dok igrate.</p>' : ''}
+        ${creator ? '<p class="muted small">📱 Tvoj telefon vodi igru — ne zaključavaj ga i ne izlazi iz browsera.</p>' : ''}
       </div>`;
   }
 

@@ -39,7 +39,8 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
   }
 
   await host.click('[data-game=clock]');
-  await bots[0].page.waitForSelector('.game-pick .btn.primary[data-game=clock]');
+  await bots[0].page.click('[data-action=games]');
+  await bots[0].page.waitForSelector('.game-chip.on[data-game=clock]');
   await bots[0].page.click('[data-action=start]');
 
   const play = async (bot) => {

@@ -1523,3 +1523,74 @@ body:not(.home) .home-deco { display: none; }
   .pen-ball.shot-right { left: 84%; bottom: 120px; }
   .home-deco { display: none; }
 }
+
+/* Soba na laptopu/TV-u niske visine (npr. 1280×720): sve mora da stane bez skrolovanja. */
+@media (max-height: 860px) and (min-width: 900px) {
+  body.host .lobby { min-height: calc(100dvh - 48px); }
+  body.host #app { padding-top: 16px; padding-bottom: 16px; }
+  .lobby-players h2 { font-size: 26px; margin: 0 0 8px; }
+  .lobby-players h2 small { font-size: 16px; }
+  .games-title { font-size: 20px; margin: 0 0 6px; }
+  .player-grid { margin-bottom: 12px; gap: 8px; }
+  .player-grid .player-chip { padding-top: 6px; padding-bottom: 6px; }
+  .player-grid .player-chip .avatar { font-size: 26px; }
+  .quick-picks { margin-bottom: 8px; }
+  .quick-picks .btn { padding: 6px 14px; font-size: 15px; }
+  .game-cards.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+  .game-cards.compact .game-card { padding: 6px 8px; gap: 6px; }
+  .game-cards.compact .game-badge { font-size: 14px; line-height: 1.2; }
+  .game-cards.compact .check { font-size: 16px; }
+  .game-cards.compact .min { padding: 1px 6px; font-size: 11px; }
+  .room-code span { width: 60px; height: 72px; font-size: 44px; }
+  .qr { width: 170px; }
+  .hint { margin-top: 8px; }
+  .sound-line, .penalty-count { margin: 4px 0; }
+}
+
+/* Dok se čitaju pravila (traka „Spreman“ dole): tekst ne sme da ode ispod trake. */
+#app:has(.ready-bar) .tap-zone { padding-bottom: 150px; justify-content: center; overflow-y: auto; }
+body.player.online #app:has(.ready-bar) .tap-zone { padding-bottom: 130px; }
+/* Online: tabla gore već pokazuje naziv i ikonicu igre — na telefonu samo pravila, sitnije. */
+body.player.online #app:has(.ready-bar) .tap-zone.intro .huge { font-size: 40px; margin: 0; }
+body.player.online #app:has(.ready-bar) .tap-zone.intro h2 { font-size: 22px; margin: 2px 0 6px; }
+body.player.online #app:has(.ready-bar) .tap-zone.intro p { font-size: 15px; line-height: 1.4; margin: 4px 0; }
+@media (max-height: 640px) {
+  .ready-bar { padding-top: 8px; gap: 4px; }
+  .ready-bar .btn.big { padding: 12px 20px; font-size: 20px; }
+}
+
+/* ---------- 🪑 Muzičke stolice ---------- */
+.chairs-row { display: flex; gap: 18px; justify-content: center; margin: 10px 0 6px; font-size: 64px; }
+.chair { display: inline-block; animation: chair-in .4s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes chair-in { from { transform: translateY(-30px) scale(.6); opacity: 0; } }
+.chairs-cue { font-size: clamp(40px, 7vw, 84px); margin: 8px 0; }
+.chairs-live.sit .chairs-cue { color: #3ee07a; animation: chairs-pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.chairs-live.fake .chairs-cue { color: var(--muted); }
+@keyframes chairs-pop { from { transform: scale(.6); } }
+.chairs-live.music .player-chip.dancing { animation: dance .6s ease-in-out infinite alternate; }
+.chairs-live.music .player-chip.dancing:nth-child(2n) { animation-delay: -.3s; }
+@keyframes dance { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-8px) rotate(4deg); } }
+.chairs-verdict { font-size: clamp(30px, 5vw, 56px); margin: 10px 0; }
+.chairs-out { margin-top: 10px; }
+.chairs-phone { background: #1a1233; }
+.chairs-phone.sit { background: #138a43; }
+.chairs-phone.sit .tap-word { color: #fff; }
+.chairs-phone.fake { background: #0c0818; }
+.chairs-phone .dance { animation: dance .5s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .chairs-live .player-chip.dancing, .chairs-phone .dance, .chair { animation: none; } }
+
+/* ---------- 🔫 Vodeni pištolj ---------- */
+.squirt-gun { font-size: clamp(80px, 12vw, 150px); line-height: 1; transform: scaleX(-1); }
+.squirt-live.splash .squirt-gun { animation: squirt-kick .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes squirt-kick { 30% { transform: scaleX(-1) rotate(-25deg) translateX(-20px); } }
+.squirt-cyl { display: flex; gap: 10px; justify-content: center; margin: 12px 0; }
+.squirt-cyl .cham { width: 30px; height: 30px; border-radius: 50%; background: #2b2150; border: 3px solid #6a5aa8; }
+.squirt-cyl .cham.used { background: #13101f; border-color: #3d3170; opacity: .6; }
+.squirt-cyl .cham.wet { background: #3b82f6; border-color: #93c5fd; box-shadow: 0 0 18px #3b82f6aa; animation: chairs-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.squirt-verdict { font-size: clamp(36px, 6vw, 72px); color: #93c5fd; margin: 6px 0; }
+.player-chip.wet { border-color: #3b82f6; background: #12305e; }
+.squirt-phone { background: #14102a; gap: 6px; }
+.squirt-phone.mine { background: #1d1544; }
+.squirt-phone .squirt-cyl .cham { width: 24px; height: 24px; }
+.squirt-buttons { display: grid; gap: 10px; width: 100%; max-width: 420px; margin-top: 10px; }
+.squirt-buttons .btn[disabled] { opacity: .4; }

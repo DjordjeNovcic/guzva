@@ -3,7 +3,7 @@ import { startPlayer } from './player.js';
 import { enableTapFx, esc, makeCode } from './ui.js';
 import { freeRoomCode } from './net.js';
 import { GAME_ORDER, metaOf } from './games/index.js';
-import { L, LANGS, getLang, setLang } from './i18n.js';
+import { L, LANGS, gamesWord, getLang, setLang } from './i18n.js';
 
 // Instalacija na telefon (PWA): service worker + dugme „Instaliraj“ kad browser to dozvoli.
 if ('serviceWorker' in navigator && window.isSecureContext) {
@@ -16,8 +16,6 @@ window.addEventListener('beforeinstallprompt', (event) => {
   document.querySelector('[data-home-install]')?.removeAttribute('hidden');
 });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-// 21 igra, 23 igre, 25 igara
-const gamesWord = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'igra' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'igre' : 'igara');
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 const app = document.getElementById('app');

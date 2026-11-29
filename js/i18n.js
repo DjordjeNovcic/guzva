@@ -48,3 +48,9 @@ export const ordinal = (n) => {
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] ?? 'th';
   return `${n}${s}`;
 };
+
+// Množina za „igra“: 1 igra, 3 igre, 5 igara · 1 game, 3 games
+export const gamesWord = (n) => {
+  if (lang === 'en') return n === 1 ? 'game' : 'games';
+  return n % 10 === 1 && n % 100 !== 11 ? 'igra' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'igre' : 'igara';
+};

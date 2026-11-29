@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16112a">
+  <title>Privatnost — Ludnica!</title>
+  <link rel="icon" type="image/png" href="icons/favicon-48.png">
+  <style>
+    body { margin: 0; background: #16112a; color: #f6f2ff; font: 17px/1.6 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 34px; margin: 0 0 4px; }
+    h2 { font-size: 21px; margin: 28px 0 6px; color: #ffcf3f; }
+    p, li { color: #e6e0fa; }
+    a { color: #ffcf3f; }
+    .muted { color: #a99fcb; font-size: 15px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Privatnost</h1>
+  <p class="muted">Ludnica! — igre za žurku · važi od 30. novembra 2026.</p>
+
+  <p>Ukratko: <b>nema naloga, nema reklama, nema praćenja.</b> Igra čuva samo ono što je potrebno da biste igrali zajedno, i to samo dok soba postoji.</p>
+
+  <h2>Šta upišeš</h2>
+  <p>Ime (nadimak) i sličica koje izabereš čuvaju se samo na tvom telefonu, da ih ne bi kucao/la svaki put. Tokom igre ih vide ostali u istoj sobi.</p>
+
+  <h2>Soba i poruke igre</h2>
+  <p>Dok igrate, stanje igre (ko je u sobi, poeni, odgovori u igrama, nacrtano, kazne koje upišete) prolazi kroz bazu <b>Firebase Realtime Database</b> (Google, serveri u Evropi). Soba se briše kad se ugasi ekran koji vodi igru. Poruke između telefona brišu se čim stignu.</p>
+
+  <h2>🎙️ Mikrofon (glas)</h2>
+  <p>Mikrofon se koristi <b>samo ako sam/a uključiš „Glas“</b> u online sobi, i samo da bi te čuli ostali u sobi. Glas se ne snima i ne čuva.</p>
+  <ul>
+    <li>Kad može, zvuk ide direktno sa telefona na telefon (WebRTC). Da bi se telefoni pronašli, koristi se Google STUN server, koji vidi IP adresu telefona.</li>
+    <li>Kad direktna veza ne uspe, glas ide u kratkim komadima kroz Firebase do drugih telefona u sobi i briše se čim stigne.</li>
+    <li>Tokom igre mikrofon je ugašen. Glas možeš isključiti u svakom trenutku.</li>
+  </ul>
+
+  <h2>Senzori telefona</h2>
+  <p>Neke igre (Dvoboj, Statua, Lavirint) koriste nagib i pokrete telefona. Ti podaci se obrađuju na telefonu; drugima ide samo ishod (npr. „izvukao/la“ ili „pomerio/la se“).</p>
+
+  <h2>Šta ne radimo</h2>
+  <ul>
+    <li>Nema naloga, lozinki, e-mail adresa ni brojeva telefona.</li>
+    <li>Nema reklama ni alata za praćenje i analitiku.</li>
+    <li>Podaci se ne prodaju i ne dele, osim sa uslugama navedenim gore koje su neophodne da igra radi.</li>
+  </ul>
+
+  <h2>Deca</h2>
+  <p>Igra je namenjena društvu i porodici. Ne tražimo lične podatke, pa ih ne prikupljamo ni od dece.</p>
+
+  <h2>Pitanja</h2>
+  <p>Za pitanja o privatnosti javi se preko stranice projekta: <a href="https://github.com/DjordjeNovcic/guzva/issues">github.com/DjordjeNovcic/guzva</a>.</p>
+
+  <p><a href="./">← Nazad na igru</a></p>
+</main>
+</body>
+</html>

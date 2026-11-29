@@ -1,0 +1,19 @@
+{
+  "name": "Ludnica! — igre za žurku",
+  "short_name": "Ludnica!",
+  "description": "Igre za žurku: telefon je dugme, TV je tabla — ili svako sa svog telefona, i na daljinu.",
+  "lang": "sr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16112a",
+  "theme_color": "#16112a",
+  "categories": ["games", "entertainment", "social"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

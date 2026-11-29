@@ -451,10 +451,10 @@ export function startPlayer(app, code, { creator = false } = {}) {
   }
 
   async function share() {
-    const text = `Gužva! Uđi u moju sobu ${code} 🎉`;
+    const text = `Ludnica! Uđi u moju sobu ${code} 🎉`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Gužva!', text, url: link });
+        await navigator.share({ title: 'Ludnica!', text, url: link });
         return;
       }
       await navigator.clipboard.writeText(link);

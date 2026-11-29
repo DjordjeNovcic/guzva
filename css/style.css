@@ -1558,3 +1558,23 @@ body.player.online #app:has(.ready-bar) .tap-zone.intro p { font-size: 15px; lin
   .ready-bar { padding-top: 8px; gap: 4px; }
   .ready-bar .btn.big { padding: 12px 20px; font-size: 20px; }
 }
+
+/* ---------- 🪑 Muzičke stolice ---------- */
+.chairs-row { display: flex; gap: 18px; justify-content: center; margin: 10px 0 6px; font-size: 64px; }
+.chair { display: inline-block; animation: chair-in .4s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes chair-in { from { transform: translateY(-30px) scale(.6); opacity: 0; } }
+.chairs-cue { font-size: clamp(40px, 7vw, 84px); margin: 8px 0; }
+.chairs-live.sit .chairs-cue { color: #3ee07a; animation: chairs-pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.chairs-live.fake .chairs-cue { color: var(--muted); }
+@keyframes chairs-pop { from { transform: scale(.6); } }
+.chairs-live.music .player-chip.dancing { animation: dance .6s ease-in-out infinite alternate; }
+.chairs-live.music .player-chip.dancing:nth-child(2n) { animation-delay: -.3s; }
+@keyframes dance { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-8px) rotate(4deg); } }
+.chairs-verdict { font-size: clamp(30px, 5vw, 56px); margin: 10px 0; }
+.chairs-out { margin-top: 10px; }
+.chairs-phone { background: #1a1233; }
+.chairs-phone.sit { background: #138a43; }
+.chairs-phone.sit .tap-word { color: #fff; }
+.chairs-phone.fake { background: #0c0818; }
+.chairs-phone .dance { animation: dance .5s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .chairs-live .player-chip.dancing, .chairs-phone .dance, .chair { animation: none; } }

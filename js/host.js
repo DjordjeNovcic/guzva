@@ -30,6 +30,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   const ctx = {
     state,
     speed,
+    online, // online soba: zvuk svira na telefonima, ne na glavnom ekranu
     broadcast,
     sound,
     finish,

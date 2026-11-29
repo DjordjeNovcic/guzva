@@ -3,9 +3,9 @@
 from PIL import Image, ImageDraw, ImageFont
 
 BG = (255, 210, 63)   # žuta iz teme „stiker“
-INK = (59, 26, 156)
-TEXT = (255, 255, 255)
-ACCENT = (255, 201, 40)
+INK = (17, 17, 24)
+TEXT = (255, 230, 0)
+ACCENT = (255, 45, 45)
 HOT = (255, 79, 139)
 FONT = '/usr/share/fonts/opentype/inter/Inter-Black.otf'
 
@@ -17,7 +17,7 @@ def draw(size, scale=1.0, rounded=True):
     # gradijent iz teme „kviz-šou“: ljubičasta → roze
     grad = Image.new('RGBA', (big, big))
     gp = grad.load()
-    A, B = (90, 43, 224), (232, 80, 122)
+    A, B = (23, 70, 209), (15, 47, 150)
     for y in range(big):
         for x in range(big):
             t = (x * 0.35 + y * 0.65) / big

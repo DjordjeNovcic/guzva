@@ -9,6 +9,7 @@ export const meta = {
   id: 'reflex',
   name: 'Refleks',
   emoji: '⚡',
+  blitz: true,
   rules: 'Kad telefon pozeleni i piše <b>SAD!</b> — tapni što brže. Tapneš pre toga ili na lažni signal? <b>−1 poen</b>.',
 };
 

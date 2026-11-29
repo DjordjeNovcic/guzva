@@ -16,7 +16,7 @@ const FLAG = `&${process.env.GUZVA_NET || 'local'}`;
 
   const creator = await context.newPage();
   watch(creator, 'Đorđe');
-  await creator.goto(`${BASE}/?online${FLAG}`);
+  await creator.goto(`${BASE}/?online${FLAG}&order=reflex`);
   await creator.fill('input[name=name]', 'Đorđe');
   await creator.click('button[type=submit]');
   await creator.waitForSelector('.invite-code');

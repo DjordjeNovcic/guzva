@@ -23,7 +23,7 @@ async function boot() {
     } else {
       // Online soba bez TV-a: glavni ekran radi nevidljivo na ovom telefonu,
       // a ovaj telefon je ujedno i prvi igrač.
-      startHost(document.createElement('div'), { speed, online: true, only, autoready, code });
+      startHost(document.createElement('div'), { speed, online: true, only, autoready, order, code });
       startPlayer(app, code, { creator: true });
     }
   } else if (params.get('room')) {

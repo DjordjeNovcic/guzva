@@ -138,6 +138,13 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     broadcast();
   }
 
+  // Preskoči igru koja traje: poeni do sada ostaju, žurka ide dalje.
+  function skipGame() {
+    if (state.phase !== 'game') return;
+    ctx.clearTimers();
+    finish();
+  }
+
   function nextGame() {
     if (state.phase !== 'final' || !state.party || state.party.done) return;
     state.party.index += 1;
@@ -158,6 +165,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     if (gameId === 'all') state.selected = [...GAME_ORDER];
     else if (gameId === 'none') state.selected = [];
     else if (gameId === 'random5') state.selected = shuffle(GAME_ORDER).slice(0, 5);
+    else if (gameId === 'blitz') state.selected = GAME_ORDER.filter((g) => GAMES[g].meta.blitz);
     else if (!GAMES[gameId]) return;
     else if (only) state.selected = [gameId];
     else if (state.selected.includes(gameId)) state.selected = state.selected.filter((g) => g !== gameId);
@@ -231,6 +239,9 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       case 'next':
         if (from === state.vip) nextGame();
         return;
+      case 'skip':
+        if (from === state.vip) skipGame();
+        return;
       case 'ready':
         if (player) markReady(from);
         return;
@@ -277,6 +288,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'start') startParty();
     if (action === 'next') nextGame();
+    if (action === 'skip') skipGame();
     if (action === 'go') openGate();
     if (action === 'music') { setMusicMuted(!musicMuted()); render(); }
     if (action === 'pick') pickGame(event.target.closest('[data-game]')?.dataset.game);
@@ -321,7 +333,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   // --- prikaz ---------------------------------------------------------------
   function boardHtml() {
     if (state.phase === 'lobby') return renderLobby();
-    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx) + readyStrip();
+    if (state.phase === 'game') return GAMES[state.gameId].renderHost(ctx) + readyStrip() + (online ? '' : '<button class="btn skip-tv" data-action="skip">⏭ Preskoči igru</button>');
     return renderFinal();
   }
 
@@ -382,6 +394,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           ${only ? '' : `<div class="quick-picks">
             <button class="btn" data-action="pick" data-game="all">✅ Sve</button>
             <button class="btn" data-action="pick" data-game="random5">🎲 Nasumično 5</button>
+            <button class="btn" data-action="pick" data-game="blitz">⚡ Samo blic</button>
             <button class="btn" data-action="pick" data-game="none">Ništa</button>
           </div>`}
           <div class="game-cards compact">

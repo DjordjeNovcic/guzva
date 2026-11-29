@@ -881,3 +881,51 @@ body.player.online.board-hidden #app { padding-top: 16px; }
 .game-chip small { color: var(--muted); font-size: 11px; margin-left: auto; }
 .lobby-box .penalty-form { padding: 0 12px 12px; margin: 0; }
 .lobby-phone.center-card { text-align: left; gap: 14px; }
+
+/* ---------- lavirint ---------- */
+.maze { display: block; background: #0c1424; border-radius: 16px; }
+.maze.tv { width: auto; height: min(80vh, 760px); aspect-ratio: 9 / 13; }
+.maze-live { grid-template-columns: 1fr auto; }
+.maze.phone { width: min(94vw, calc((100dvh - var(--board-h, 0px) - 120px) * 9 / 13)); height: auto; aspect-ratio: 9 / 13; }
+.maze-phone { background: #0f1a2c; justify-content: flex-start; padding-top: max(10px, env(safe-area-inset-top)); gap: 6px; touch-action: none; }
+.maze-top { display: flex; align-items: center; gap: 10px; width: min(94vw, 460px); }
+.maze-top .round-label { position: static; margin: 0; white-space: nowrap; }
+.maze-top .word-timer { margin: 0; flex: 1; }
+
+/* ---------- zaustavi u okviru ---------- */
+.stop-track { position: relative; width: min(900px, 92%); height: 90px; margin: 24px auto; background: var(--bg-2); border-radius: 18px; overflow: visible; }
+.stopper-phone .stop-track { height: 110px; width: 92vw; }
+.stop-window { position: absolute; top: 0; bottom: 0; background: #33d17a44; border: 3px solid var(--good); border-radius: 14px; }
+.stop-marker { position: absolute; top: 14px; bottom: 14px; width: 26px; margin-left: -13px; background: var(--accent); border-radius: 8px; box-shadow: 0 0 18px #ffcf3f99; }
+.stop-pin { position: absolute; top: -34px; transform: translateX(-50%); font-size: 26px; }
+.stopper-phone { background: #1d1530; }
+.stopper-phone.stopped { background: #102a1a; }
+
+/* ---------- kamen, papir, makaze ---------- */
+.rps-title { font-size: clamp(64px, 10vw, 130px); letter-spacing: 10px; }
+.rps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; width: 100%; max-width: 1100px; margin-top: 12px; }
+.rps-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px; background: var(--card); border-radius: 22px; border: 3px solid var(--line); animation: pop .5s backwards; animation-delay: calc(var(--i) * 120ms); }
+.rps-card.win { border-color: var(--good); }
+.rps-card .rps-hand { font-size: 72px; line-height: 1; }
+.rps-card .avatar { font-size: 32px; }
+.rps-card .name { font-weight: 800; }
+.rps-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 420px; }
+.rps-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 8px; border-radius: 20px; border: 3px solid var(--line); background: var(--card); color: var(--text); font: 800 18px var(--font); cursor: pointer; touch-action: manipulation; }
+.rps-btn span { font-size: 54px; line-height: 1; }
+.rps-btn.random { border-style: dashed; }
+
+/* ---------- ⏭ preskoči igru ---------- */
+.skip-tv { position: fixed; right: 20px; bottom: 20px; padding: 8px 16px; font-size: 15px; opacity: .6; }
+.skip-tv:hover { opacity: 1; }
+body.board-body .skip-tv { display: none; }
+.skip-btn {
+  position: fixed; top: calc(var(--board-h, 0px) + 8px); right: 8px; z-index: 6;
+  width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line);
+  background: #00000055; color: var(--text); font-size: 18px; cursor: pointer;
+}
+.skip-confirm {
+  position: fixed; left: 12px; right: 12px; top: calc(var(--board-h, 0px) + 8px); z-index: 7;
+  display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap;
+  background: var(--card); border: 2px solid var(--accent); border-radius: 18px; padding: 10px; font-weight: 800;
+}
+.skip-confirm .btn { padding: 8px 14px; }

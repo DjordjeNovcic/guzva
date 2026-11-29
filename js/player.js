@@ -244,6 +244,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
           <div class="quick-picks small-picks">
             <button class="chip-btn" data-action="pick" data-game="all">✅ Sve</button>
             <button class="chip-btn" data-action="pick" data-game="random5">🎲 Nasumično 5</button>
+            <button class="chip-btn" data-action="pick" data-game="blitz">⚡ Blic</button>
             <button class="chip-btn" data-action="pick" data-game="none">Ništa</button>
           </div>
           <div class="games-grid">

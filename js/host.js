@@ -158,6 +158,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     if (gameId === 'all') state.selected = [...GAME_ORDER];
     else if (gameId === 'none') state.selected = [];
     else if (gameId === 'random5') state.selected = shuffle(GAME_ORDER).slice(0, 5);
+    else if (gameId === 'blitz') state.selected = GAME_ORDER.filter((g) => GAMES[g].meta.blitz);
     else if (!GAMES[gameId]) return;
     else if (only) state.selected = [gameId];
     else if (state.selected.includes(gameId)) state.selected = state.selected.filter((g) => g !== gameId);
@@ -382,6 +383,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           ${only ? '' : `<div class="quick-picks">
             <button class="btn" data-action="pick" data-game="all">✅ Sve</button>
             <button class="btn" data-action="pick" data-game="random5">🎲 Nasumično 5</button>
+            <button class="btn" data-action="pick" data-game="blitz">⚡ Samo blic</button>
             <button class="btn" data-action="pick" data-game="none">Ništa</button>
           </div>`}
           <div class="game-cards compact">

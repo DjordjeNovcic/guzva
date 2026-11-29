@@ -9,7 +9,7 @@ Party igre za društvo. Igraju se na dva načina:
 
 **Spreman ✋**: pre svake igre, dok se čitaju pravila, svako stisne „Spreman“ na telefonu. Igra kreće tek kad su svi spremni, a na TV-u se vidi ko još čeka. Prvi igrač može da je pokrene i ranije („Kreni bez čekanja“). (`?autoready` preskače čekanje; koristi se u probama.)
 
-**Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **✅ Sve** / **🎲 Nasumično 5**, a igre idu jedna za drugom **nasumičnim redom**. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i ukupni poeni, a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
+**Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **✅ Sve** / **🎲 Nasumično 5** / **⚡ Samo blic** (kratke igre), a igre idu jedna za drugom **nasumičnim redom**. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i ukupni poeni, a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
 
 
 - **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
@@ -66,6 +66,9 @@ Party igre za društvo. Igraju se na dva načina:
 - **👀 Ko bi pre?** (3+): pitanje o društvu i tajno glasanje. Ko glasa kao većina dobija +2.
 - **🕵️‍♂️ Uljez** (3+): svi imaju istu reč, osim uljeza, koji ima sličnu i ne zna da je uljez. Redom se naglas kažu asocijacije (2 kruga), pa se glasa. Uhvaćen uljez može da pogodi reč ostalih.
 - **🧠 Memorija**: zapamti niz simbola sa table i ponovi ga. Niz je sve duži, a u poslednjoj rundi su simboli namerno slični.
+- **🌀 Lavirint** (blic): svi imaju isti lavirint, a kuglica se vozi naginjanjem telefona (na računaru strelicama ili prevlačenjem). Na TV-u se vide svi kako jure. Prvi do 🏁 dobija +5, pa +3, +2, a ostali koji stignu +1.
+- **🎯 Zaustavi u okviru** (blic): tapni da kvadratić stane u okvir. Sredina donosi 10, ivica 5, promašaj 0. Svaka runda je brža, a u poslednjim rundama se pomera i okvir.
+- **✊ Kamen, papir, makaze** (blic): svi biraju istovremeno (ili 🎲 nasumično) i svako igra protiv svakog. Svaka pobeda je +1, a poslednja runda nosi duplo.
 - **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.
   - Saboter za to vreme kvari ekrane drugima: 🧊 zamrzne, 🌀 izmeša dugmad, 🔍 smanji ih ili 🙃 okrene ekran naopačke.
@@ -137,6 +140,7 @@ node tests/sabotage.cjs http://localhost:4180 [folder-za-slike] # Saboter, prove
 node tests/online.cjs http://localhost:4180 [folder-za-slike]   # Online soba bez TV-a: Refleks i Bomba, tabla na telefonima
 node tests/words.cjs http://localhost:4180 [folder-za-slike]   # Najduža reč: najduža moguća, kraća, izmišljena reč
 node tests/social.cjs all http://localhost:4180 [folder-za-slike] # Lažov, Crna ovca, Najbliži, Ko bi pre?, Uljez, Memorija, Nacrtaj!
+node tests/blitz.cjs all http://localhost:4180 [folder-za-slike]  # Lavirint, Zaustavi u okviru, Kamen-papir-makaze
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
 
@@ -182,6 +186,9 @@ js/games/closest.js 🎯 Najbliži
 js/games/who.js     👀 Ko bi pre?
 js/games/imposter.js 🕵️‍♂️ Uljez
 js/games/memory.js  🧠 Memorija
+js/games/maze.js    🌀 Lavirint
+js/games/stopper.js 🎯 Zaustavi u okviru
+js/games/rps.js     ✊ Kamen, papir, makaze
 js/games/common.js  zajedničko: polja za kucanje, glasanje, odbrojavanje
 js/wheel.js         🎡 Točak kazne
 vendor/qrcode.js    qrcode-generator 1.4.4 (MIT)

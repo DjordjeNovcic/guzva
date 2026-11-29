@@ -15,8 +15,11 @@ import * as closest from './closest.js';
 import * as who from './who.js';
 import * as imposter from './imposter.js';
 import * as memory from './memory.js';
+import * as maze from './maze.js';
+import * as stopper from './stopper.js';
+import * as rps from './rps.js';
 
-export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage, words, liar, sheep, draw, closest, who, imposter, memory };
-export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage', 'words', 'liar', 'sheep', 'draw', 'closest', 'who', 'imposter', 'memory'];
+export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage, words, liar, sheep, draw, closest, who, imposter, memory, maze, stopper, rps };
+export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage', 'words', 'liar', 'sheep', 'draw', 'closest', 'who', 'imposter', 'memory', 'maze', 'stopper', 'rps'];
 
 export const metaOf = (id) => GAMES[id]?.meta ?? { id, name: id, emoji: '🎲', rules: '' };

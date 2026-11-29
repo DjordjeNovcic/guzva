@@ -9,6 +9,7 @@ export const meta = {
   id: 'clock',
   name: 'Unutrašnji sat',
   emoji: '⏱️',
+  blitz: true,
   rules: 'Zaustavi štopericu <b>tačno</b> na zadatom vremenu. Sat se vidi samo na početku — posle broji u sebi. Svaka desetinka greške <b>−1</b> od 10.',
 };
 

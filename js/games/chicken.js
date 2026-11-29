@@ -9,6 +9,7 @@ export const meta = {
   id: 'chicken',
   name: 'Kukavica',
   emoji: '🐔',
+  blitz: true,
   rules: 'Balon raste, poeni rastu. Tapni <b>IZLAZIM!</b> i uzmi koliko piše — ali ako balon pukne dok si unutra, <b>dobijaš 0</b>.',
 };
 

@@ -9,6 +9,7 @@ export const meta = {
   id: 'memory',
   name: 'Memorija',
   emoji: '🧠',
+  blitz: true,
   rules: 'Zapamti <b>niz simbola</b> sa table, pa ga ponovi na telefonu. Poen po simbolu na pravom mestu, ceo niz tačno <b>+2</b>.',
 };
 

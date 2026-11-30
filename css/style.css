@@ -2013,3 +2013,10 @@ body.host:not(.board-body) .stage, body.host:not(.board-body) .ready-strip, body
 .game-voice { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 20; }
 .game-voice .voice-bar { margin: 0; }
 #app:has(.game-voice) .tap-zone { padding-bottom: 96px; }
+/* Soba na TV-u 720p sa 8–10 igrača i 5 brzih izbora: sve mora da stane, i dugme „Počni“. */
+@media (max-height: 860px) and (min-width: 900px) {
+  body.host .player-grid .player-chip { padding-top: 4px; padding-bottom: 4px; }
+  body.host .penalty-count { font-size: 15px; }
+  body.host .sound-line { margin: 2px 0; }
+  body.host .start-btn { padding-top: 10px; padding-bottom: 10px; }
+}

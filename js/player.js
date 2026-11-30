@@ -23,6 +23,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   let joining = false;
   let error = '';
   let hostGone = false;
+  let hostAway = false; // domaćin je trenutno bez veze — čekamo da se vrati
   let retry = null;
   const local = {}; // stanje koje živi samo na telefonu (npr. trenutak signala)
   let penaltyDraft = '';
@@ -47,6 +48,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
       // Telefon priča jezikom sobe (pitanja, pravila i tabla su na tom jeziku).
       if (state.lang) setLang(state.lang, false);
       hostGone = false;
+      hostAway = false;
       const me = state.players.find((p) => p.id === id);
       if (me && !joined) {
         joined = true;
@@ -75,9 +77,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (type === 'started') { error = L('Žurka je već krenula 🎉 Uđi kad počne nova — pitaj društvo da te sačeka u sobi.', 'The party has already started 🎉 Join when a new one begins — ask your friends to wait for you in the room.'); joining = false; clearInterval(retry); render(); }
     if (type === 'full') { error = L('Soba je puna (max 10 igrača).', 'The room is full (max 10 players).'); joining = false; clearInterval(retry); render(); }
     if (type === 'closed') { hostGone = true; render(); }
+    if (type === 'away') { hostAway = true; render(); return; }
+    if (type === 'back') { hostAway = false; render(); return; }
     if (type === 'rtc') { voice?.onSignal(payload); return; }
     // Privatne poruke samo za ovaj telefon (npr. tajna uloga u Saboteru).
-    if (!['state', 'full', 'closed', 'started'].includes(type) && state?.gameId) GAMES[state.gameId]?.onPrivate?.(pc, type, payload);
+    if (!['state', 'full', 'closed', 'started', 'away', 'back'].includes(type) && state?.gameId) GAMES[state.gameId]?.onPrivate?.(pc, type, payload);
   });
 
   function join() {
@@ -195,9 +199,15 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (hostGone) return show(`
       <section class="center-card">
         <div class="huge">📺💤</div>
-        <h2>${L('Glavni ekran je zatvoren', 'The main screen was closed')}</h2>
-        <p>${L('Kad se soba ponovo otvori, dobićeš novu šifru.', "When the room is opened again, you'll get a new code.")}</p>
+        <h2>${L('Soba je zatvorena', 'The room was closed')}</h2>
+        <p>${L('Onaj ko vodi igru je izašao. Napravite novu sobu.', 'Whoever was running the game has left. Start a new room.')}</p>
         <a class="btn" href="./">${L('Početna', 'Home')}</a>
+      </section>`);
+    if (hostAway && joined) return show(`
+      <section class="center-card host-away">
+        <div class="huge">⏳</div>
+        <h2>${L('Čekamo domaćina…', 'Waiting for the host…')}</h2>
+        <p>${L('Telefon koji vodi igru je trenutno bez veze (poziv, zaključan ekran…). Igra se nastavlja čim se vrati — ne izlazi iz sobe.', 'The phone running the game is offline right now (a call, locked screen…). The game continues as soon as it is back — stay in the room.')}</p>
       </section>`);
     if (!joined) return show(renderJoin());
 
@@ -222,6 +232,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   const fx = { key: null, at: 0, sub: null, subAt: 0 };
   function screenKey() {
     if (hostGone) return 'gone';
+    if (hostAway) return 'away';
     if (!joined) return 'join';
     if (state.phase === 'lobby') return 'lobby';
     if (state.phase === 'game') return `g:${state.gameId}:${state.game?.nonce ?? ''}:${state.game?.step ?? ''}`;

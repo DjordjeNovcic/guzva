@@ -3,6 +3,7 @@ import { NET_MODE, connect, netFlags } from './net.js';
 import { gamesWord, getLang, L } from './i18n.js';
 import { AVATARS, confetti, esc, joinUrl, makeCode, morph, qrSvg, shuffle } from './ui.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
+import { burstOf, count321 } from './games/common.js';
 import { isRunning, musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock } from './sound.js';
 import { SPIN_MS, animateWheel, defaultPenalties, makeSpin, renderWheelHost } from './wheel.js';
 
@@ -102,7 +103,8 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     state.wheel = null;
     state.phase = 'game';
     gateQueue = [];
-    state.gate = autoready ? null : { open: false, ready: {} };
+    state.gate = autoready ? null : { open: false, ready: {}, speed };
+    sound('intro');
     GAMES[state.gameId].start(ctx);
   }
 
@@ -119,7 +121,8 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     const gate = state.gate;
     if (!gate || gate.open) return;
     gate.open = true;
-    sound('go');
+    // Odbrojavanje 3-2-1 (zvuk + veliki brojevi na tabli i telefonima), pa igra kreće.
+    for (let i = 0; i < 3; i++) timers.push(setTimeout(() => sound('count'), i * 800 * speed));
     broadcast();
     const queued = gateQueue;
     gateQueue = [];
@@ -139,7 +142,8 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       party.done = true;
       party.next = null;
     }
-    sound('end');
+    // Kraj žurke: doboš dok se postolje diže, pa fanfare i aplauz.
+    if (party.done) { sound('drum'); timers.push(setTimeout(() => sound('win'), 1050)); } else sound('end');
     broadcast();
   }
 
@@ -275,7 +279,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
         if (player && ctx.player(payload.to)) net.send('rtc', { ...payload, from }, payload.to);
         return;
       case 'ready':
-        if (player) markReady(from);
+        if (player) { sound('ready'); markReady(from); }
         return;
       case 'go':
         if (from === state.vip) openGate();
@@ -379,7 +383,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       const step = String(g?.step ?? '').replace(/[^\w-]/g, '');
       // Traka „Spreman“ i ⏭ idu PRE scene: tako ostaju isti elementi kad se scena zameni novom.
       return (online ? '' : `<button class="btn skip-tv" data-action="skip">⏭ ${L('Preskoči igru', 'Skip game')}</button>`) + readyStrip()
-        + `<div class="stage" data-key="g:${state.gameId}:${g?.nonce ?? ''}:${step}" data-game="${state.gameId}" data-step="${step}">${GAMES[state.gameId].renderHost(ctx)}</div>`;
+        + `<div class="stage" data-key="g:${state.gameId}:${g?.nonce ?? ''}:${step}" data-game="${state.gameId}" data-step="${step}" style="--burst:${burstOf(state.gameId)}">${GAMES[state.gameId].renderHost(ctx)}</div>`;
     }
     const party = state.party;
     return `<div class="stage" data-key="f:${party?.index ?? 0}:${party?.done ? 'end' : 'next'}:${state.wheel ? 'wheel' : ''}" data-step="final">${renderFinal()}</div>`;
@@ -388,7 +392,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   function readyStrip() {
     const gate = state.gate;
     if (!gate) return '';
-    if (gate.open) return `<div class="ready-strip go">${L('Kreće!', "Let's go!")} 🚀</div>`;
+    if (gate.open) return `<div class="ready-strip go">${L('Kreće!', "Let's go!")} 🚀</div>${count321(speed)}`;
     const players = ctx.activePlayers();
     const count = players.filter((p) => gate.ready[p.id]).length;
     return `

@@ -1,9 +1,11 @@
 // 🎨 Nacrtaj!
 // Jedan igrač dobije tajnu reč i crta prstom na telefonu; crtež se uživo vidi na TV-u
 // (i na telefonima ostalih). Ostali pogađaju kucanjem. Prvi +3, drugi +2, ostali +1,
-// a crtač +1 za svakog ko pogodi. Na pola vremena stiže pomoć (prvo slovo i dužina reči).
+// a crtač +1 za svakog ko pogodi (najviše +3). Svako crta jednom; sa više igrača runda je kraća.
+// Na pola vremena stiže pomoć (prvo slovo i dužina reči). Pogađanje „skoro tačno“ se na TV-u
+// ne ispisuje (odalo bi reč) — piše samo „🔥 blizu!“.
 import { esc, shuffle } from '../ui.js';
-import { P, intro, introPhone, normalize, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone } from './common.js';
+import { P, editDistance, intro, introPhone, normalize, pickFresh, reactBar, sameAnswer, startTimer, stopTimer, takeDraft, textForm, timerPhone } from './common.js';
 import { L, byLang, getLang } from '../i18n.js';
 
 export const meta = {
@@ -11,10 +13,13 @@ export const meta = {
   get name() { return L('Nacrtaj!', 'Draw It!'); },
   emoji: '🎨',
   min: 3,
-  get rules() { return L('Jedan crta tajnu reč prstom, ostali pogađaju kucanjem. Prvi koji pogodi <b>+3</b>, drugi <b>+2</b>, ostali <b>+1</b> — crtač <b>+1</b> za svakog ko pogodi.', 'One player draws a secret word with their finger, the rest type their guesses. First to guess <b>+3</b>, second <b>+2</b>, others <b>+1</b> — the artist gets <b>+1</b> for everyone who guesses.'); },
+  get rules() { return L('Jedan crta tajnu reč prstom, ostali pogađaju kucanjem. Prvi koji pogodi <b>+3</b>, drugi <b>+2</b>, ostali <b>+1</b> — crtač <b>+1</b> za svakog ko pogodi (do +3).', 'One player draws a secret word with their finger, the rest type their guesses. First to guess <b>+3</b>, second <b>+2</b>, others <b>+1</b> — the artist gets <b>+1</b> for everyone who guesses (up to +3).'); },
 };
 
-const DRAW_MS = 75000;
+const REVEAL_MS = 6000;
+const DRAWER_CAP = 3;
+// Vreme za crtež: svako crta jednom, a cela igra da stane u ~5 minuta (najmanje 40 s po crtežu).
+const drawMs = (n) => Math.max(40, Math.min(75, Math.floor((300 / n - 6) / 5) * 5)) * 1000;
 const COLORS = ['#111111', '#e53935', '#1e63e9', '#1fae4e', '#f97316', '#9333ea', '#ffffff'];
 const WORDS_SR = [
   'kuća', 'sunce', 'mačka', 'pas', 'auto', 'drvo', 'cvet', 'riba', 'avion', 'brod', 'lopta', 'sat',
@@ -33,19 +38,29 @@ const WORDS_EN = [
   'ghost', 'snowman', 'present', 'camera', 'dinosaur', 'pirate', 'castle', 'volcano', 'rainbow', 'snake',
   'kite', 'ladder', 'candle', 'anchor', 'octopus', 'penguin', 'sandwich', 'tent', 'balloon', 'swing',
 ];
-// Na engleskom: bez srpske transliteracije, samo bez razlike u velikim slovima i razmacima.
-const sameWord = (a, b) => (getLang() === 'en'
-  ? String(a ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '') === String(b ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '')
-  : normalize(a) === normalize(b));
+// Tačno: ista reč (bez kvačica, velikih slova, ćirilica = latinica) ili jedna greška / drugi padež.
+const isRight = (guess, word) => normalize(guess) === normalize(word) || sameAnswer(guess, word);
+// Blizu: još jedno-dva slova razlike (kod kratkih reči samo jedno), ili reč sadrži traženu.
+function isClose(guess, word) {
+  const x = normalize(guess);
+  const y = normalize(word);
+  if (!x || !y) return false;
+  if (x.split(' ').includes(y) || (y.length >= 4 && x.includes(y))) return true;
+  return editDistance(x, y) <= (y.length <= 4 ? 1 : 2);
+}
 
-let secret = { word: '', drawer: null };
 let flush = null;
 
 export function start(ctx) {
-  const ids = shuffle(ctx.activePlayers().map((p) => p.id));
+  const ids = ctx.activePlayers().map((p) => p.id);
+  const order = shuffle(ids);
+  const lang = getLang() === 'en' ? 'en' : 'sr';
   ctx.state.game = {
-    id: 'draw', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: Math.min(ids.length, 4),
-    step: 'intro', order: ids, words: shuffle(byLang({ sr: WORDS_SR, en: WORDS_EN })),
+    id: 'draw', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: order.length,
+    step: 'intro', order, drawMs: drawMs(order.length),
+    // Tajne (samo glavni ekran): reči za sve runde i trenutna reč.
+    _words: pickFresh(`draw-${lang}`, byLang({ sr: WORDS_SR, en: WORDS_EN }), order.length),
+    _word: '',
   };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
@@ -53,33 +68,51 @@ export function start(ctx) {
 
 function nextRound(ctx) {
   const g = ctx.state.game;
-  g.round += 1;
-  const drawer = g.order[(g.round - 1) % g.order.length];
-  secret = { word: g.words[g.round - 1], drawer };
+  // Ko je otišao, preskače svoj red.
+  do g.round += 1; while (g.round <= g.rounds && !ctx.player(g.order[g.round - 1])?.connected);
+  if (g.round > g.rounds) { g.round = g.rounds; return ctx.finish(); }
+  const drawer = g.order[g.round - 1];
+  g._word = g._words[g.round - 1] ?? g._words[0];
   Object.assign(g, { step: 'draw', drawer, strokes: [], guessed: [], feed: [], hint: null, word: null, gained: null });
   g.ids = ctx.activePlayers().map((p) => p.id);
   if (!g.ids.includes(drawer)) g.ids.push(drawer);
-  startTimer(ctx, g, DRAW_MS);
+  startTimer(ctx, g, g.drawMs);
   ctx.sound('go');
   ctx.broadcast();
-  ctx.sendTo(drawer, 'draw-word', { nonce: g.nonce, round: g.round, word: secret.word });
+  sendWord(ctx);
   const round = g.round;
-  ctx.after(DRAW_MS / 2, () => {
+  ctx.after(g.drawMs / 2, () => {
     if (g.round !== round || g.step !== 'draw') return;
-    const w = secret.word;
+    const w = g._word;
     g.hint = `${w[0].toUpperCase()} ${'_ '.repeat(w.length - 1).trim()}`;
     ctx.broadcast();
   });
-  ctx.after(DRAW_MS, () => endRound(ctx, round));
+  ctx.after(g.drawMs, () => endRound(ctx, round));
+  // Crtač izašao — runda se završava odmah (inače 75 s praznog papira).
+  const watch = () => {
+    if (g.round !== round || g.step !== 'draw') return;
+    if (!ctx.player(drawer)?.connected) return endRound(ctx, round);
+    ctx.after(1000, watch);
+  };
+  ctx.after(1000, watch);
 }
 
+function sendWord(ctx) {
+  const g = ctx.state.game;
+  ctx.sendTo(g.drawer, 'draw-word', { nonce: g.nonce, round: g.round, word: g._word });
+}
+
+// Crtež se šalje najviše 4 puta u sekundi (svaki paket nosi celo stanje).
 function flushSoon(ctx) {
-  flush ??= setTimeout(() => { flush = null; ctx.broadcast(); }, 120);
+  flush ??= setTimeout(() => { flush = null; if (ctx.state.game?.id === 'draw') ctx.broadcast(); }, 250);
 }
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
   if (!g || g.step !== 'draw' || payload.nonce !== g.nonce || payload.round !== g.round) return;
+
+  // Telefon crtača se osvežio i nema reč — pošalji ponovo.
+  if (type === 'need-word' && from === g.drawer) return sendWord(ctx);
 
   if (type === 'ink' && from === g.drawer && Array.isArray(payload.ops)) {
     for (const op of payload.ops.slice(0, 80)) {
@@ -99,14 +132,20 @@ export function onMessage(ctx, from, type, payload) {
   if (type === 'guess' && from !== g.drawer && g.ids.includes(from) && !g.guessed.includes(from)) {
     const text = String(payload.text ?? '').trim().slice(0, 30);
     if (!text) return;
-    if (sameWord(text, secret.word)) {
+    if (isRight(text, g._word)) {
       g.guessed.push(from);
       g.feed = [...g.feed, { id: from, ok: true }].slice(-6);
       ctx.sound('cash');
+      ctx.sendTo(from, 'draw-guess', { nonce: g.nonce, round: g.round, text, res: 'ok' });
       const guessers = g.ids.filter((id) => id !== g.drawer && ctx.player(id)?.connected);
       if (guessers.every((id) => g.guessed.includes(id))) return endRound(ctx, g.round);
+    } else if (isClose(text, g._word)) {
+      // Skoro pogođeno: na TV-u bez teksta (odalo bi reč), a pogađač dobije „blizu!“.
+      g.feed = [...g.feed, { id: from, close: true }].slice(-6);
+      ctx.sendTo(from, 'draw-guess', { nonce: g.nonce, round: g.round, text, res: 'close' });
     } else {
       g.feed = [...g.feed, { id: from, text }].slice(-6);
+      ctx.sendTo(from, 'draw-guess', { nonce: g.nonce, round: g.round, text, res: 'no' });
     }
     ctx.broadcast();
   }
@@ -123,17 +162,17 @@ function endRound(ctx, round) {
   stopTimer(g);
   const gained = {};
   g.guessed.forEach((id, i) => { gained[id] = [3, 2][i] ?? 1; });
-  if (g.guessed.length) gained[g.drawer] = g.guessed.length;
+  if (g.guessed.length) gained[g.drawer] = Math.min(DRAWER_CAP, g.guessed.length);
   for (const [id, pts] of Object.entries(gained)) {
     const p = ctx.player(id);
     if (p) p.score += pts;
   }
-  g.word = secret.word;
+  g.word = g._word;
   g.gained = gained;
   g.step = 'reveal';
   ctx.sound('end');
   ctx.broadcast();
-  ctx.after(7000, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
+  ctx.after(REVEAL_MS, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
 export function drawingSvg(strokes, cls = '') {
@@ -146,24 +185,30 @@ export function drawingSvg(strokes, cls = '') {
     </svg>`;
 }
 
+// Tajmer na TV-u: nov element za svako odbrojavanje (data-key) i stalan stil. timerHost iz common.js
+// pri svakom osvežavanju table menja animation-delay, a browser tada „računa dvaput“ (traka ide duplo brže).
+const tvTimer = (g, key) => (g.until ? `<div class="word-timer" data-key="tt-${key}"><div style="animation-duration:${Math.round(g.total)}ms"></div></div>` : '');
+
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · svako crta jednom · ${DRAW_MS / 1000} s po crtežu`, `${g.rounds} rounds · everyone draws once · ${DRAW_MS / 1000} s per drawing`));
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} ${g.rounds < 5 ? 'runde' : 'rundi'} · svako crta jednom · ${g.drawMs / 1000} s po crtežu`, `${g.rounds} rounds · everyone draws once · ${g.drawMs / 1000} s per drawing`));
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
   const drawer = P(players, g.drawer);
-  const feed = (g.feed ?? []).map((f) => `<li class="${f.ok ? 'ok' : ''}">${P(players, f.id)?.avatar ?? ''} ${f.ok ? `<b>${esc(P(players, f.id)?.name ?? '')} ${L('je pogodio/la!', 'got it!')} ✅</b>` : esc(f.text)}</li>`).join('');
+  const feed = (g.feed ?? []).map((f) => `<li class="${f.ok ? 'ok' : f.close ? 'close' : ''}">${P(players, f.id)?.avatar ?? ''} ${f.ok ? `<b>${esc(P(players, f.id)?.name ?? '')} ${L('je pogodio/la!', 'got it!')} ✅</b>` : f.close ? `<b>🔥 ${L('blizu!', 'close!')}</b>` : esc(f.text)}</li>`).join('');
+  // Online (bez TV-a): crtež je veliki na telefonu, pa ga tabla ne ponavlja (stiže samo jednom).
+  const art = ctx.online ? '' : drawingSvg(g.strokes, 'tv');
   return `
-    <section class="draw-live">
+    <section class="draw-live ${ctx.online ? 'no-art' : ''}">
       <div class="draw-side">
         ${label}
         <h2>🎨 ${L('Crta', 'Drawing')}: ${drawer?.avatar ?? ''} ${esc(drawer?.name ?? '')}</h2>
         ${g.step === 'reveal' ? `<h1 class="accent">${esc(g.word.toUpperCase())}</h1>` : `<p class="hint">${g.hint ? esc(g.hint) : L('Pogađajte na telefonu!', 'Guess on your phone!')}</p>`}
-        ${g.step === 'draw' ? timerHost(g) : ''}
+        ${g.step === 'draw' ? tvTimer(g, g.round) : ''}
         <ul class="guess-feed">${feed}</ul>
         ${g.step === 'reveal' ? `<div class="scoreboard">${Object.entries(g.gained).map(([id, pts]) => `<span class="score-chip">${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} <b>+${pts}</b></span>`).join('') || `<span class="muted">${L('Niko nije pogodio 😅', 'Nobody got it 😅')}</span>`}</div>` : ''}
       </div>
-      ${drawingSvg(g.strokes, 'tv')}
+      ${art}
     </section>`;
 }
 
@@ -172,9 +217,17 @@ export function renderHost(ctx) {
 // ---------------------------------------------------------------------------
 
 export function onPrivate(pc, type, payload) {
-  if (type !== 'draw-word') return;
-  pc.local.word = { key: `${payload.nonce}:${payload.round}`, word: payload.word };
-  if (pc.state?.game?.id === 'draw') { pc.local.forceRender = true; pc.render(); }
+  const key = `${payload.nonce}:${payload.round}`;
+  if (type === 'draw-word') {
+    pc.local.word = { key, word: payload.word };
+    if (pc.state?.game?.id === 'draw') { pc.local.forceRender = true; pc.render(); }
+  }
+  // Šta je bilo sa mojim pokušajem (vidi samo pogađač): blizu ili ne.
+  if (type === 'draw-guess') {
+    pc.local.guess = { key, text: payload.text, res: payload.res, n: (pc.local.guess?.n ?? 0) + 1 };
+    if (payload.res === 'close') navigator.vibrate?.([30, 40, 30]);
+    if (pc.state?.game?.id === 'draw') pc.render();
+  }
 }
 
 export function renderPlayer(pc) {
@@ -188,9 +241,13 @@ export function renderPlayer(pc) {
   if (g.step === 'draw' && g.drawer === id) {
     // Dok crtaš, ekran se ne crta ispočetka (prekinulo bi potez) — osim kad stigne reč.
     const mounted = document.getElementById('draw-canvas')?.dataset.key === key;
+    const hasWord = local.word?.key === key;
+    // Osvežen telefon: reč se traži ponovo (najviše jednom u 2 s), a crtež se vrati sa glavnog ekrana.
+    if (!hasWord && mayAsk(pc, key)) pc.send('need-word', { nonce: g.nonce, round: g.round });
+    if (!local.myStrokes.length && g.strokes?.length && !local.drawing) local.myStrokes = g.strokes.map((s) => ({ ...s, p: [...s.p] }));
     if (mounted && !local.forceRender) return null;
     local.forceRender = false;
-    const word = local.word?.key === key ? local.word.word : '…';
+    const word = hasWord ? local.word.word : '…';
     requestAnimationFrame(() => repaint(pc));
     return `
       <section class="tap-zone draw-phone">
@@ -207,25 +264,29 @@ export function renderPlayer(pc) {
 
   if (g.step === 'draw') {
     const done = g.guessed?.includes(id);
+    const mine = local.guess?.key === key ? local.guess : null;
+    const note = mine && !done
+      ? `<p class="draw-note ${mine.res}" data-fx="g${mine.n}">${mine.res === 'close' ? `🔥 ${L('Blizu!', 'Close!')} „${esc(mine.text)}“` : `❌ „${esc(mine.text)}“`}</p>`
+      : '';
     return `
       <section class="tap-zone talk-phone guess-phone">
         <p class="muted">${L('Crta', 'Drawing')}: ${P(players, g.drawer)?.avatar ?? ''} ${esc(P(players, g.drawer)?.name ?? '')} ${g.hint ? `· <b>${esc(g.hint)}</b>` : ''}</p>
-        ${drawingSvg(g.strokes, 'phone')}
+        ${g.strokes ? drawingSvg(g.strokes, 'phone') : ''}
         ${timerPhone(g, local)}
-        ${done ? `<h2 class="ok-text">${L('✅ Pogodio/la si!', '✅ You got it!')}</h2>` : textForm(local, { name: 'g-guess', placeholder: L('Šta je to?', 'What is it?'), button: L('Pogađam', 'Guess'), max: 30 })}
+        ${done ? `<h2 class="ok-text">${L('✅ Pogodio/la si!', '✅ You got it!')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}` : `${note}${textForm(local, { name: 'g-guess', placeholder: L('Šta je to?', 'What is it?'), button: L('Pogađam', 'Guess'), max: 30 })}`}
       </section>`;
   }
 
   const pts = g.gained?.[id] ?? 0;
   return `
     <section class="tap-zone result">
-      ${drawingSvg(g.strokes, 'phone')}
+      ${g.strokes ? drawingSvg(g.strokes, 'phone') : ''}
       <h2>${L('Bilo je', 'It was')}: ${esc((g.word ?? '').toUpperCase())}</h2>
       <p class="pts-big">+${pts}</p>
     </section>`;
 }
 
-// Crtanje na telefonu: lokalno odmah, a ka glavnom ekranu u paketima na ~120 ms.
+// Crtanje na telefonu: lokalno odmah, a ka glavnom ekranu u paketima na ~120 ms (TV osvežava na ~250 ms).
 function canvasPoint(event) {
   const canvas = document.getElementById('draw-canvas');
   const rect = canvas.getBoundingClientRect();
@@ -269,6 +330,17 @@ function drawStroke(c2, s) {
   c2.moveTo(...s.p[0]);
   for (const pt of s.p.slice(1)) c2.lineTo(...pt);
   c2.stroke();
+}
+
+// Tajna nije stigla (npr. telefon se osvežio)? Pitaj glavni ekran — ali tek ako ne stigne ni posle 1,5 s
+// (obično stigne odmah), i najviše jednom u 2 s.
+function mayAsk(pc, key) {
+  const { local } = pc;
+  const now = performance.now();
+  if (local.askKey !== key) { local.askKey = key; local.askFirst = now; local.askedAt = -1e9; setTimeout(() => pc.render(), 1600); return false; }
+  if (now - local.askFirst < 1500 || now - local.askedAt < 2000) return false;
+  local.askedAt = now;
+  return true;
 }
 
 export function playerTap(pc, event) {

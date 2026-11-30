@@ -1,0 +1,60 @@
+/* Stilovi igara (grupa b2) — dopuna css/style.css */
+
+/* Zajedničko: deo ekrana koji se pojavi tek kad TV završi otkrivanje (--late), a --since je
+   koliko je prošlo od početka (telefon se stalno iscrtava ispočetka, vidi since() u common.js). */
+.b2-late, .player .tap-zone > .b2-late { animation: b2-late-in .5s cubic-bezier(.2, 1.6, .4, 1) backwards; animation-delay: calc(var(--late, 0ms) + var(--since, 0ms)); }
+@keyframes b2-late-in { from { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .b2-late { animation-duration: .01s; } }
+
+/* ---------- 🤥 Lažov ---------- */
+/* Svi odgovori izgledaju isto (mala slova) — redni broj ide u isti red. */
+.liar-options li { overflow-wrap: anywhere; }
+.liar-options.reveal li::before { display: none; }
+.liar-options.reveal li.truth { background: #19d38a; border: 4px solid #111118; color: #111118; --muted: #0b3b22; }
+.liar-options.reveal li.lie { opacity: .92; }
+.liar-options .answer-text { font-size: 26px; }
+.liar-options.reveal { gap: 8px 12px; margin: 6px 0; }
+.liar-options.reveal li { padding: 10px 18px; gap: 2px; }
+.liar-options.reveal li.lie .answer-text { font-size: 23px; }
+.liar-nobody { font-size: clamp(26px, calc(3 * var(--vw1, 1vw)), 40px); font-weight: 900; margin: 6px 0; }
+
+/* ---------- 🐑 Crna ovca ---------- */
+/* Grupe se otkrivaju od najmanje (dole) ka najvećoj (gore), pa crna ovca — BEEE. */
+.sheep-reveal .group { animation: reveal-row .5s cubic-bezier(.2, 1.5, .4, 1) backwards; animation-delay: calc(250ms + (var(--n, 1) - var(--i, 0) - 1) * 380ms); }
+.sheep-reveal .group.top { background: #19d38a; border: 4px solid #111118; }
+.sheep-reveal .group.sheep { background: #111118; color: #fff; --text: #fff; --muted: #cfc8e6; border: 4px solid #111118; box-shadow: 0 0 0 4px #ff2d2d; }
+.host .sheep-reveal .group.top .group-who, .host .sheep-reveal .group.sheep .group-who { animation: none; }
+.sheep-reveal .group.sheep { animation: reveal-row .5s cubic-bezier(.2, 1.5, .4, 1) backwards, b2-baa-shake .5s linear 2; animation-delay: calc(250ms + (var(--n, 1) - var(--i, 0) - 1) * 380ms), calc(250ms + var(--n, 1) * 380ms + 200ms); }
+.host .sheep-reveal .sheep-title, .sheep-reveal .sheep-title { animation: boom .7s cubic-bezier(.2, 1.8, .4, 1) backwards; animation-delay: var(--late, 0ms); }
+.sheep-title .baa { display: inline-block; background: #fff; color: #111118; border: 4px solid #111118; border-radius: 40% 46% 42% 50%; padding: 2px 16px; margin-right: 10px; transform: rotate(-6deg); font-size: 1.1em; -webkit-text-stroke: 0; text-shadow: none; }
+@keyframes b2-baa-shake { 20% { transform: translateX(-10px) rotate(-1.5deg); } 40% { transform: translateX(10px) rotate(1.5deg); } 60% { transform: translateX(-8px); } 80% { transform: translateX(6px); } }
+body.host .sheep-reveal .groups { width: min(900px, 100%); }
+
+/* ---------- 👀 Ko bi pre? ---------- */
+/* Stubići rastu jedan po jedan, od najmanjeg (dole) ka najvećem; kruna na kraju. */
+.who-reveal .bar-row { animation: reveal-row .5s cubic-bezier(.2, 1.5, .4, 1) backwards; animation-delay: calc(250ms + (var(--n, 1) - var(--i, 0) - 1) * 380ms); }
+.who-reveal .bar-row .bar span { animation: grow .6s cubic-bezier(.2, 1.2, .4, 1) backwards; animation-delay: calc(330ms + (var(--n, 1) - var(--i, 0) - 1) * 380ms); }
+.who-reveal .bar-row b { animation: pop .3s backwards; animation-delay: calc(700ms + (var(--n, 1) - var(--i, 0) - 1) * 380ms); }
+.host .who-reveal .bar-row.win .avatar { animation: bounce-soft .6s var(--ease-out) 2; animation-delay: calc(250ms + var(--n, 1) * 380ms + 300ms); }
+.who-reveal .who-title, .host .who-reveal .who-title { animation: boom .7s cubic-bezier(.2, 1.8, .4, 1) backwards; animation-delay: var(--late, 0ms); }
+.who-reveal .who-none { animation: fade-in .4s backwards; animation-delay: var(--late, 0ms); }
+
+/* ---------- 🎯 Najbliži ---------- */
+/* Brojevna linija: avatari stoje na liniji, bliski idu jedan iznad drugog; broj je pored avatara. */
+.closest-reveal .big-question { font-size: clamp(28px, calc(3.4 * var(--vw1, 1vw)), 50px); }
+.closest-reveal .answer-big { margin: 0; font-size: 34px; }
+.closest-reveal .timeline { height: calc(38px + var(--rows, 1) * 36px); margin: 2px 0 10px; }
+.closest-reveal .timeline .axis { top: auto; bottom: 30px; }
+.closest-reveal .timeline .target-line { top: 0; bottom: 30px; z-index: 2; }
+.closest-reveal .timeline .mark {
+  top: auto; bottom: calc(34px + var(--row, 0) * 36px); flex-direction: row; align-items: center; gap: 4px;
+  transform: translateX(-17px); animation-name: b2-drop;
+}
+.closest-reveal .timeline .mark.flip { flex-direction: row-reverse; transform: translateX(calc(-100% + 17px)); }
+.closest-reveal .timeline .mark.best { z-index: 3; }
+.closest-reveal .timeline .mark .t { font-size: 15px; }
+@keyframes b2-drop { from { translate: 0 -30px; opacity: 0; } }
+.closest-reveal .results .result-row { padding: 6px 16px; margin-bottom: 8px; }
+.closest-reveal .results.many .result-row { padding: 3px 14px; font-size: 20px; }
+.closest-reveal .results.many .result-row .avatar { font-size: 28px; }
+body.host .closest-reveal .results.many > li { margin-bottom: 6px; }

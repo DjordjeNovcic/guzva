@@ -179,6 +179,9 @@ function firebaseTransport(room, selfId) {
       } else if (type === 'state') {
         lastState = JSON.stringify(payload);
         db.set(at('state'), lastState);
+      } else if (type === 'away') {
+        // Stranica se osvežava ili zatvara: telefoni odmah vide „Čekamo domaćina…“.
+        db.set(at('closed'), true);
       } else if (type === 'closed') {
         // Glavni ekran se stvarno zatvara — soba se briše.
         db.remove(at(''));

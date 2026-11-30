@@ -2,8 +2,11 @@
 // Dva tima se nadvlače. Na telefonu su dva dugmeta — LEVO i DESNO — i računa se samo
 // naizmenično tapkanje (kao veslanje), pa jedan prst koji zuji ne pomaže.
 // Timovi se mešaju svake runde. Pobednički tim +3 svako, najjače ruke runde +2.
+// Runda traje 20 s (traka vremena + odbrojavanje poslednjih 5 s), glavni ekran ne prima
+// više od ~20 tapova u sekundi po igraču.
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
+import { reactBar, since, timerPhone } from './common.js';
 
 export const meta = {
   id: 'rope',
@@ -19,6 +22,9 @@ const ROUNDS = 3;
 const PULL_MS = 20000;
 const STEP = 2;          // pomeraj po tapu (deli se veličinom tima)
 const MAX_PER_MSG = 12;  // zaštita od „mašine“
+const MAX_RATE = 20;     // tapova u sekundi po igraču (više ne može ni najbrži palac)
+const BURST = 6;         // malo rezerve za poruke koje stignu zajedno
+const COUNTDOWN = 5;     // poslednjih 5 s: veliko odbrojavanje uz pištanje
 const WIN = 3;
 const MVP = 2;
 const TEAMS = {
@@ -70,6 +76,9 @@ function nextRound(ctx) {
   g.pos = 0;
   g.taps = Object.fromEntries(ids.map((id) => [id, 0]));
   g.result = null;
+  g.count = null;
+  g.until = null;
+  g.left = null;
   g.step = 'teams';
   ctx.broadcast();
   ctx.after(4500, () => pull(ctx, g.round));
@@ -79,9 +88,37 @@ function pull(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round) return;
   g.step = 'pull';
+  // Vreme vučenja je stvarno (20 s), ne skraćuje se u ubrzanom režimu.
+  g.total = PULL_MS;
+  g.until = performance.now() + PULL_MS;
+  g._startedAt = performance.now();
+  g._lead = 0;
   ctx.sound('go');
   ctx.broadcast();
   ctx.after(PULL_MS / ctx.speed, () => finishRound(ctx, round));
+  // Poslednjih 5 s: 5-4-3-2-1 na TV-u i telefonima, uz pištanje.
+  for (let k = COUNTDOWN; k >= 1; k--) {
+    ctx.after((PULL_MS - k * 1000) / ctx.speed, () => {
+      if (g.round !== round || g.step !== 'pull') return;
+      g.count = k;
+      ctx.sound('count');
+      ctx.broadcast();
+    });
+  }
+  heartbeat(ctx, round);
+}
+
+// Zvuk prati prednost: što je čvor bliže nečijoj liniji, to je „blip“ viši i češći.
+function heartbeat(ctx, round) {
+  const g = ctx.state.game;
+  if (!g || g.id !== 'rope' || g.round !== round || g.step !== 'pull') return;
+  const lead = Math.abs(g.pos);
+  ctx.sound('blip', { freq: 260 + lead * 9 });
+  // Prelazak 25/50/75: „fiju“ kao kad konopac krene.
+  const level = Math.floor(lead / 25);
+  if (level > g._lead) ctx.sound('pass');
+  g._lead = level;
+  ctx.after((700 - lead * 4.5) / ctx.speed, () => heartbeat(ctx, round));
 }
 
 const FALSE_START_MS = 1500;
@@ -92,7 +129,9 @@ export function onMessage(ctx, from, type, payload) {
   if (type !== 'pull' || !g || g.step !== 'pull' || payload.nonce !== g.nonce || payload.round !== g.round) return;
   const team = teamOf(g, from);
   if (!team) return;
-  const n = Math.max(0, Math.min(MAX_PER_MSG, Math.floor(Number(payload.n) || 0)));
+  // Najviše ~20 tapova u sekundi po igraču (računato od početka vučenja).
+  const allowed = Math.floor(((performance.now() - g._startedAt) / 1000) * MAX_RATE) + BURST - (g.taps[from] ?? 0);
+  const n = Math.max(0, Math.min(MAX_PER_MSG, allowed, Math.floor(Number(payload.n) || 0)));
   if (!n) return;
   g.taps[from] = (g.taps[from] ?? 0) + n;
   g.pos += (n * STEP * TEAMS[team].dir) / g.teams[team].length;
@@ -126,6 +165,9 @@ function finishRound(ctx, round) {
   }
   g.result = { winner, mvp: mvpTaps > 0 ? mvp : null, gained, knockout: Math.abs(g.pos) >= 100 };
   g.step = 'result';
+  g.count = null;
+  g.until = null;
+  g.left = null;
   ctx.sound('end');
   ctx.broadcast();
   ctx.after(6500, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
@@ -162,6 +204,7 @@ export function renderHost(ctx) {
 
   const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
   const knot = 50 + g.pos / 2; // 0..100 %
+  const lead = Math.min(3, Math.floor(Math.abs(g.pos) / 25)); // 0..3: koliko se čvor trese
   let title = g.duels ? `<h1>${L('Jedan na jedan!', 'One on one!')}</h1>` : `<h1>${L('Timovi!', 'Teams!')}</h1>`;
   if (g.step === 'pull') title = `<h1 class="rope-go">${L('VUCI! 💪', 'PULL! 💪')}</h1>`;
   if (g.step === 'result') {
@@ -171,16 +214,21 @@ export function renderHost(ctx) {
       : `<h1>${L('Nerešeno 🤝', 'It’s a draw 🤝')}</h1>`;
   }
 
+  // Traka vremena: kreće kad se pojavi (početak vučenja), ne računa se iznova pri osvežavanju.
+  const timer = g.step === 'pull' ? `<div class="word-timer rope-timer" data-key="t${g.round}"><div style="animation-duration:${PULL_MS}ms"></div></div>` : '';
+  const count = g.step === 'pull' && g.count ? `<div class="rope-count tv" data-key="c${g.count}">${g.count}</div>` : '';
   return `
     <section class="rope-live">
       ${label}
       ${title}
-      <div class="rope-field">
+      ${timer}
+      <div class="rope-field lead-${lead}">
         <div class="zone red"></div><div class="zone blue"></div>
         <div class="rope"></div>
-        <div class="knot" style="left:${knot}%">🎀</div>
+        <div class="knot" style="left:${knot}%"><span>🎀</span></div>
         <div class="center-mark"></div>
       </div>
+      ${count}
       <div class="rope-teams">${teamColumn(ctx, g, 'red')}${teamColumn(ctx, g, 'blue')}</div>
       ${g.step === 'result' && g.result.mvp ? `<p class="muted">💪 ${L('Najjače ruke', 'Strongest arms')}: ${ctx.player(g.result.mvp)?.avatar ?? ''} ${esc(ctx.player(g.result.mvp)?.name ?? '')} (+${MVP})</p>` : ''}
     </section>`;
@@ -190,10 +238,16 @@ export function renderHost(ctx) {
 // Telefon
 // ---------------------------------------------------------------------------
 
-function flush(pc) {
+function flush(pc, key) {
   const { local } = pc;
   const g = pc.state?.game;
-  if (!local.pending || !g || g.step !== 'pull') return;
+  // Igra (ili runda) je gotova — ugasi slanje.
+  if (pc.state?.phase !== 'game' || !g || g.id !== 'rope' || `${g.nonce}:${g.round}` !== key || g.step === 'result') {
+    clearInterval(local.sender);
+    local.sender = null;
+    return;
+  }
+  if (!local.pending || g.step !== 'pull') return;
   const n = Math.min(MAX_PER_MSG, local.pending);
   local.pending -= n;
   pc.send('pull', { nonce: g.nonce, round: g.round, n });
@@ -209,7 +263,7 @@ export function renderPlayer(pc) {
     local.mine = 0;
     local.lastSide = null;
     clearInterval(local.sender);
-    local.sender = setInterval(() => flush(pc), 150);
+    local.sender = setInterval(() => flush(pc, key), 150);
   }
 
   if (g.step === 'intro') {
@@ -228,8 +282,8 @@ export function renderPlayer(pc) {
     const [a] = g.teams.red;
     const [b] = g.teams.blue;
     return g.duels && g.step !== 'result'
-      ? `<section class="tap-zone intro"><div class="huge">📣</div><h2>${L('Navijaj!', 'Cheer!')}</h2><p>${L(`Sad vuku ${P(a)?.avatar ?? ''} ${esc(P(a)?.name ?? '')} i ${P(b)?.avatar ?? ''} ${esc(P(b)?.name ?? '')}`, `Now pulling: ${P(a)?.avatar ?? ''} ${esc(P(a)?.name ?? '')} and ${P(b)?.avatar ?? ''} ${esc(P(b)?.name ?? '')}`)}</p><p class="muted">${L('Ti si u sledećoj rundi', 'You’re up next round')}</p></section>`
-      : `<section class="tap-zone intro"><div class="huge">📣</div><h2>${L('Navijaj!', 'Cheer!')}</h2><p class="muted">${L('Igraš od sledeće runde', 'You play from next round')}</p></section>`;
+      ? `<section class="tap-zone intro"><div class="huge">📣</div><h2>${L('Navijaj!', 'Cheer!')}</h2><p>${L(`Sad vuku ${P(a)?.avatar ?? ''} ${esc(P(a)?.name ?? '')} i ${P(b)?.avatar ?? ''} ${esc(P(b)?.name ?? '')}`, `Now pulling: ${P(a)?.avatar ?? ''} ${esc(P(a)?.name ?? '')} and ${P(b)?.avatar ?? ''} ${esc(P(b)?.name ?? '')}`)}</p><p class="muted">${L('Ti si u sledećoj rundi', 'You’re up next round')}</p>${reactBar()}</section>`
+      : `<section class="tap-zone intro"><div class="huge">📣</div><h2>${L('Navijaj!', 'Cheer!')}</h2><p class="muted">${L('Igraš od sledeće runde', 'You play from next round')}</p>${reactBar()}</section>`;
   }
   const t = TEAMS[team];
 
@@ -278,6 +332,8 @@ export function renderPlayer(pc) {
   const mine = (g.pos * t.dir); // > 0 znači da moj tim vodi
   return `
     <section class="tap-zone rope-phone ${team}">
+      ${timerPhone(g, local)}
+      ${g.count ? `<div class="rope-count phone" style="--since:${since(local, 'rope-count', `${key}:${g.count}`)}">${g.count}</div>` : ''}
       <div class="rope-mini"><div class="knot" style="left:${50 + g.pos / 2}%">🎀</div></div>
       <p class="rope-status">${mine > 5 ? L('Vodite! 💪', 'You’re winning! 💪') : mine < -5 ? L('Gubite — JAČE! 😤', 'You’re losing — HARDER! 😤') : L('Izjednačeno!', 'Neck and neck!')}</p>
       <div class="oars">

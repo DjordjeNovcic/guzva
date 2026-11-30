@@ -2,6 +2,8 @@
 // Pištolj ide u krug. U jednoj od 6 komora je voda (tajno). Na potezu biraš: OKINI ili DODAJ dalje
 // (dodaješ najviše jednom po rundi). Svaki okidač koji prođe nosi sve više: +1, +2, +3…
 // Koga pokvasi: −3 i runda je gotova. Što manje komora ostane — to je strašnije.
+// Posle okidanja: „klik… klik…“ (~1 s napetosti), pa tek onda suvo ili PLJAS.
+// Ko izađe iz igre dok je na potezu — preskače se (ne okida se umesto njega).
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
 import { P, intro, introPhone, startTimer, stopTimer, timerHost, timerPhone } from './common.js';
@@ -21,13 +23,11 @@ export const meta = {
 const CHAMBERS = 6;
 const TURN_MS = 9000;
 const SPLASH = -3;
-
-// Tajna glavnog ekrana: u kojoj komori je voda.
-let loaded = 0;
+const CLICK_MS = 1100; // napetost posle okidanja
 
 export function start(ctx) {
   const order = shuffle(ctx.activePlayers().map((p) => p.id));
-  const rounds = order.length <= 3 ? 3 : order.length <= 5 ? 2 : 1;
+  const rounds = order.length <= 3 ? 3 : 2;
   ctx.state.game = { id: 'squirt', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds, order, step: 'intro', turnIndex: 0, log: [] };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
@@ -38,7 +38,7 @@ function nextRound(ctx) {
   g.round += 1;
   g.order = g.order.filter((id) => ctx.player(id)?.connected);
   if (g.order.length < 2) return ctx.finish();
-  loaded = Math.floor(Math.random() * CHAMBERS); // komora sa vodom (0–5)
+  g._loaded = Math.floor(Math.random() * CHAMBERS); // tajna: komora sa vodom (0–5)
   Object.assign(g, { step: 'turn', pulls: 0, passed: {}, last: null, splash: null });
   // Rundu počinje sledeći u krugu (svaka runda drugi).
   g.turnIndex = (g.round - 1) % g.order.length;
@@ -56,8 +56,22 @@ function turn(ctx) {
   startTimer(ctx, g, TURN_MS);
   ctx.broadcast();
   const key = g.turnKey;
-  // Ko ne odluči na vreme: dodaje ako može, inače okida.
-  ctx.after(TURN_MS, () => { if (g.turnKey === key && g.step === 'turn') act(ctx, current(g), g.passed[current(g)] ? 'pull' : 'pass', true); });
+  // Ko ne odluči na vreme: dodaje ako može, inače okida. Ko je izašao iz igre — preskače se.
+  ctx.after(TURN_MS, () => {
+    if (g.turnKey !== key || g.step !== 'turn') return;
+    const id = current(g);
+    if (!ctx.player(id)?.connected) return skip(ctx, id);
+    return act(ctx, id, g.passed[id] ? 'pull' : 'pass', true);
+  });
+}
+
+function skip(ctx, id) {
+  const g = ctx.state.game;
+  stopTimer(g);
+  g.last = { id, move: 'skip' };
+  g.turnIndex += 1;
+  if (g.order.filter((pid) => ctx.player(pid)?.connected).length < 2) return ctx.finish();
+  return turn(ctx);
 }
 
 export function onMessage(ctx, from, type, payload) {
@@ -80,8 +94,23 @@ function act(ctx, id, move, late) {
     g.turnIndex += 1;
     return turn(ctx);
   }
-  // Okida: komore idu redom, a voda je u komori `loaded`.
-  if (g.pulls === loaded) {
+  // Okida: klik… klik… pa ishod. Komore idu redom, a voda je u komori `_loaded`.
+  g.step = 'click';
+  g.clicker = id;
+  g.last = null;
+  ctx.broadcast();
+  ctx.sound('tick');
+  ctx.after(CLICK_MS * 0.4, () => ctx.sound('tick'));
+  ctx.after(CLICK_MS * 0.8, () => ctx.sound('tick'));
+  ctx.after(CLICK_MS, () => fire(ctx, id, late));
+  return undefined;
+}
+
+function fire(ctx, id, late) {
+  const g = ctx.state.game;
+  if (g.step !== 'click') return undefined;
+  const p = ctx.player(id);
+  if (g.pulls === g._loaded) {
     if (p) p.score += SPLASH;
     g.splash = id;
     g.last = { id, move: 'splash', late };
@@ -110,6 +139,7 @@ function lastLine(g, players) {
   if (!l) return '';
   const who = `${P(players, l.id)?.avatar ?? ''} ${esc(P(players, l.id)?.name ?? '')}`;
   if (l.move === 'pass') return L(`${who} je dodao/la dalje 👉${l.late ? ' (isteklo vreme)' : ''}`, `${who} passed 👉${l.late ? ' (time ran out)' : ''}`);
+  if (l.move === 'skip') return L(`${who} je izašao/la — preskačemo ⏭`, `${who} left — skipped ⏭`);
   if (l.move === 'pull') return L(`${who} okinuo/la — suvo! <span class="pts plus">+${l.pts}</span>`, `${who} pulled — dry! <span class="pts plus">+${l.pts}</span>`);
   return '';
 }
@@ -134,6 +164,17 @@ export function renderHost(ctx) {
         <h1 class="squirt-verdict">💦 ${L('PLJAS!', 'SPLASH!')} ${w?.avatar ?? ''} ${esc(w?.name ?? '')}</h1>
         <p class="rules"><span class="pts minus">${SPLASH}</span> · ${L(`voda je bila u komori ${g.pulls + 1}`, `the water was in chamber ${g.pulls + 1}`)}</p>
         ${cylinder(g)}
+        ${row}
+      </section>`;
+  }
+  if (g.step === 'click') {
+    const c = P(players, g.clicker);
+    return `
+      <section class="talk-live squirt-live click">${label}
+        <div class="squirt-gun">🔫</div>
+        <h1 class="squirt-click">${c?.avatar ?? ''} ${L('okida… klik…', 'pulls… click…')} 😬</h1>
+        ${cylinder(g)}
+        <p class="rules">${L(`šansa za vodu <b>1/${CHAMBERS - g.pulls}</b>`, `chance of water <b>1/${CHAMBERS - g.pulls}</b>`)}</p>
         ${row}
       </section>`;
   }
@@ -168,6 +209,11 @@ export function renderPlayer(pc) {
   }
 
   const left = CHAMBERS - g.pulls;
+  if (g.step === 'click') {
+    const mine = g.clicker === id;
+    const c = P(players, g.clicker);
+    return `<section class="tap-zone squirt-phone ${mine ? 'mine' : ''} click"><div class="huge squirt-gun">🔫</div><h2>${mine ? L('Klik… klik… 😬', 'Click… click… 😬') : L(`${c?.avatar ?? ''} ${esc(c?.name ?? '')} okida… 😬`, `${c?.avatar ?? ''} ${esc(c?.name ?? '')} pulls… 😬`)}</h2>${cylinder(g)}</section>`;
+  }
   if (current(g) !== id) {
     const now = P(players, current(g));
     return `

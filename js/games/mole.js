@@ -1,9 +1,11 @@
 // 🔨 Krtica
 // Na telefonu je 9 rupa, a krtice iskaču — svima ISTIM redom i u isto vreme od početka runde,
 // da bude fer. Tapni krticu 🐹 (+1) ili zlatnu ⭐ (+3), ali ne tapni bombu 💣 (−2).
-// Krtice su sve brže kako runda odmiče. Na TV-u se poeni vide uživo.
+// Krtice su sve brže kako runda odmiče, a poslednje 3,5 s je ⭐ ZLATNA GROZNICA (skoro sve zlatne).
+// Na TV-u se poeni vide uživo. TV (i tabla u online sobi) crta krtice samo CSS animacijom —
+// glavni ekran nema petlju koja dira `document` (u online sobi to je telefon onoga ko vodi igru).
 import { esc } from '../ui.js';
-import { P, intro, introPhone } from './common.js';
+import { P, intro, introPhone, reactBar, resultsAttrs, revealSound } from './common.js';
 import { L } from '../i18n.js';
 
 export const meta = {
@@ -11,27 +13,36 @@ export const meta = {
   get name() { return L('Krtica', 'Whack-a-Mole'); },
   emoji: '🔨',
   blitz: true,
-  get rules() { return L('Tapni krticu 🐹 (1) i zlatnu ⭐ (3) — ali <b>ne bombu</b> 💣 (−2)! Svima iskaču istim redom. Ko skupi najviše u rundi: <b>+3</b>, drugi <b>+2</b>, treći <b>+1</b>.', 'Tap a mole 🐹 (1) and a golden one ⭐ (3) — but <b>not the bomb</b> 💣 (−2)! They pop up in the same order for everyone. Best tally each round: <b>+3</b>, second <b>+2</b>, third <b>+1</b>.'); },
+  get rules() { return L('Tapni krticu 🐹 (1) i zlatnu ⭐ (3) — ali <b>ne bombu</b> 💣 (−2)! Svima iskaču istim redom, a kraj runde je <b>⭐ zlatna groznica</b>. Ko skupi najviše u rundi: <b>+3</b>, drugi <b>+2</b>, treći <b>+1</b>.', 'Tap a mole 🐹 (1) and a golden one ⭐ (3) — but <b>not the bomb</b> 💣 (−2)! They pop up in the same order for everyone, and every round ends in a <b>⭐ golden frenzy</b>. Best tally each round: <b>+3</b>, second <b>+2</b>, third <b>+1</b>.'); },
 };
 
 const ROUNDS = 2;
 const ROUND_MS = 22000;
 const HOLES = 9;
 const KINDS = { mole: { emoji: '🐹', pts: 1 }, gold: { emoji: '⭐', pts: 3 }, bomb: { emoji: '💣', pts: -2 } };
+export const FRENZY_AT = ROUND_MS - 3500; // ⭐ zlatna groznica: poslednje 3,5 s
 
 // Raspored iskakanja: [kada (ms), rupa, vrsta, koliko traje (ms)] — isti za sve.
 function makeSchedule() {
   const events = [];
-  let t = 900;
-  while (t < ROUND_MS - 900) {
-    const progress = t / ROUND_MS;
-    const r = Math.random();
-    const kind = r < 0.16 ? 'bomb' : r < 0.24 ? 'gold' : 'mole';
+  const add = (t, kind, len) => {
     const busy = events.filter((e) => e[0] + e[3] > t).map((e) => e[1]);
     let hole;
     do { hole = Math.floor(Math.random() * HOLES); } while (busy.includes(hole) && busy.length < HOLES);
-    events.push([Math.round(t), hole, kind, Math.round(1100 - progress * 500)]);
+    events.push([Math.round(t), hole, kind, Math.round(len)]);
+  };
+  let t = 900;
+  while (t < FRENZY_AT - 300) {
+    const progress = t / ROUND_MS;
+    const r = Math.random();
+    add(t, r < 0.16 ? 'bomb' : r < 0.24 ? 'gold' : 'mole', 1100 - progress * 500);
     t += 380 + Math.random() * (520 - progress * 300);
+  }
+  // Zlatna groznica: zvezde iskaču gusto i kratko, a među njima poneka bomba.
+  t = FRENZY_AT;
+  while (t < ROUND_MS - 500) {
+    add(t, Math.random() < 0.22 ? 'bomb' : 'gold', 650);
+    t += 170 + Math.random() * 70;
   }
   return events;
 }
@@ -44,7 +55,6 @@ const visibleAt = (schedule, t) => schedule
 // Glavni ekran
 // ---------------------------------------------------------------------------
 
-let hostStart = 0;
 let flush = null;
 
 export function start(ctx) {
@@ -59,10 +69,9 @@ function nextRound(ctx) {
   g.ids = ctx.activePlayers().map((p) => p.id);
   Object.assign(g, { step: 'run', schedule: makeSchedule(), hits: {}, scores: {}, length: ROUND_MS });
   for (const id of g.ids) { g.hits[id] = []; g.scores[id] = 0; }
-  hostStart = performance.now();
   ctx.sound('go');
   ctx.broadcast();
-  startHostLoop(ctx);
+  ctx.after(FRENZY_AT / ctx.speed, () => { if (g.step === 'run') ctx.sound('cash'); });
   // Malo vremena posle kraja, da stignu poslednji tapovi.
   ctx.after((ROUND_MS + 800) / ctx.speed, () => endRound(ctx, g.round));
 }
@@ -96,39 +105,43 @@ function endRound(ctx, round) {
     if (p) p.score += g.gained[id];
   });
   g.step = 'result';
-  ctx.sound('end');
+  revealSound(ctx, g.ids.length);
   ctx.broadcast();
-  ctx.after(6000, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
+  ctx.after(Math.max(6000, 3000 + g.ids.length * 380), () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
-// TV prikazuje iste krtice (svoje vreme), da gledaoci prate.
-function startHostLoop(ctx) {
-  const frame = () => {
-    const g = ctx.state.game;
-    if (!g || g.id !== 'mole' || g.step !== 'run' || ctx.state.phase !== 'game') return;
-    paintHoles(g.schedule, performance.now() - hostStart, []);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-}
-
+// Samo telefon: crta svoje rupe po svom vremenu (i ne prikazuje krtice koje je već udario).
 function paintHoles(schedule, t, hit) {
   const holes = document.querySelectorAll('.mole-hole');
   if (!holes.length) return;
   const now = visibleAt(schedule, t);
   holes.forEach((el, h) => {
     const e = now.find((x) => x.hole === h);
-    const kind = e && !hit.includes(e.i) ? e.kind : '';
-    if (el.dataset.kind !== kind || el.dataset.i !== String(e?.i ?? '')) {
+    const whacked = e && hit.includes(e.i);
+    const kind = e && !whacked ? e.kind : '';
+    const look = whacked ? `hit-${e.kind}` : kind;
+    if (el.dataset.look !== look || el.dataset.i !== String(e?.i ?? '')) {
       el.dataset.kind = kind;
+      el.dataset.look = look;
       el.dataset.i = e?.i ?? '';
-      el.className = `mole-hole ${kind}`;
-      el.querySelector('span').textContent = kind ? KINDS[kind].emoji : '';
+      // Udarena krtica ostaje vidljiva kao 💥/✨ dok ne bi ionako nestala.
+      el.className = `mole-hole ${kind} ${whacked ? (e.kind === 'bomb' ? 'boom' : 'whacked') : ''}`;
+      el.querySelector('span').textContent = whacked ? (e.kind === 'bomb' ? '💥' : '✨') : kind ? KINDS[kind].emoji : '';
     }
   });
   const bar = document.getElementById('mole-time');
   if (bar) bar.style.transform = `scaleX(${Math.max(0, 1 - t / ROUND_MS)})`;
 }
+
+// TV / tabla: sve krtice runde su u HTML-u, a svaka iskoči CSS animacijom u svoje vreme
+// (kašnjenje = trenutak iskakanja). HTML se ne menja tokom runde, pa ga osvežavanje ne prekida.
+const tvGrid = (g) => `
+  <div class="mole-tv" data-key="mole-r${g.round}">
+    <div class="mole-frenzy" style="animation-delay:${FRENZY_AT}ms">⭐ ${L('ZLATNA GROZNICA!', 'GOLDEN FRENZY!')} ⭐</div>
+    <div class="mole-grid tv">${Array.from({ length: HOLES }, (_, h) => `<div class="mole-hole">${g.schedule.filter((e) => e[1] === h)
+      .map((e) => `<span class="pop ${e[2]}" style="animation-delay:${e[0]}ms; animation-duration:${e[3]}ms">${KINDS[e[2]].emoji}</span>`).join('')}</div>`).join('')}</div>
+    <div class="mole-time tv"><div style="animation-duration:${ROUND_MS}ms"></div></div>
+  </div>`;
 
 const grid = () => `
   <div class="mole-grid">${Array.from({ length: HOLES }, (_, h) => `<button class="mole-hole" data-hole="${h}"><span></span></button>`).join('')}</div>
@@ -140,12 +153,12 @@ export function renderHost(ctx) {
   if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde po ${ROUND_MS / 1000} s · sve brže · pazi na 💣`, `${g.rounds} rounds of ${ROUND_MS / 1000} s · getting faster · watch out for 💣`));
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
   const rows = [...g.ids].sort((a, b) => g.scores[b] - g.scores[a]);
-  const board = `<ol class="results">${rows.map((id, i) => `
+  const board = `<ol ${g.step === 'result' ? resultsAttrs(rows.length) : 'class="results"'}>${rows.map((id, i) => `
     <li class="result-row" style="--i:${i}"><span class="place">${i + 1}</span><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span class="ms">${L('zbir', 'tally')} ${g.scores[id]}</span><span class="pts ${g.step === 'result' && g.gained?.[id] ? 'plus' : ''}">${g.step === 'result' ? `+${g.gained?.[id] ?? 0}` : ''}</span></li>`).join('')}</ol>`;
   return `
     <section class="draw-live mole-live">
       <div class="draw-side">${label}<h2>${g.step === 'run' ? L('🔨 Udri krticu!', '🔨 Whack the mole!') : L('🔨 Rezultat runde', '🔨 Round results')}</h2>${board}</div>
-      ${g.step === 'run' ? `<div class="mole-board">${grid()}</div>` : ''}
+      ${g.step === 'run' ? `<div class="mole-board">${tvGrid(g)}</div>` : ''}
     </section>`;
 }
 
@@ -159,9 +172,15 @@ function startPhoneLoop(pc) {
   const frame = () => {
     const g = pc.state?.game;
     if (!g || g.id !== 'mole' || g.step !== 'run') { pc.local.loop = false; return; }
-    paintHoles(g.schedule, performance.now() - pc.local.startAt, pc.local.hit);
+    const t = performance.now() - pc.local.startAt;
+    paintHoles(g.schedule, t, pc.local.hit);
     const score = document.getElementById('mole-score');
     if (score) score.textContent = pc.local.score;
+    const phone = document.querySelector('.mole-phone');
+    if (phone && phone.classList.contains('frenzy') !== t >= FRENZY_AT) {
+      phone.classList.toggle('frenzy', t >= FRENZY_AT);
+      if (t >= FRENZY_AT) navigator.vibrate?.(60);
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -180,6 +199,7 @@ export function renderPlayer(pc) {
     requestAnimationFrame(() => { local.startAt = performance.now(); });
   }
   if (g.step === 'result') {
+    if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You\'re in from the next round')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
     const pts = g.gained?.[id] ?? 0;
     const rank = [...g.ids].sort((a, b) => g.scores[b] - g.scores[a]).indexOf(id) + 1;
     return `
@@ -190,10 +210,12 @@ export function renderPlayer(pc) {
         <p class="pts-big">+${pts}</p>
       </section>`;
   }
-  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You\'re in from the next round')}</h2></section>`;
+  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You\'re in from the next round')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   startPhoneLoop(pc);
+  const frenzy = performance.now() - local.startAt >= FRENZY_AT;
   return `
-    <section class="tap-zone mole-phone">
+    <section class="tap-zone mole-phone ${frenzy ? 'frenzy' : ''}">
+      <div class="mole-frenzy-phone">⭐ ${L('ZLATNA GROZNICA!', 'GOLDEN FRENZY!')} ⭐</div>
       <div class="mole-head"><span class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</span><b>${L('Zbir', 'Tally')}: <span id="mole-score">${local.score}</span></b></div>
       ${grid()}
     </section>`;

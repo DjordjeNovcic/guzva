@@ -1,10 +1,12 @@
 // 🍾 Šampanjac
 // Svi mućkaju telefon što jače mogu. Svakom na tabli raste pritisak u boci — kome prvom
 // izleti čep, pobeđuje rundu. Tri runde, svaka traži malo više mućkanja.
-// Mućkanje broji sam telefon (senzor pokreta); bez senzora se tapka po ekranu.
+// Mućkanje broji sam telefon (senzor pokreta); bez senzora se tapka po ekranu (📳/👆 na TV-u).
+// Pobednik runde: najkraće vreme do čepa koje izmeri SAM telefon. Kad prvi javi čep, glavni
+// ekran čeka još GRACE ms na ostale javke (da sporija mreža ne odluči).
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone, startTimer, stopTimer, timerHost } from './common.js';
+import { P, intro, introPhone, reactBar, startTimer, stopTimer, timerHost } from './common.js';
 import { fakeShake, handlePerm, listenMotion, motion, onMotion, permButton, sensorNote } from './motion.js';
 
 export const meta = {
@@ -25,6 +27,8 @@ const SHAKE_MS = 14000;
 const GOALS = [45, 60, 80]; // koliko mućkova treba za čep, po rundama
 const POINTS = [3, 2, 1];
 const MAX_PER_MSG = 14; // zaštita od „čudnih“ skokova
+const GRACE = 300;      // ms posle prvog čepa — čekamo javke sa sporijih telefona
+const TRUST = 1000;     // vreme sa telefona sme da bude najviše toliko bolje od onoga što vidi glavni ekran
 
 let flush = null;
 
@@ -38,8 +42,9 @@ function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   g.ids = ctx.activePlayers().map((p) => p.id);
-  Object.assign(g, { step: 'shake', goal: GOALS[g.round - 1] ?? 80, n: {}, winner: null, result: null });
+  Object.assign(g, { step: 'shake', goal: GOALS[g.round - 1] ?? 80, n: {}, winner: null, result: null, closing: false, _times: {} });
   startTimer(ctx, g, SHAKE_MS);
+  g._startedAt = performance.now();
   ctx.sound('go');
   ctx.broadcast();
   ctx.after(SHAKE_MS, () => finishRound(ctx, g.round));
@@ -51,7 +56,17 @@ export function onMessage(ctx, from, type, payload) {
   const prev = g.n[from] ?? 0;
   const n = Math.max(prev, Math.min(prev + MAX_PER_MSG, Number(payload.n) || 0));
   g.n[from] = n;
-  if (n >= g.goal) { g.winner = from; return finishRound(ctx, g.round); }
+  if (n >= g.goal && g._times[from] == null) {
+    // Vreme do čepa sa telefona (bez kašnjenja mreže), ali ne „bolje“ od TRUST u odnosu na glavni ekran.
+    const hostMs = performance.now() - g._startedAt;
+    const phoneMs = Math.max(0, Number(payload.ms) || hostMs);
+    g._times[from] = Math.min(hostMs, Math.max(phoneMs, hostMs - TRUST));
+    if (!g.closing) {
+      g.closing = true;
+      const round = g.round;
+      setTimeout(() => { if (ctx.state.game === g && ctx.state.phase === 'game') finishRound(ctx, round); }, GRACE); // pravo vreme
+    }
+  }
   // Tabla se osvežava najviše ~6 puta u sekundi.
   flush ??= setTimeout(() => { flush = null; if (ctx.state.game === g && g.step === 'shake') ctx.broadcast(); }, 160);
   return undefined;
@@ -62,17 +77,21 @@ function finishRound(ctx, round) {
   if (g.round !== round || g.step !== 'shake') return;
   ctx.clearTimers();
   stopTimer(g);
-  const ranked = [...g.ids].sort((a, b) => (g.n[b] ?? 0) - (g.n[a] ?? 0));
+  // Ko je stigao do čepa — po vremenu sa telefona; ostali po tome koliko su namućkali.
+  const t = (id) => g._times[id] ?? Infinity;
+  const ranked = [...g.ids].sort((a, b) => t(a) - t(b) || (g.n[b] ?? 0) - (g.n[a] ?? 0));
+  g.winner = Number.isFinite(t(ranked[0])) ? ranked[0] : null;
+  const same = (a, b) => t(a) === t(b) && (g.n[a] ?? 0) === (g.n[b] ?? 0);
   const gained = {};
   let place = 0;
   ranked.forEach((id, i) => {
-    if (i > 0 && (g.n[id] ?? 0) !== (g.n[ranked[i - 1]] ?? 0)) place = i;
+    if (i > 0 && !same(id, ranked[i - 1])) place = i;
     const pts = (g.n[id] ?? 0) > 0 ? POINTS[place] ?? 0 : 0;
     gained[id] = pts;
     const p = ctx.player(id);
     if (p) p.score += pts;
   });
-  g.result = { ranked, gained };
+  g.result = { ranked, gained, times: Object.fromEntries(Object.entries(g._times).map(([id, ms]) => [id, Math.round(ms)])) };
   g.step = 'pop';
   ctx.sound(g.winner ? 'bang' : 'end');
   ctx.broadcast();
@@ -93,8 +112,8 @@ export function renderHost(ctx) {
       <div class="fizz-bottle ${popped ? 'popped' : ''}" data-key="${id}">
         <span class="fizz-cork">${popped ? '💥' : ''}</span>
         <div class="fizz-glass"><i style="height:${pct(g, id)}%"></i><span>🍾</span></div>
-        <b>${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}</b>
-        ${g.step === 'pop' ? `<span class="pts ${g.result.gained[id] ? 'plus' : ''}">+${g.result.gained[id]}</span>` : `<small>${pct(g, id)}%</small>`}
+        <b>${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} <span class="fizz-how" title="${P(players, id)?.sensor === 'ok' ? L('mućka', 'shakes') : L('tapka', 'taps')}">${P(players, id)?.sensor === 'ok' ? '📳' : '👆'}</span></b>
+        ${g.step === 'pop' ? `<span class="pts ${g.result.gained[id] ? 'plus' : ''}">+${g.result.gained[id]}</span>${g.result.times?.[id] != null ? `<small>${L((g.result.times[id] / 1000).toFixed(2).replace('.', ','), (g.result.times[id] / 1000).toFixed(2))} s</small>` : ''}` : `<small>${pct(g, id)}%</small>`}
       </div>`;
   }).join('');
   const w = P(players, g.winner);
@@ -124,9 +143,11 @@ function wire() {
     const num = document.getElementById('fizz-n');
     if (num) num.textContent = `${Math.min(100, Math.round((local.n / g.goal) * 100))}%`;
     const now = performance.now();
-    if (now - (local.sentAt ?? 0) > 220 || local.n >= g.goal) {
+    if (local.n >= g.goal && local.doneMs == null) local.doneMs = Math.round(now - local.startAt); // vreme do čepa meri telefon
+    if (now - (local.sentAt ?? 0) > 220 || (local.n >= g.goal && !local.doneSent)) {
       local.sentAt = now;
-      pc.send('fizz', { nonce: g.nonce, round: g.round, n: local.n });
+      if (local.n >= g.goal) local.doneSent = true;
+      pc.send('fizz', { nonce: g.nonce, round: g.round, n: local.n, ms: local.doneMs });
     }
   });
 }
@@ -141,9 +162,9 @@ export function renderPlayer(pc) {
     return introPhone(meta, L('Drži telefon čvrsto i mućkaj kao šejker!', 'Grip your phone and shake it like a cocktail shaker!'))
       .replace('</section>', `${permButton()}${sensorNote()}</section>`);
   }
-  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', "You're in from the next round")}</h2></section>`;
+  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', "You're in from the next round")}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   const key = `${g.nonce}:${g.round}`;
-  if (local.key !== key) { local.key = key; local.n = 0; local.sentAt = 0; }
+  if (local.key !== key) { local.key = key; local.n = 0; local.sentAt = 0; local.doneMs = null; local.doneSent = false; local.startAt = performance.now(); }
   if (g.step === 'pop') {
     const me = g.winner === id;
     const pts = g.result.gained[id] ?? 0;
@@ -162,11 +183,13 @@ export function renderPlayer(pc) {
       <div class="fizz-glass big"><i id="fizz-fill" style="height:${p}%"></i><span>🍾</span></div>
       <p class="pts-big" id="fizz-n">${p}%</p>
       ${motion.ok ? '' : `<p class="muted small">${L('Tapkaj po ekranu!', 'Tap the screen!')}</p>`}
+      ${permButton()}
     </section>`;
 }
 
-export function playerTap(pc) {
+export function playerTap(pc, event) {
   const g = pc.state.game;
+  if (event?.target?.closest?.('[data-motion="perm"]')) return;
   if (g?.step === 'shake' && !motion.ok) { cur = pc; fakeShake(); }
 }
 

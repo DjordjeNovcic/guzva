@@ -79,7 +79,17 @@ export function listenMotion() {
 }
 
 // Zamena bez senzora: igra javi da je igrač „mućnuo“ (tap).
-export const fakeShake = (strength = 12) => { motion.lastMoveAt = performance.now(); emit('shake', strength); emit('jerk', strength); };
+// Najviše ~7 tapova u sekundi — inače bi tapkanje sa dva palca bilo lakše od pravog mućkanja.
+let lastFake = 0;
+export const FAKE_GAP = 140;
+export const fakeShake = (strength = 12) => {
+  const now = performance.now();
+  if (now - lastFake < FAKE_GAP) return;
+  lastFake = now;
+  motion.lastMoveAt = now;
+  emit('shake', strength);
+  emit('jerk', strength);
+};
 
 // iPhone traži dozvolu, i to baš tokom dodira (pointerup).
 export const needsPerm = () => motion.needsPermission && !motion.granted;

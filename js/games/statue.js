@@ -3,9 +3,12 @@
 // TV za to vreme izdaje zadatke („stani na jednu nogu“, „zatvori oči“…), a oni koji su
 // ispali smeju da zasmejavaju ostale. Ko prospe svu vodu — ispada. Poslednji je Statua.
 //
-// Senzor: devicemotion (promena ubrzanja + rotacija). Bez senzora: drži prst mirno na tački.
+// Senzor: devicemotion (promena ubrzanja + rotacija). Telefon bez senzora ovu igru samo gleda.
+// Telefon spušten na sto je „previše miran“ (ruka uvek malo drhti) — tada piše „Podigni telefon!“
+// i voda počne da curi. Telefon koji prestane da se javlja (zaključan, u pozadini) — prosuo je.
 import { esc, shuffle } from '../ui.js';
 import { L, byLang } from '../i18n.js';
+import { reactBar, resultsAttrs, revealSound } from './common.js';
 
 export const meta = {
   id: 'statue',
@@ -19,7 +22,11 @@ export const meta = {
 
 const ROUNDS = 3;
 const MAX_ROUND = 45000; // ms
-const SURVIVOR_BONUS = 2;
+// Poeni po rundi: ko izdrži do kraja +3; ispali: +1 za svakog koga je nadživeo, najviše +2.
+const SURVIVOR_PTS = 3;
+const OUTLAST_MAX = 2;
+const SILENT_MS = 3500; // telefon koji se toliko ne javi (zaključan, u pozadini) — prosuo je
+const SKIP_MS = 5000;
 const COMMANDS = () => byLang({
   sr: [
     'Podigni jednu nogu 🦩',
@@ -68,23 +75,40 @@ export function start(ctx) {
     levels: {},
     out: [],
     command: null,
+    splash: null,
     result: null,
+    _seen: {},
   };
   ctx.broadcast();
   ctx.after(8000, () => nextRound(ctx));
 }
 
+const withSensor = (ctx) => ctx.activePlayers().filter((p) => p.sensor === 'ok');
+
 function nextRound(ctx) {
   const g = ctx.state.game;
+  // Bez bar dva telefona sa senzorima Statua nema smisla — preskačemo je (ili završavamo).
+  if (withSensor(ctx).length < 2) {
+    if (g.round > 0) return ctx.finish();
+    g.step = 'skip';
+    g.sensorCount = withSensor(ctx).length;
+    ctx.sound('out');
+    ctx.broadcast();
+    ctx.after(SKIP_MS, () => (ctx.skip ? ctx.skip() : ctx.finish()));
+    return undefined;
+  }
   g.round += 1;
   g.ids = ctx.activePlayers().map((p) => p.id);
   g.levels = Object.fromEntries(g.ids.map((id) => [id, 100]));
   g.out = [];
+  g.why = {};
   g.command = null;
+  g.splash = null;
   g.result = null;
   g.step = 'ready';
   ctx.broadcast();
   ctx.after(4000, () => live(ctx, g.round));
+  return undefined;
 }
 
 function live(ctx, round) {
@@ -93,6 +117,8 @@ function live(ctx, round) {
   g.step = 'live';
   g.startedAt = performance.now();
   g.maxMs = MAX_ROUND;
+  const now = performance.now();
+  g._seen = Object.fromEntries(g.ids.map((id) => [id, now]));
   ctx.sound('go');
   ctx.broadcast();
 
@@ -110,6 +136,21 @@ function live(ctx, round) {
   });
   // Vreme rundi je stvarno (fizički izazov), ne skraćujemo ga u ubrzanom režimu.
   ctx.after(MAX_ROUND / ctx.speed, () => finishRound(ctx, round));
+  watch(ctx, round);
+}
+
+// Ko se ne javlja (telefon zaključan / u pozadini / otišao) — prosuo je.
+function watch(ctx, round) {
+  const g = ctx.state.game;
+  if (!g || g.id !== 'statue' || g.round !== round || g.step !== 'live') return;
+  const now = performance.now();
+  for (const id of g.ids) {
+    if (g.out.includes(id)) continue;
+    const gone = !ctx.player(id)?.connected;
+    if (gone || now - (g._seen[id] ?? now) > SILENT_MS) spill(ctx, id, 'gone');
+    if (g.step !== 'live') return;
+  }
+  ctx.after(500 / ctx.speed, () => watch(ctx, round));
 }
 
 let flushTimer = null;
@@ -118,48 +159,54 @@ function flushSoon(ctx) {
   flushTimer = setTimeout(() => { flushTimer = null; ctx.broadcast(); }, 350);
 }
 
+const standingIds = (ctx, g) => g.ids.filter((id) => !g.out.includes(id) && ctx.player(id)?.connected);
+
+function spill(ctx, id, why = 'spill') {
+  const g = ctx.state.game;
+  if (g.out.includes(id)) return;
+  g.levels[id] = 0;
+  g.out.push(id);
+  g.why[id] = why;
+  g.splash = { id, seq: g.out.length, why };
+  ctx.sound('out');
+  ctx.broadcast();
+  // Kratka pauza da poslednji „oseti“ pobedu.
+  if (standingIds(ctx, g).length <= 1) ctx.after(1600, () => finishRound(ctx, g.round));
+}
+
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || g.step !== 'live' || payload.nonce !== g.nonce || payload.round !== g.round) return;
+  if (!g || g.step !== 'live' || payload?.nonce !== g.nonce || payload.round !== g.round) return;
   if (!g.ids.includes(from) || g.out.includes(from)) return;
+  g._seen[from] = performance.now();
 
   if (type === 'nosensor') {
     g.ids = g.ids.filter((id) => id !== from);
     delete g.levels[from];
-    const standing = g.ids.filter((id) => !g.out.includes(id) && ctx.player(id)?.connected);
     ctx.broadcast();
-    if (g.ids.length >= 2 && standing.length <= 1) ctx.after(1200, () => finishRound(ctx, g.round));
+    if (g.ids.length >= 2 && standingIds(ctx, g).length <= 1) ctx.after(1200, () => finishRound(ctx, g.round));
     return;
   }
   if (type === 'lvl') {
-    g.levels[from] = Math.max(0, Math.min(100, Math.round(Number(payload.level) || 0)));
-    flushSoon(ctx);
+    const level = Math.max(0, Math.min(100, Math.round(Number(payload.level) || 0)));
+    if (level !== g.levels[from]) { g.levels[from] = level; flushSoon(ctx); }
     return;
   }
-  if (type === 'spill') {
-    g.levels[from] = 0;
-    g.out.push(from);
-    ctx.sound('out');
-    const standing = g.ids.filter((id) => !g.out.includes(id) && ctx.player(id)?.connected);
-    if (standing.length <= 1) {
-      ctx.broadcast();
-      // Kratka pauza da poslednji „oseti“ pobedu.
-      ctx.after(1200, () => finishRound(ctx, g.round));
-    } else ctx.broadcast();
-  }
+  if (type === 'spill') spill(ctx, from);
 }
 
 function finishRound(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round || g.step !== 'live') return;
   ctx.clearTimers();
-  const n = g.ids.length;
+  // Ko je otišao (nije povezan) ne dobija poene za preživljavanje.
+  for (const id of g.ids) if (!g.out.includes(id) && !ctx.player(id)?.connected) { g.out.push(id); g.why[id] = 'gone'; }
   const standing = g.ids.filter((id) => !g.out.includes(id));
 
-  // Poeni: koliko si igrača „nadživeo/la“. Ko je izdržao do kraja: + bonus.
+  // Poeni: izdržao do kraja +3; ispali: +1 za svakog koga je nadživeo (najviše +2).
   const rows = [
-    ...standing.map((id) => ({ id, survived: true, pts: n - standing.length + SURVIVOR_BONUS })),
-    ...[...g.out].reverse().map((id) => ({ id, pts: g.out.indexOf(id) })),
+    ...standing.map((id) => ({ id, survived: true, pts: SURVIVOR_PTS })),
+    ...[...g.out].reverse().map((id) => ({ id, why: g.why[id], pts: Math.min(OUTLAST_MAX, g.out.indexOf(id)) })),
   ];
   for (const r of rows) {
     const p = ctx.player(r.id);
@@ -168,9 +215,10 @@ function finishRound(ctx, round) {
   g.result = rows;
   g.step = 'result';
   g.command = null;
-  ctx.sound('end');
+  g.splash = null;
   ctx.broadcast();
-  ctx.after(6500, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
+  revealSound(ctx, rows.length);
+  ctx.after(5500 + rows.length * 380, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
 function cup(level, big = false) {
@@ -194,6 +242,16 @@ export function renderHost(ctx) {
       </section>`;
   }
 
+  if (g.step === 'skip') {
+    return `
+      <section class="game-intro statue-skip">
+        <div class="huge">🗿</div>
+        <h1>${L('Statua se preskače 😢', 'Skipping Statue 😢')}</h1>
+        <p class="rules">${L(`Statua traži senzore pokreta na bar dva telefona — imamo ${g.sensorCount}.`, `Statue needs motion sensors on at least two phones — we have ${g.sensorCount}.`)}</p>
+        <p class="muted">${L('Na iPhone-u stisni „Uključi senzore“ sledeći put. Idemo dalje! ⏭', 'On iPhone, tap “Turn on motion sensors” next time. Moving on! ⏭')}</p>
+      </section>`;
+  }
+
   const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
 
   if (g.step === 'ready') {
@@ -209,12 +267,14 @@ export function renderHost(ctx) {
   if (g.step === 'result') {
     const rows = g.result.map((r, i) => {
       const p = ctx.player(r.id);
+      const what = r.survived ? L('🗿 izdržao/la do kraja', '🗿 lasted to the end')
+        : r.why === 'gone' ? L('📵 nestao/la', '📵 vanished') : L('💦 prosuo/la', '💦 spilled');
       return `
-        <li class="result-row" style="--i:${i}">
+        <li class="result-row ${r.survived ? '' : 'is-out'}" style="--i:${i}">
           <span class="place">${i + 1}</span>
           <span class="avatar">${p?.avatar ?? '❔'}</span>
           <span class="name">${esc(p?.name ?? '?')}</span>
-          <span class="${r.survived ? 'ms' : 'bad'}">${r.survived ? L('🗿 izdržao/la do kraja', '🗿 lasted to the end') : L('💦 prosuo/la', '💦 spilled')}</span>
+          <span class="${r.survived ? 'ms' : 'bad'}">${what}</span>
           <span class="pts ${r.pts > 0 ? 'plus' : ''}">+${r.pts}</span>
         </li>`;
     }).join('');
@@ -223,7 +283,7 @@ export function renderHost(ctx) {
       <section class="game-result">
         ${label}
         <h1 class="pop-title">${statues.length === 1 ? L(`🗿 Statua runde: ${statues[0]?.avatar} <b>${esc(statues[0]?.name ?? '')}</b>`, `🗿 Statue of the round: ${statues[0]?.avatar} <b>${esc(statues[0]?.name ?? '')}</b>`) : statues.length ? L(`🗿 Izdržali: <b>${statues.length}</b>`, `🗿 Still standing: <b>${statues.length}</b>`) : L('Svi su prosuli 💦', 'Everyone spilled 💦')}</h1>
-        <ol class="results">${rows}</ol>
+        <ol ${resultsAttrs(g.result.length)}>${rows}</ol>
       </section>`;
   }
 
@@ -235,9 +295,18 @@ export function renderHost(ctx) {
         ${cup(out ? 0 : g.levels[id] ?? 100)}
         <span class="avatar">${p?.avatar ?? '❔'}</span>
         <span class="name">${esc(p?.name ?? '?')}</span>
-        ${out ? `<span class="bad">💦 ${L(`${g.out.indexOf(id) + 1}. ispao/la`, `out #${g.out.indexOf(id) + 1}`)}</span>` : ''}
+        ${out ? `<span class="bad">${g.why?.[id] === 'gone' ? '📵' : '💦'} ${L(`${g.out.indexOf(id) + 1}. ispao/la`, `out #${g.out.indexOf(id) + 1}`)}</span>` : ''}
       </div>`;
   }).join('');
+  // Svako prosipanje: veliki 💦 natpis preko ekrana (jednom, za svako novo prosipanje).
+  const sp = g.splash;
+  const who = sp && ctx.player(sp.id);
+  const splash = sp ? `
+      <div class="statue-splash" data-seq="${sp.seq}">
+        <span class="drops">${sp.why === 'gone' ? '📵' : '💦'}</span>
+        <b>${who?.avatar ?? ''} ${esc(who?.name ?? '?')}</b>
+        <span>${sp.why === 'gone' ? L('je nestao/la — prosuto!', 'vanished — spilled!') : L('je prosuo/la!', 'spilled it!')}</span>
+      </div>` : '';
 
   return `
     <section class="statue-live">
@@ -245,6 +314,7 @@ export function renderHost(ctx) {
       <div class="command ${g.command ? 'show' : ''}" ${g.command ? `data-seq="${g.command.seq}"` : ''}>${g.command ? esc(g.command.text) : L('Ni mrd… 🤫', 'Freeze… 🤫')}</div>
       ${g.out.length ? `<p class="muted">${L('Ko je ispao: zasmejavaj ostale! 🤡', 'If you’re out: make the others laugh! 🤡')}</p>` : ''}
       <div class="statue-grid">${cards}</div>
+      ${splash}
     </section>`;
 }
 
@@ -263,6 +333,13 @@ const TILT_RATE = 1.6;
 const JOLT_FREE = 0.6;   // m/s² trzaja koji se ne računa
 const JOLT_RATE = 12;
 const GRACE = 1200;      // ms na početku runde kad se ne računa
+// „Previše mirno“: ruka uvek malo drhti; telefon na stolu ne. (Pragovi su procena — proveriti na pravom telefonu.)
+const STILL_GYRO = 0.25; // °/s (prosek)
+const STILL_ACC = 0.03;  // m/s² promene između dva očitavanja (prosek)
+const STILL_WARN = 2500; // ms mirovanja → „Podigni telefon!“
+const STILL_DRAIN = 4000; // ms mirovanja → voda curi
+const STILL_RATE = 22;   // % u sekundi dok curi
+const HEARTBEAT = 900;   // ms — javljamo se glavnom ekranu bar ovoliko često
 
 function listen() {
   if (motion.listening || typeof window === 'undefined') return;
@@ -287,21 +364,42 @@ function listen() {
       : { x: a.x - motion.grav.x, y: a.y - motion.grav.y, z: a.z - motion.grav.z };
     const jolt = Math.hypot(lin.x ?? 0, lin.y ?? 0, lin.z ?? 0);
     // Žiroskop: koliko brzo se telefon okreće (°/s).
-    const r = event.rotationRate ?? {};
-    const gyro = Math.hypot(r.alpha ?? 0, r.beta ?? 0, r.gamma ?? 0);
+    const r = event.rotationRate;
+    const hasGyro = r?.alpha != null || r?.beta != null;
+    const gyro = Math.hypot(r?.alpha ?? 0, r?.beta ?? 0, r?.gamma ?? 0);
     const tilt = motion.base ? angle(motion.grav, motion.base) : 0;
     motion.tilt = tilt;
+    // Drhtanje ruke: prosek okretanja i promene ubrzanja između dva očitavanja.
+    const prev = motion.prevA ?? a;
+    const dAcc = Math.hypot(a.x - prev.x, a.y - prev.y, a.z - prev.z);
+    motion.prevA = { x: a.x, y: a.y, z: a.z };
+    motion.gyroAvg = (motion.gyroAvg ?? 1) * 0.92 + gyro * 0.08;
+    motion.accAvg = (motion.accAvg ?? 1) * 0.92 + dAcc * 0.08;
+    const still = (!hasGyro || motion.gyroAvg < STILL_GYRO) && motion.accAvg < STILL_ACC;
 
     if (!activePc) return;
     const pc = activePc;
     // Tokom početnog predaha samo pamtimo kako je telefon „mirno“ postavljen.
     if (playing(pc) && performance.now() - pc.local.liveAt < GRACE) motion.base = { ...motion.grav };
     paintLevel();
-    const amount = Math.max(0, gyro - GYRO_FREE) * GYRO_RATE
+    let amount = Math.max(0, gyro - GYRO_FREE) * GYRO_RATE
       + Math.max(0, tilt - TILT_FREE) * TILT_RATE
       + Math.max(0, jolt - JOLT_FREE) * JOLT_RATE;
+    amount += tooStill(pc, still, now);
     drain(pc, amount * dt);
   });
+}
+
+// Telefon na stolu: posle 2,5 s „Podigni telefon!“, posle 4 s voda curi.
+function tooStill(pc, still, now) {
+  const { local } = pc;
+  if (!playing(pc) || now - local.liveAt < GRACE) { local.stillSince = null; return 0; }
+  if (!still) local.stillSince = null;
+  else local.stillSince ??= now;
+  const quiet = local.stillSince == null ? 0 : now - local.stillSince;
+  const warn = quiet > STILL_WARN;
+  if (warn !== !!local.stillWarn) { local.stillWarn = warn; pc.render(); }
+  return quiet > STILL_DRAIN ? STILL_RATE : 0;
 }
 
 function angle(u, v) {
@@ -329,26 +427,28 @@ function askPermission(pc) {
 
 function playing(pc) {
   const g = pc.state?.game;
-  return g && g.id === 'statue' && g.step === 'live' && g.ids.includes(pc.id) && !g.out.includes(pc.id) && !pc.local.spilled;
+  return g && g.id === 'statue' && g.step === 'live' && g.ids.includes(pc.id) && !g.out.includes(pc.id) && !pc.local.spilled && pc.local.liveAt != null;
 }
 
 function drain(pc, amount) {
-  if (!playing(pc) || amount <= 0) return;
+  if (!playing(pc)) return;
   const { local } = pc;
-  if (performance.now() - local.liveAt < GRACE) return;
-  local.level = Math.max(0, local.level - amount);
-  paint(pc);
   const g = pc.state.game;
-  if (local.level <= 0) {
-    local.spilled = true;
-    navigator.vibrate?.([200, 80, 200]);
-    pc.send('spill', { nonce: g.nonce, round: g.round });
-    pc.render();
-    return;
-  }
-  // Javljamo nivo glavnom ekranu (ne prečesto).
   const now = performance.now();
-  if (now - (local.sentAt ?? 0) > 300 && Math.abs(local.level - (local.sentLevel ?? 100)) >= 3) {
+  if (amount > 0 && now - local.liveAt >= GRACE) {
+    local.level = Math.max(0, local.level - amount);
+    paint(pc);
+    if (local.level <= 0) {
+      local.spilled = true;
+      navigator.vibrate?.([200, 80, 200]);
+      pc.send('spill', { nonce: g.nonce, round: g.round });
+      pc.render();
+      return;
+    }
+  }
+  // Javljamo nivo glavnom ekranu (ne prečesto) — i kad se ne menja, da zna da smo tu.
+  const changed = Math.abs(local.level - (local.sentLevel ?? 100)) >= 3;
+  if ((changed && now - (local.sentAt ?? 0) > 300) || now - (local.sentAt ?? 0) > HEARTBEAT) {
     local.sentAt = now;
     local.sentLevel = local.level;
     pc.send('lvl', { nonce: g.nonce, round: g.round, level: local.level });
@@ -377,6 +477,8 @@ const noSensorText = () => (motion.needsPermission && !motion.granted
   ? `<button class="btn primary big" data-statue="perm">🔓 ${L('Uključi senzore', 'Turn on motion sensors')}</button><p class="muted small">${L('Na računaru Statua ne radi — tad samo gledaš 🍿', 'Statue doesn’t work on a computer — there you just watch 🍿')}</p>`
   : `<p class="muted">${L('Ovaj uređaj nema senzore pokreta — Statuu igraš samo sa telefona. Ovu igru gledaš 🍿', 'This device has no motion sensors — Statue is phone-only. You’re watching this one 🍿')}</p>`);
 
+const cheer = () => reactBar(L('Zasmejavaj ih:', 'Make them laugh:'));
+
 export function renderPlayer(pc) {
   listen();
   activePc = pc;
@@ -390,6 +492,8 @@ export function renderPlayer(pc) {
     local.spilled = false;
     local.liveAt = null;
     local.sentLevel = 100;
+    local.stillSince = null;
+    local.stillWarn = false;
     motion.base = null;
   }
 
@@ -399,7 +503,16 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        ${motion.ok ? `<p class="muted">${L('Senzori rade ✅ Drži telefon ispred sebe.', 'Sensors working ✅ Hold your phone out in front of you.')}</p>` : noSensorText()}
+        ${motion.ok ? `<p class="muted">${L('Senzori rade ✅ Drži telefon ispred sebe — u ruci, ne na stolu!', 'Sensors working ✅ Hold your phone out in front of you — in your hand, not on a table!')}</p>` : noSensorText()}
+      </section>`;
+  }
+
+  if (g.step === 'skip') {
+    return `
+      <section class="tap-zone intro">
+        <div class="huge">🗿</div>
+        <h2>${L('Statua se preskače 😢', 'Skipping Statue 😢')}</h2>
+        <p class="muted">${L('Premalo telefona sa senzorima pokreta. Idemo dalje!', 'Not enough phones with motion sensors. Moving on!')}</p>
       </section>`;
   }
 
@@ -415,15 +528,17 @@ export function renderPlayer(pc) {
   }
 
   if (!g.ids.includes(id)) {
-    return `<section class="tap-zone intro"><div class="huge">🤡</div><h2>${L('Zasmejavaj ostale!', 'Make the others laugh!')}</h2>${motion.ok ? `<p class="muted">${L('Igraš od sledeće runde', 'You play from next round')}</p>` : noSensorText()}</section>`;
+    return `<section class="tap-zone intro"><div class="huge">🤡</div><h2>${L('Zasmejavaj ostale!', 'Make the others laugh!')}</h2>${motion.ok ? `<p class="muted">${L('Igraš od sledeće runde', 'You play from next round')}</p>` : noSensorText()}${cheer()}</section>`;
   }
 
   if (g.out.includes(id) || local.spilled) {
+    const gone = g.why?.[id] === 'gone';
     return `
       <section class="tap-zone done out">
-        <div class="huge">💦</div>
-        <h2>${L('Prosuo/la si!', 'You spilled it!')}</h2>
+        <div class="huge">${gone ? '📵' : '💦'}</div>
+        <h2>${gone ? L('Telefon se nije javljao — prosuto!', 'Your phone went quiet — spilled!') : L('Prosuo/la si!', 'You spilled it!')}</h2>
         <p><b>${L('Sad zasmejavaj ostale 🤡', 'Now make the others laugh 🤡')}</b></p>
+        ${cheer()}
       </section>`;
   }
 
@@ -441,9 +556,10 @@ export function renderPlayer(pc) {
   if (local.liveAt == null) local.liveAt = performance.now();
   checkSensor(pc);
   return `
-    <section class="tap-zone statue-phone">
+    <section class="tap-zone statue-phone ${local.stillWarn ? 'too-still' : ''}">
       <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
-      ${g.command ? `<p class="phone-command">${esc(g.command.text)}</p>` : `<p class="phone-command">${L('Ni mrd… 🤫', 'Freeze… 🤫')}</p>`}
+      ${local.stillWarn ? `<p class="phone-command still-warn">✋ ${L('Podigni telefon! Na stolu se ne važi — voda curi!', 'Pick up your phone! No tables — it’s leaking!')}</p>`
+        : `<p class="phone-command">${g.command ? esc(g.command.text) : L('Ni mrd… 🤫', 'Freeze… 🤫')}</p>`}
       ${cup(local.level, true)}
       <div class="level"><div class="level-ring"></div><div id="bubble" class="bubble"></div></div>
       <p class="muted">${L('Mehurić u krug — drži mirno…', 'Keep the bubble in the circle — hold steady…')}</p>

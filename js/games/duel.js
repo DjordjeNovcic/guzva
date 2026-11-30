@@ -1,12 +1,16 @@
 // 🤠 Dvoboj
-// Dva revolveraša drže telefon spušten niz telo (cev ka podu). Na TV-u i zvukom stižu
-// signali — na pravi „PUC!“ podigni telefon što brže. Lažnjaci (ČEKAJ…, PIVO!…) kažnjavaju
-// nestrpljive: ko se trgne pre vremena, gubi dvoboj. Ostali se klade ko će pobediti.
+// Dva revolveraša drže telefon spušten niz telo (cev ka podu). Znake (lažne i pravi „PUC!“)
+// svira SAM telefon revolveraša čim ih dobije; TV ih pokazuje i svira ~0,7 s kasnije, da onaj
+// sa bržim internetom ne bude u prednosti. Ko se trgne pre PUC!, gubi. Ostali se klade.
 //
-// Telefon meri nagib (deviceorientation, beta < −45° = u futroli, > −25° = izvučen).
-// Uređaji bez senzora (npr. računar) ne ulaze u dvoboj — samo se klade.
+// Telefon meri nagib uzdužne ose telefona (deviceorientation beta, ili gravitacija iz motion.js):
+// u futroli = vrh telefona jasno ka podu (≤ −50°), izvučen = otprilike vodoravno ili više (≥ −10°).
+// U dvoboj ulaze samo telefoni sa senzorima; ako ih nema bar dva, igra se preskače.
 import { esc, shuffle } from '../ui.js';
 import { L, byLang } from '../i18n.js';
+import { phoneCue, reactBar } from './common.js';
+import { handlePerm, motion, permButton } from './motion.js';
+import { signalStack } from './reflex.js';
 
 export const meta = {
   id: 'duel',
@@ -39,8 +43,11 @@ const FAKES = () => byLang({
     { word: 'PIZZA!', color: 'yellow' },
   ],
 });
-const HOLSTER_BELOW = -45; // stepeni
-const DRAWN_ABOVE = -25;
+// Nagib uzdužne ose telefona (vrh telefona) u odnosu na vodoravno, u stepenima.
+const HOLSTER_BELOW = -50; // jasno ka podu
+const DRAWN_ABOVE = -10;   // otprilike vodoravno (ili više)
+const VIBRATE = 120;       // ista vibracija za lažni i pravi znak
+const SKIP_MS = 5000;
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -48,6 +55,12 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // ---------------------------------------------------------------------------
 // Glavni ekran
 // ---------------------------------------------------------------------------
+
+// Ima senzor: telefon je javio (ping žurke ili poruka ove igre).
+const hasSensor = (ctx, g, id) => ctx.player(id)?.sensor === 'ok' || !!g._sensors?.[id];
+const shooters = (ctx, g) => ctx.activePlayers().map((p) => p.id).filter((id) => hasSensor(ctx, g, id));
+// Sa 2–3 revolveraša 3 dvoboja; inače svako puca dvaput (onoliko dvoboja koliko ima revolveraša).
+const duelsFor = (n) => (n <= 3 ? 3 : n);
 
 export function start(ctx) {
   const ids = ctx.activePlayers().map((p) => p.id);
@@ -57,27 +70,25 @@ export function start(ctx) {
     step: 'intro',
     ids,
     n: 0,
-    total: ids.length <= 3 ? 3 : Math.min(ids.length, 8),
+    total: duelsFor(ids.filter((id) => ctx.player(id)?.sensor === 'ok').length || ids.length),
     count: Object.fromEntries(ids.map((id) => [id, 0])),
     last: [],
     duel: null,
     ready: {},
     signal: null,
+    lastSig: null,
     seq: 0,
     draws: {},
     bets: {},
     result: null,
+    _sensors: {},
   };
   ctx.broadcast();
   ctx.after(8000, () => nextDuel(ctx));
 }
 
 // Biramo one koji su najmanje puta igrali, i ne isti par dvaput zaredom.
-// U dvoboj ulaze samo telefoni sa senzorima (ako ih ima bar dva).
-function choosePair(ctx, g) {
-  const all = ctx.activePlayers().map((p) => p.id);
-  const withSensor = all.filter((id) => g.sensors?.[id]);
-  const active = withSensor.length >= 2 ? withSensor : all;
+function choosePair(g, active) {
   for (const id of active) g.count[id] ??= 0;
   const order = shuffle(active).sort((x, y) => g.count[x] - g.count[y]);
   const [a] = order;
@@ -87,21 +98,37 @@ function choosePair(ctx, g) {
 
 function nextDuel(ctx) {
   const g = ctx.state.game;
-  if (ctx.activePlayers().length < 2) return ctx.finish();
+  const active = shooters(ctx, g);
+  if (active.length < 2) {
+    // Nema dovoljno telefona sa senzorima — ne glumimo dvoboje u kojima niko ne može da puca.
+    if (g.n === 0 || ctx.activePlayers().length < 2) return skip(ctx);
+    return ctx.finish();
+  }
+  if (g.n === 0) g.total = duelsFor(active.length);
   g.n += 1;
-  const [a, b] = choosePair(ctx, g);
+  const [a, b] = choosePair(g, active);
   g.duel = { a, b };
   g.ids = ctx.activePlayers().map((p) => p.id);
   g.ready = { [a]: false, [b]: false };
   g.draws = {};
   g.bets = {};
   g.signal = null;
+  g.lastSig = null;
   g.result = null;
   g.step = 'pair';
   g.pairAt = performance.now();
   ctx.broadcast();
   ctx.after(2000, () => maybeStandoff(ctx));
   ctx.after(15000, () => maybeStandoff(ctx, true)); // ne čekamo zauvek
+}
+
+function skip(ctx) {
+  const g = ctx.state.game;
+  g.step = 'skip';
+  g.sensorCount = shooters(ctx, g).length;
+  ctx.sound('out');
+  ctx.broadcast();
+  ctx.after(SKIP_MS, () => (ctx.skip ? ctx.skip() : ctx.finish()));
 }
 
 function maybeStandoff(ctx, force = false) {
@@ -119,22 +146,26 @@ function maybeStandoff(ctx, force = false) {
   const fakes = Array.from({ length: roll < 0.45 ? 0 : roll < 0.9 ? 1 : 2 }, () => pick(FAKES()));
   for (const fake of fakes) {
     t += rand(900, 1800);
-    ctx.after(t, () => { setSignal(ctx, 'fake', fake); ctx.sound('fake'); });
-    t += 700;
+    ctx.after(t, () => setSignal(ctx, 'fake', fake));
+    t += 900;
     ctx.after(t, () => setSignal(ctx, 'wait'));
   }
   t += rand(900, 2400);
   ctx.after(t, () => {
     setSignal(ctx, 'go', GO());
-    ctx.sound('bang');
     ctx.after(3000, () => resolve(ctx, g.n));
   });
 }
 
+// Zvuk znaka: telefon revolveraša ga svira sam (phoneCue), TV kasni (tvLate).
 function setSignal(ctx, kind, look = {}) {
   const g = ctx.state.game;
   g.seq += 1;
   g.signal = { kind, seq: g.seq, ...look };
+  if (kind !== 'wait') {
+    g.lastSig = g.signal;
+    ctx.sound(kind === 'go' ? 'bang' : 'fake', { tvLate: true });
+  }
   ctx.broadcast();
 }
 
@@ -142,11 +173,11 @@ const isDuelist = (g, id) => g.duel && (g.duel.a === id || g.duel.b === id);
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type === 'sensor' && g && payload.nonce === g.nonce) {
-    g.sensors = { ...g.sensors, [from]: true };
+  if (type === 'tilt-ok' && g && payload?.nonce === g.nonce) {
+    g._sensors = { ...g._sensors, [from]: true };
     return;
   }
-  if (!g || payload.nonce !== g.nonce || payload.n !== g.n) return;
+  if (!g || payload?.nonce !== g.nonce || payload.n !== g.n) return;
 
   if (type === 'pose' && g.step === 'pair' && isDuelist(g, from)) {
     g.ready[from] = !!payload.holstered;
@@ -164,7 +195,7 @@ export function onMessage(ctx, from, type, payload) {
 
   if (type === 'draw' && g.step === 'standoff' && isDuelist(g, from) && !(from in g.draws)) {
     if (payload.saw !== 'go' || g.signal?.kind !== 'go') {
-      g.draws[from] = { early: payload.saw === 'fake' ? (payload.word || L('lažnjak', 'a fake')) : 'prerano' };
+      g.draws[from] = { early: payload.saw === 'fake' ? (String(payload.word || '').slice(0, 12) || L('lažnjak', 'a fake')) : 'prerano' };
       ctx.sound('out');
       resolve(ctx, g.n);
       return;
@@ -209,6 +240,7 @@ function resolve(ctx, n) {
   g.result = { winner, loser: winner ? (winner === a ? b : a) : null, reason, bettors };
   g.step = 'result';
   g.signal = null;
+  g.lastSig = null;
   ctx.sound(winner ? 'end' : 'out');
   ctx.broadcast();
   ctx.after(4500, () => (g.n < g.total ? nextDuel(ctx) : ctx.finish()));
@@ -224,7 +256,17 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${L(`${g.total} dvoboja · pobeda +${WIN} · tačna opklada +${BET}<br>Igra se pomeranjem telefona — na iPhone-u dozvoli senzore.`, `${g.total} duels · win +${WIN} · right bet +${BET}<br>You play by moving your phone — on iPhone, allow motion sensors.`)}</p>
+        <p class="muted">${L(`~${g.total} dvoboja · pobeda +${WIN} · tačna opklada +${BET}<br>Igra se pomeranjem telefona — na iPhone-u dozvoli senzore.`, `~${g.total} duels · win +${WIN} · right bet +${BET}<br>You play by moving your phone — on iPhone, allow motion sensors.`)}</p>
+      </section>`;
+  }
+
+  if (g.step === 'skip') {
+    return `
+      <section class="game-intro duel-skip">
+        <div class="huge">🌵</div>
+        <h1>${L('Nema dvoboja 😢', 'No duel today 😢')}</h1>
+        <p class="rules">${L(`Dvoboj traži senzore pokreta na bar dva telefona — imamo ${g.sensorCount}.`, `The duel needs motion sensors on at least two phones — we have ${g.sensorCount}.`)}</p>
+        <p class="muted">${L('Na iPhone-u stisni „Uključi senzore“ sledeći put. Idemo dalje! ⏭', 'On iPhone, tap “Turn on motion sensors” next time. Moving on! ⏭')}</p>
       </section>`;
   }
 
@@ -257,8 +299,9 @@ export function renderHost(ctx) {
 
   let middle = '<div class="vs">VS</div>';
   if (g.step === 'standoff') {
+    // Na TV-u znak kasni ~0,7 s (telefon revolveraša je uvek prvi).
     const s = g.signal ?? { kind: 'wait' };
-    middle = `<div class="duel-signal signal-${s.kind} color-${s.color ?? 'none'}">${s.kind === 'wait' ? '🌵' : esc(s.word)}</div>`;
+    middle = signalStack(s, g.lastSig, (x) => `<div class="duel-signal signal-${x.kind} color-${x.color ?? 'none'}">${esc(x.word)}</div>`, '<div class="duel-signal signal-wait color-none">🌵</div>');
   }
   if (g.step === 'result') {
     const r = g.result;
@@ -292,49 +335,57 @@ export function renderHost(ctx) {
 // Telefon
 // ---------------------------------------------------------------------------
 
-const sensor = { ok: false, beta: null, listening: false, needsPermission: false, granted: false };
 let activePc = null;
+let listening = false;
+
+// Nagib vrha telefona: iz deviceorientation (beta) — brzo i bez kašnjenja; ako ga nema,
+// iz gravitacije (motion.js). Oba daju isto: −90° = vrh ka podu, 0° = vodoravno, +90° = ka plafonu.
+const pitchFromBeta = (beta) => (Math.asin(Math.sin((beta * Math.PI) / 180)) * 180) / Math.PI;
+const pitchFromGravity = () => (Math.asin(Math.max(-1, Math.min(1, motion.gy / 9.81))) * 180) / Math.PI;
+let tiltSeen = false;
 
 function listen() {
-  if (sensor.listening || typeof window === 'undefined') return;
-  sensor.listening = true;
-  sensor.needsPermission = typeof window.DeviceOrientationEvent?.requestPermission === 'function';
+  if (listening || typeof window === 'undefined') return;
+  listening = true;
   window.addEventListener('deviceorientation', (event) => {
     if (event.beta == null) return;
-    const first = !sensor.ok;
-    sensor.ok = true;
-    sensor.beta = event.beta;
-    if (first && activePc) { reportSensor(activePc); activePc.render(); }
-    if (activePc) onSensorPose(activePc);
+    const first = !tiltSeen;
+    tiltSeen = true;
+    if (!activePc) return;
+    if (first) { reportSensor(activePc); activePc.render(); }
+    onPitch(activePc, pitchFromBeta(event.beta));
+  });
+  // Rezerva: telefon bez deviceorientation, ali sa gravitacijom.
+  window.addEventListener('devicemotion', () => {
+    if (!activePc || tiltSeen || !motion.gravOk) return;
+    reportSensor(activePc);
+    onPitch(activePc, pitchFromGravity());
   });
 }
+const sensorOk = () => tiltSeen || motion.ok;
 
 // Javi glavnom ekranu da ovaj telefon ima senzore (samo takvi ulaze u dvoboj).
 function reportSensor(pc) {
   const g = pc.state?.game;
-  if (!sensor.ok || !g || g.id !== 'duel' || pc.local.sensorSent === g.nonce) return;
+  if (!sensorOk() || !g || g.id !== 'duel' || pc.local.sensorSent === g.nonce) return;
   pc.local.sensorSent = g.nonce;
-  pc.send('sensor', { nonce: g.nonce, n: g.n });
+  pc.send('tilt-ok', { nonce: g.nonce, n: g.n }); // ne „sensor“ — tu poruku hvata sama žurka
 }
 
-function askPermission(pc) {
-  window.DeviceOrientationEvent.requestPermission()
-    .then((answer) => { sensor.granted = answer === 'granted'; pc.render(); })
-    .catch(() => pc.render());
+function onPitch(pc, pitch) {
+  pc.local.pitch = pitch;
+  if (pitch <= HOLSTER_BELOW) setHolstered(pc, true);
+  else if (pitch >= DRAWN_ABOVE) setHolstered(pc, false);
 }
 
-function onSensorPose(pc) {
-  const beta = sensor.beta;
-  if (beta < HOLSTER_BELOW) setHolstered(pc, true);
-  else if (beta > DRAWN_ABOVE) setHolstered(pc, false);
-}
-
-// Promena položaja revolveraša: u futroli ↔ izvučen.
+// Promena položaja revolveraša: u futroli ↔ izvučen. Izvlačenje važi samo iz futrole
+// (jasno ka podu) do otprilike vodoravno — mali trzaj zglobom nije „pucanj“.
 function setHolstered(pc, holstered) {
   const g = pc.state?.game;
   const { local, id } = pc;
   if (!g || g.id !== 'duel' || !g.duel || !isDuelist(g, id)) return;
   if (local.holstered === holstered) return;
+  const wasHolstered = local.holstered === true;
   local.holstered = holstered;
 
   if (g.step === 'pair') {
@@ -342,11 +393,12 @@ function setHolstered(pc, holstered) {
     pc.render();
     return;
   }
-  if (g.step === 'standoff' && !holstered && !local.drew) {
-    const saw = g.signal?.kind ?? 'wait';
+  if (g.step === 'standoff' && !holstered && wasHolstered && !local.drew) {
+    const sig = g.signal ?? { kind: 'wait' };
+    const saw = sig.kind === 'go' && local.goSeq === sig.seq ? 'go' : sig.kind === 'fake' ? 'fake' : 'wait';
     const payload = { nonce: g.nonce, n: g.n, saw };
     if (saw === 'go') payload.ms = Math.round(performance.now() - local.goAt);
-    if (saw === 'fake') payload.word = g.signal.word;
+    if (saw === 'fake') payload.word = sig.word;
     local.drew = saw === 'go' ? { ms: payload.ms } : { early: true };
     navigator.vibrate?.(saw === 'go' ? 30 : [200, 80, 200]);
     pc.send('draw', payload);
@@ -354,8 +406,8 @@ function setHolstered(pc, holstered) {
   }
 }
 
-const noSensorText = () => (sensor.needsPermission && !sensor.granted
-  ? `<button class="btn primary big" data-duel="perm">🔓 ${L('Uključi senzore', 'Turn on motion sensors')}</button><p class="muted small">${L('Bez senzora (npr. računar) samo se kladiš 🍿', 'Without sensors (e.g. a computer) you can only bet 🍿')}</p>`
+const noSensorText = () => (permButton()
+  ? `${permButton()}<p class="muted small">${L('Bez senzora (npr. računar) samo se kladiš 🍿', 'Without sensors (e.g. a computer) you can only bet 🍿')}</p>`
   : `<p class="muted">${L('Ovaj uređaj nema senzore pokreta — u dvoboju se samo kladiš 🍿', 'This device has no motion sensors — you can only bet in this duel 🍿')}</p>`);
 
 export function renderPlayer(pc) {
@@ -372,7 +424,16 @@ export function renderPlayer(pc) {
         <div class="huge">${meta.emoji}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
-        ${sensor.ok ? `<p class="muted">${L('Senzori rade ✅ — telefon niz telo, na PUC! ga podigni.', 'Sensors working ✅ — phone at your side, raise it on BANG!')}</p>` : noSensorText()}
+        ${sensorOk() ? `<p class="muted">${L('Senzori rade ✅ — telefon niz telo, vrh ka podu; na PUC! ga podigni do vodoravno.', 'Sensors working ✅ — phone at your side, top to the floor; on BANG! raise it to level.')}</p>` : noSensorText()}
+      </section>`;
+  }
+
+  if (g.step === 'skip') {
+    return `
+      <section class="tap-zone intro">
+        <div class="huge">🌵</div>
+        <h2>${L('Nema dvoboja 😢', 'No duel today 😢')}</h2>
+        <p class="muted">${L('Premalo telefona sa senzorima pokreta. Idemo dalje!', 'Not enough phones with motion sensors. Moving on!')}</p>
       </section>`;
   }
 
@@ -421,6 +482,7 @@ export function renderPlayer(pc) {
           <div class="huge">${on ? on.avatar : '🍿'}</div>
           <h2>${on ? L(`Tvoja opklada: ${esc(on.name)}`, `Your bet: ${esc(on.name)}`) : L('Gledaj dvoboj!', 'Watch the duel!')}</h2>
           <p class="muted">${pc.state.online ? L('Gledaj tablu gore ⬆️', 'Watch the board above ⬆️') : L('Gledaj u TV 📺', 'Watch the TV 📺')}</p>
+          ${reactBar(L('Navijaj:', 'Cheer:'))}
         </section>`;
     }
     return `
@@ -438,7 +500,7 @@ export function renderPlayer(pc) {
   }
 
   // --- revolveraš ---
-  if (sensor.beta != null && local.holstered == null) onSensorPose(pc);
+  if (local.pitch != null && local.holstered == null) onPitch(pc, local.pitch);
 
   if (local.drew) {
     return `
@@ -451,14 +513,19 @@ export function renderPlayer(pc) {
 
   if (g.step === 'standoff') {
     const s = g.signal ?? { kind: 'wait' };
-    if (s.kind === 'go' && local.goSeq !== s.seq) {
-      local.goSeq = s.seq;
-      local.goAt = performance.now();
-      navigator.vibrate?.(120);
+    if (s.kind !== 'wait' && local.cueSeq !== s.seq) {
+      // Telefon revolveraša SAM svira znak (TV kasni). Vibracija je ista i za lažnjak i za PUC!
+      local.cueSeq = s.seq;
+      phoneCue(pc, `duel:${key}:${s.seq}`, s.kind === 'go' ? 'bang' : 'fake');
+      navigator.vibrate?.(VIBRATE);
+      if (s.kind === 'go') {
+        local.goSeq = s.seq;
+        local.goAt = performance.now();
+      }
     }
     return `
-      <section class="tap-zone duel-phone standoff signal-${s.kind} color-${s.kind === 'go' ? 'red' : 'none'}" data-duel-signal="${s.kind}">
-        <div class="tap-word">${s.kind === 'go' ? goWord() : '🤫'}</div>
+      <section class="tap-zone duel-phone standoff signal-${s.kind} color-${s.kind === 'go' ? 'red' : s.kind === 'fake' ? s.color : 'none'}" data-duel-signal="${s.kind}">
+        <div class="tap-word">${s.kind === 'wait' ? '🤫' : esc(s.word)}</div>
         <p class="muted">${L('Podigni telefon na PUC!', 'Raise your phone on BANG!')}</p>
       </section>`;
   }
@@ -471,18 +538,17 @@ export function renderPlayer(pc) {
       <p class="muted">${L('Protiv', 'Versus')}: ${foe?.avatar ?? ''} <b>${esc(foe?.name ?? '?')}</b></p>
       <div class="huge">${ready ? '🔫' : '👇'}</div>
       <h2>${ready ? L('Telefon je u futroli. Ne mrdaj…', 'Phone holstered. Don’t move…') : L('Spusti telefon niz telo, ekranom ka nozi, vrh ka podu 👇', 'Hold your phone down at your side, screen to your leg, top to the floor 👇')}</h2>
-      ${ready ? `<p class="muted">${pc.state.online ? L('Slušaj telefon', 'Listen to your phone') : L('Slušaj TV', 'Listen to the TV')} 👂</p>` : sensor.ok ? '' : noSensorText()}
+      ${ready ? `<p class="muted">${L('Slušaj svoj telefon 👂 — na PUC! podigni ga do vodoravno', 'Listen to your phone 👂 — on BANG! raise it to level')}</p>` : sensorOk() ? '' : noSensorText()}
     </section>`;
 }
 
 // Pušten prst (pointerup) — dugmad; iOS dozvolu za senzore daje samo na „pravi“ dodir.
 export function playerRelease(pc, event) {
+  if (handlePerm(pc, event)) return undefined;
   const g = pc.state.game;
   const btn = event?.target?.closest?.('[data-duel]');
   if (!btn) return undefined;
-  const what = btn.dataset.duel;
-  if (what === 'perm') return askPermission(pc);
-  if (what === 'bet' && g?.duel) {
+  if (btn.dataset.duel === 'bet' && g?.duel) {
     pc.send('bet', { nonce: g.nonce, n: g.n, on: btn.dataset.v });
     g.bets = { ...g.bets, [pc.id]: btn.dataset.v }; // odmah pokaži, glavni ekran potvrđuje
     return pc.render();

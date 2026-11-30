@@ -2,9 +2,11 @@
 // Svako ima svoj krompir koji se greje. Hladiš ga mućkanjem telefona — ali potreban tempo
 // stalno raste. Ko uspori, krompir mu se usija i ispada. Poslednji koji mućka pobeđuje.
 // Tempo meri sam telefon; bez senzora se tapka po ekranu.
+// Tempo raste bez gornje granice (posle ~30 s ga ni tapkanje ni ruka ne prate), a ako vreme
+// ipak istekne — pobeđuje najhladniji krompir.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone } from './common.js';
+import { P, intro, introPhone, reactBar } from './common.js';
 import { fakeShake, handlePerm, listenMotion, motion, onMotion, permButton, sensorNote } from './motion.js';
 
 export const meta = {
@@ -22,7 +24,8 @@ export const meta = {
 
 const MAX_MS = 45000;
 const WIN_BONUS = 3;
-const needAt = (sec) => Math.min(6, 1.5 + sec / 6); // mućkova u sekundi (6 je već ozbiljno mućkanje)
+// Mućkova u sekundi: 1,5 na početku, +1 na svakih 6 s, i posle 27 s još brže (bez gornje granice).
+export const needAt = (sec) => 1.5 + sec / 6 + Math.max(0, sec - 27) ** 2 / 60;
 
 let flush = null;
 
@@ -82,8 +85,12 @@ function end(ctx) {
   const g = ctx.state.game;
   if (g.step !== 'hot') return;
   ctx.clearTimers();
-  g.winner = g.alive.length === 1 ? g.alive[0] : null;
-  if (g.winner) { const p = ctx.player(g.winner); if (p) p.score += WIN_BONUS; }
+  // Poslednji preživeli — ili, ako je vreme isteklo, najhladniji krompir (nerešeno: svi najhladniji).
+  const coolest = Math.min(...g.alive.map((id) => g.heat[id] ?? 0));
+  g.winners = g.alive.length === 1 ? [...g.alive] : g.alive.filter((id) => (g.heat[id] ?? 0) === coolest);
+  g.timeUp = g.alive.length > 1;
+  g.winner = g.winners[0] ?? null;
+  for (const id of g.winners) { const p = ctx.player(id); if (p) p.score += WIN_BONUS; }
   g.step = 'winner';
   ctx.sound('end');
   ctx.broadcast();
@@ -109,7 +116,8 @@ export function renderHost(ctx) {
     return `
       <section class="talk-live potato-live">
         <div class="huge">${w ? '🏆🥔' : '🥵'}</div>
-        <h1>${w ? `${w.avatar} ${esc(w.name)} ${L('ima najhladniji krompir!', 'has the coolest potato!')}` : L('Izdržali ste do kraja!', 'You all made it to the end!')}</h1>
+        ${g.timeUp ? `<p class="rules">⏱️ ${L('Vreme je isteklo — pobeđuje najhladniji krompir!', 'Time is up — the coolest potato wins!')}</p>` : ''}
+        <h1>${w ? `${(g.winners ?? [g.winner]).map((id) => `${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}`).join(', ')} ${L('ima najhladniji krompir!', 'has the coolest potato!')}` : L('Svi su izgoreli! 🔥', 'Everyone burned! 🔥')}</h1>
         ${w ? `<p class="rules"><span class="pts plus">+${WIN_BONUS}</span> ${L('bonus za pobedu', 'winner bonus')}</p>` : ''}
         <div class="potato-row">${g.ids.map(cell).join('')}</div>
       </section>`;
@@ -182,12 +190,12 @@ export function renderPlayer(pc) {
   }
   if (local.key !== g.nonce) { local.key = g.nonce; local.heat = 0; local.burned = false; local.sentAt = 0; stamps.length = 0; }
   if (g.step === 'winner') {
-    const me = g.winner === id;
+    const me = (g.winners ?? [g.winner]).includes(id);
     return `<section class="tap-zone result"><div class="huge">${me ? '🏆' : '🥔'}</div><h2>${me ? L('Pobeda! Najhladniji krompir!', 'You win! Coolest potato!') : L('Kraj!', 'Game over!')}</h2>${me ? `<p class="pts-big">+${WIN_BONUS}</p>` : ''}</section>`;
   }
-  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće igre', "You're in from the next game")}</h2></section>`;
+  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće igre', "You're in from the next game")}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   if (!g.alive.includes(id) || local.burned) {
-    return `<section class="tap-zone done out"><div class="huge">💥🥔</div><h2>${L('Izgoreo ti je krompir!', 'Your potato burned!')}</h2><p class="muted">${L('Gledaj ko će izdržati…', 'Watch who lasts…')}</p></section>`;
+    return `<section class="tap-zone done out"><div class="huge">💥🥔</div><h2>${L('Izgoreo ti je krompir!', 'Your potato burned!')}</h2><p class="muted">${L('Gledaj ko će izdržati…', 'Watch who lasts…')}</p>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   }
   startLoop();
   return `
@@ -198,10 +206,12 @@ export function renderPlayer(pc) {
       <div class="potato-bar big"><i id="potato-fill" style="width:${Math.round((local.heat ?? 0) * 100)}%"></i></div>
       <p class="muted">${L('Tvoj tempo / potrebno', 'Your pace / needed')}: <b id="potato-rate">0 / ${Math.ceil(g.need)}</b></p>
       ${motion.ok ? '' : `<p class="muted small">${L('Tapkaj po ekranu!', 'Tap the screen!')}</p>`}
+      ${permButton()}
     </section>`;
 }
 
-export function playerTap(pc) {
+export function playerTap(pc, event) {
+  if (event?.target?.closest?.('[data-motion="perm"]')) return;
   if (active(pc) && !motion.ok) { cur = pc; fakeShake(); }
 }
 

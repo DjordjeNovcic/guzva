@@ -1,10 +1,14 @@
 // Zajedničko za igre sa kucanjem, glasanjem i odbrojavanjem.
 import { esc } from '../ui.js';
+import { play } from '../sound.js';
 
 // Uporedi odgovore bez obzira na velika slova, kvačice i razmake (č=c, đ=dj…).
+const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'dj', е: 'e', ж: 'z', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'c', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c', џ: 'dz', ш: 's' };
+// Ćirilica → latinica (da „пица“ i „pica“ budu isti odgovor).
+export const toLatin = (text) => String(text ?? '').toLowerCase().replace(/[а-шђјљњћџ]/g, (c) => CYR[c] ?? c);
+
 export function normalize(text) {
-  return String(text ?? '')
-    .toLowerCase()
+  return toLatin(text)
     .replace(/đ/g, 'dj')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9 ]+/g, ' ')
@@ -23,10 +27,18 @@ export function stopTimer(g) {
   g.left = null;
 }
 
+// Na TV-u (i na tabli u online sobi) ekran se ne crta iznova nego „morfuje“: isti element ostaje,
+// pa traka mora da ima STALAN izgled za jedno odbrojavanje (promena animation-delay bi je ubrzala),
+// a novo odbrojavanje dobija nov element (data-key), da krene ispočetka.
+const hostBars = new Map();
 export function timerHost(g) {
   if (!g.until) return '';
-  const left = Math.max(0, g.until - performance.now());
-  return bar(g.total, left);
+  const key = `${g.nonce ?? ''}:${Math.round(g.until)}`;
+  if (!hostBars.has(key)) {
+    if (hostBars.size > 50) hostBars.clear();
+    hostBars.set(key, bar(g.total, Math.max(0, g.until - performance.now()), key));
+  }
+  return hostBars.get(key);
 }
 
 export function timerPhone(g, local) {
@@ -36,8 +48,8 @@ export function timerPhone(g, local) {
   return bar(g.total, Math.max(0, g.left - (performance.now() - local.timerAt)));
 }
 
-function bar(total, left) {
-  return `<div class="word-timer"><div style="animation-duration:${total}ms; animation-delay:${-(total - left)}ms"></div></div>`;
+function bar(total, left, key = '') {
+  return `<div class="word-timer"${key ? ` data-key="t${esc(key)}"` : ''}><div style="animation-duration:${total}ms; animation-delay:${-Math.round(total - left)}ms"></div></div>`;
 }
 
 // Polje za kucanje: vrednost se čuva u local.draft, pa preživi osvežavanje ekrana.
@@ -101,3 +113,73 @@ export function since(local, name, key) {
   if (local.fxClock[name]?.key !== key) local.fxClock[name] = { key, at: now };
   return `${Math.round(local.fxClock[name].at - now)}ms`;
 }
+
+// Skoro isti odgovori: jedna greška u kucanju, ili različit padež/množina (pljeskavica ≈ pljeskavicu ≈ pljeskavice).
+export function sameAnswer(a, b) {
+  const x = normalize(a);
+  const y = normalize(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const stem = (w) => w.split(' ').map((t) => (t.length > 4 ? t.replace(/(ama|ima|om|em|u|e|a|i|o)$/, '') : t)).join(' ');
+  if (stem(x) === stem(y)) return true;
+  return Math.min(x.length, y.length) >= 4 && editDistance(x, y) <= 1;
+}
+
+export function editDistance(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = tmp;
+    }
+  }
+  return prev[b.length];
+}
+
+// 📣 Navijanje: ko trenutno ne igra (ispao, čeka red) šalje emoji koji proleti preko table.
+export function reactBar(label = '') {
+  const list = ['👏', '😂', '😱', '🔥', '🐔', '💩'];
+  return `
+    <div class="react-bar" aria-label="navijanje">
+      ${label ? `<span class="muted small">${label}</span>` : ''}
+      <div>${list.map((e) => `<button type="button" class="react-btn" data-action="react" data-e="${e}">${e}</button>`).join('')}</div>
+    </div>`;
+}
+
+// Znak za reakciju (SAD!, PUC!, VUCI!) svira SAM telefon, u trenutku kad ga iscrta —
+// u sobi sa TV-om bi zvuk sa TV-a stigao pre telefona i ko ima sporiji internet bio bi u prednosti.
+// key: jedinstven za taj znak (npr. `${g.nonce}:${g.round}`), da zvuk ne svira dvaput.
+export function phoneCue(pc, key, kind = 'go', opts = {}) {
+  if (pc.local.cueKey === key) return;
+  pc.local.cueKey = key;
+  if (!pc.state.online) play(kind, opts); // online soba: zvuk već stiže uz stanje, u isto vreme
+}
+
+// Otkrivanje rezultata red po red (od poslednjeg ka prvom): tik za svaki red, pa udarac za pobednika.
+// Ide uz CSS: lista `.results` se sama otkriva odozdo (vidi style.css, „otkrivanje“).
+export function revealSound(ctx, rows, step = REVEAL_STEP) {
+  const n = Math.min(rows, 10);
+  for (let i = 0; i < n - 1; i++) ctx.after(250 + i * step, () => ctx.sound('tick'));
+  ctx.after(250 + Math.max(0, n - 1) * step, () => ctx.sound('cash'));
+}
+export const REVEAL_STEP = 380;
+
+// Sadržaj bez ponavljanja: pamti šta je već bilo (na uređaju koji vodi igru) dok se ne prođe sve.
+export function pickFresh(key, list, n, idOf = (x) => (typeof x === 'string' ? x : JSON.stringify(x))) {
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(`ludnica:seen:${key}`) ?? '[]'); } catch { /* */ }
+  let pool = list.filter((x) => !seen.includes(idOf(x)));
+  if (pool.length < n) { seen = []; pool = [...list]; }
+  const out = [];
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  try { localStorage.setItem(`ludnica:seen:${key}`, JSON.stringify([...seen, ...out.map(idOf)].slice(-2000))); } catch { /* */ }
+  return out;
+}
+
+// Atributi za listu rezultata: otkriva se red po red (od poslednjeg), a sa više od 6 igrača ide u dve kolone na TV-u.
+// Upotreba: `<ol ${resultsAttrs(rows.length)}>` — svaki red ima style="--i:${index}".
+export const resultsAttrs = (n) => `class="results reveal ${n > 6 ? 'many' : ''}" style="--n:${n}"`;

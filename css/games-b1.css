@@ -1,0 +1,72 @@
+/* Stilovi igara (grupa b1) — dopuna css/style.css */
+
+/* ---------- 🕵️ Saboter ---------- */
+/* Uloga: isti neutralan ekran za sve, tekst samo dok je prst na ekranu. */
+.player .tap-zone.sab-phone.secret { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.player .tap-zone.sab-phone.secret.peek > * { animation: none; }
+.player .tap-zone.sab-phone.secret .huge { font-size: 84px; }
+.player .tap-zone.sab-phone.tasks { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sab-phone .sab-done { display: grid; justify-items: center; gap: 4px; min-height: 250px; align-content: center; }
+.sab-phone .sab-done.ok h2 { color: var(--good); }
+.sab-phone .sab-done.out h2 { color: var(--bad); }
+.sab-phone .fx-note { min-height: 1.4em; }
+/* Moći / „nisi saboter“: iskoče preko ekrana posle dugog pritiska. */
+.sab-panel {
+  position: fixed; inset: 16px; margin: auto; z-index: 30;
+  width: min(380px, calc(calc(100 * var(--vw1, 1vw)) - 32px)); height: fit-content; max-height: calc(calc(100 * var(--dvh1, 1dvh)) - 32px); overflow: auto;
+  display: grid; justify-items: center; gap: 8px; padding: 16px;
+  --text: #111118; --muted: #50556b; color: #111118;
+  background: #fff; border: 4px solid var(--edge, #111); border-radius: 22px; box-shadow: 6px 6px 0 var(--drop, #0008);
+  animation: pop .25s cubic-bezier(.2, 1.6, .4, 1);
+}
+.sab-panel h2 { margin: 0; }
+.sab-panel .power-row { margin: 0; }
+.sab-panel .throw-grid { width: 100%; }
+.sab-panel .throw-target { padding: 8px 6px; }
+.sab-panel .throw-target .avatar { font-size: 32px; }
+/* Otkrivanje: glasovi red po red, pa saboter (i poeni) tek posle poslednjeg reda. */
+.sab-reveal .sab-late { animation: sab-late-in .6s cubic-bezier(.2, 1.6, .4, 1) var(--late, 0ms) backwards; }
+.sab-reveal .result-row .pts.sab-late { animation: sab-late-in .5s cubic-bezier(.2, 1.6, .4, 1) var(--late, 0ms) backwards; }
+.sab-reveal .sab-verdict .sab-unmask { animation: boom .7s cubic-bezier(.2, 1.8, .4, 1) var(--late, 0ms) backwards; }
+.sab-reveal .sab-verdict h1 { margin: 4px 0; }
+.sab-reveal .sab-badge { font-size: .8em; }
+.sab-reveal .results { margin: 6px 0 10px; }
+@keyframes sab-late-in { from { opacity: 0; transform: scale(1.7); } }
+.sab-phone-reveal { display: grid; place-items: center; }
+.sab-phone-reveal > div { grid-area: 1 / 1; display: grid; justify-items: center; }
+.player .tap-zone.sab-phone-reveal > .sab-drum { animation: sab-gone 0s calc(var(--t, 0ms) + var(--late, 0ms)) forwards; }
+.player .tap-zone.sab-phone-reveal > .sab-late-phone { animation: sab-late-in .6s cubic-bezier(.2, 1.6, .4, 1) calc(var(--t, 0ms) + var(--late, 0ms)) backwards; }
+.player .tap-zone.sab-phone-reveal .pts-big { animation: none; }
+@keyframes sab-gone { to { visibility: hidden; opacity: 0; } }
+
+/* ---------- 🔤 Najduža reč ---------- */
+/* Poslednjih 10 s: tajmer pocrveni i pulsira (TV i telefon). */
+.words-live.hurry .word-timer, .words-phone.hurry .word-timer { animation: words-hurry .5s ease-in-out infinite alternate; border-color: #e01b1b; }
+.words-live.hurry .word-timer div, .words-phone.hurry .word-timer div { background: #e01b1b; }
+@keyframes words-hurry { to { transform: scale(1.04, 1.5); } }
+/* Otkrivanje: reč iskače slovo po slovo, posle svog reda. */
+.word-found.spell i { font-style: normal; display: inline-block; animation: words-letter .28s cubic-bezier(.2, 1.6, .4, 1) var(--d, 0ms) backwards; }
+@keyframes words-letter { from { opacity: 0; transform: translateY(-18px) scale(1.6); } }
+.words-result .longest { animation: rise .4s ease-out var(--d, 0ms) backwards; }
+.player .tap-zone.words-phone-result > :not(.react-bar) { animation-delay: calc(var(--t, 0ms) + var(--late, 0ms)); }
+.player .tap-zone.words-phone-result .pts-big { animation-delay: calc(var(--t, 0ms) + var(--late, 0ms) + 300ms); }
+
+/* ---------- 🎨 Nacrtaj! ---------- */
+/* Online tabla bez crteža (crtež je veliki na telefonu): samo ko crta, pomoć i pokušaji. */
+.draw-live.no-art { grid-template-columns: 1fr; max-width: 760px; }
+.draw-live.no-art .draw-side { align-items: center; text-align: center; }
+.guess-feed li.close { background: #ffe600; color: #111118; }
+.draw-note { margin: 0; font-weight: 800; animation: nudge-x .4s var(--ft, 0ms) backwards; }
+.draw-note.close { color: #ffe600; font-size: 20px; animation: soft-pop .5s var(--ft, 0ms) backwards; }
+
+/* ---------- 🕵️‍♂️ Uljez ---------- */
+.imp-reveal .sab-unmask, .sab-reveal .sab-unmask { font-size: clamp(40px, calc(5.5 * var(--vw1, calc(1 * var(--vw1, 1vw)))), 72px); }
+/* Kompaktni redovi da i 6 igrača stane na 720p uz otkrivenog. */
+.sab-reveal .result-row, .imp-reveal .result-row { padding: 6px 14px; margin-bottom: 6px; font-size: 19px; }
+.sab-reveal .result-row .avatar, .imp-reveal .result-row .avatar { font-size: 28px; }
+.sab-reveal .result-row .pts, .imp-reveal .result-row .pts { font-size: 22px; }
+.imp-reveal h1, .imp-reveal h2 { margin: 4px 0; }
+.imp-reveal .results { margin-top: 8px; }
+.imp-sent { font-weight: 800; font-size: 20px; animation: soft-pop .5s var(--ft, 0ms) backwards; }
+.sab-panel h2 { text-shadow: none; color: #111118; }
+.sab-panel h2 { -webkit-text-stroke: 0; }

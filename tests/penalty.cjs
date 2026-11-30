@@ -69,6 +69,10 @@ const SIDE = { 'Đorđe': 'left', Mika: 'mid', 'Žika': 'left' }; // Đorđe i �
     await host.waitForSelector('.pen-verdict');
     await host.waitForTimeout(900);
     await host.screenshot({ path: `${SHOTS}/pen-tv-otkriveno.png` });
+    await host.waitForFunction(() => document.querySelector('.pen-history'), null, { timeout: 30000, polling: 30 });
+    await host.screenshot({ path: `${SHOTS}/pen-tv-istorija.png` });
+    await host.waitForFunction(() => document.querySelector('.pen-runup'), null, { timeout: 30000, polling: 30 });
+    await host.screenshot({ path: `${SHOTS}/pen-tv-zalet.png` });
   }
   await host.waitForSelector('.final', { timeout: 180000 });
   done = true;

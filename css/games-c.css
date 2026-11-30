@@ -1,0 +1,89 @@
+/* Stilovi igara (grupa c) — dopuna css/style.css */
+
+/* 🧠 Memorija: simboli se pale jedan po jedan */
+.mem-flash .sym.off { color: transparent; position: relative; opacity: .55; animation: none; }
+.mem-flash .sym.off::after { content: ''; position: absolute; inset: 38%; border-radius: 50%; background: currentColor; color: #111118; opacity: .25; }
+.mem-flash .sym.was { opacity: .3; }
+.mem-flash .sym.on { background: #ffe600; outline: 5px solid #111118; transform: scale(1.05); animation: mem-pop .25s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+@keyframes mem-pop { from { transform: scale(.4); } }
+.mem-count { font-size: 40px; font-weight: 900; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.seq-small .ok { opacity: 1; }
+
+/* 🎯 Zaustavi u okviru: traka za gledaoce ide CSS-om (TV i tabla u online sobi) */
+.stop-track.anim .stop-marker { animation: stop-run 1s linear infinite alternate; }
+.stop-track.anim.moving .stop-window { animation: stop-win 2s ease-in-out infinite alternate; }
+@keyframes stop-run { from { left: 0%; } to { left: 100%; } }
+@keyframes stop-win { from { left: var(--a); } to { left: var(--b); } }
+.stop-core { position: absolute; top: 0; bottom: 0; left: 33.3%; width: 33.4%; background: #33d17a55; border-left: 2px dashed #19d38a; border-right: 2px dashed #19d38a; }
+.stop-result .stop-track { margin: 92px auto 26px; }
+.stop-result .stop-pin { top: calc(-40px - var(--row, 0) * 26px); display: grid; justify-items: center; animation-delay: calc(var(--i, 0) * 120ms + 200ms); }
+.stop-result .stop-pin::after { content: ''; width: 4px; height: calc(90px + var(--row, 0) * 26px); background: #111118; opacity: .5; margin-top: -2px; }
+.stop-result .stop-pin.hit::after { background: #19d38a; opacity: 1; }
+.stop-result .stop-pin.core span { filter: drop-shadow(0 0 8px #ffe600); }
+.stop-result .stop-pin span { font-size: 34px; line-height: 1; }
+
+/* ✊ Kamen, papir, makaze: izvikivanje i najpopularnija ruka */
+.rps-beat { font-size: clamp(64px, calc(11 * var(--vw1, 1vw)), 150px); margin: 10px 0; animation: rps-beat .35s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+@keyframes rps-beat { from { transform: scale(.3) rotate(-8deg); opacity: 0; } }
+.rps-fists { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; font-size: 44px; }
+.rps-fists span { display: grid; justify-items: center; }
+.rps-fists b { font-size: 64px; animation: rps-shake .55s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes rps-shake { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-26px) rotate(-10deg); } }
+.rps-count { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: 34px; }
+.rps-count span { display: grid; justify-items: center; padding: 6px 18px; border: 3px solid #111118; border-radius: 16px; background: #fff; color: #111118; }
+.rps-count span.top { background: #ffe600; transform: rotate(-3deg) scale(1.1); box-shadow: 4px 4px 0 #111118; }
+.rps-count small { font-size: 13px; font-weight: 900; text-transform: uppercase; }
+.rps-chant-phone .rps-beat { font-size: 54px; }
+
+/* 🔨 Krtica: TV/tabla crta krtice CSS animacijom (svaka iskoči u svoje vreme) */
+.mole-tv { position: relative; }
+.mole-grid.tv .mole-hole { position: relative; overflow: hidden; }
+.mole-grid.tv .pop { position: absolute; inset: 0; display: grid; place-items: center; visibility: hidden; border-radius: inherit;
+  animation-name: mole-tv-pop; animation-timing-function: linear; animation-fill-mode: none; animation-iteration-count: 1; }
+.mole-grid.tv .pop.gold { background: radial-gradient(circle at 50% 65%, #3a2a00 0 55%, #8a6a10 56% 100%); }
+.mole-grid.tv .pop.bomb { background: radial-gradient(circle at 50% 65%, #2a0a0a 0 55%, #6a1d1d 56% 100%); }
+@keyframes mole-tv-pop { 0% { visibility: visible; transform: translateY(40%) scale(.6); } 18%, 100% { visibility: visible; transform: translateY(8%); } }
+.mole-time.tv div { animation-name: mole-time; animation-timing-function: linear; animation-fill-mode: both; }
+@keyframes mole-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.mole-frenzy { position: absolute; left: 50%; top: -66px; transform: translateX(-50%) rotate(-3deg); white-space: nowrap; z-index: 2;
+  background: #ffe600; color: #111118; border: 4px solid #111118; border-radius: 14px; padding: 4px 18px; font-weight: 900; font-size: 30px; box-shadow: 5px 5px 0 #111118;
+  visibility: hidden; animation: mole-frenzy .5s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes mole-frenzy { from { visibility: visible; transform: translateX(-50%) scale(.2) rotate(-12deg); } to { visibility: visible; } }
+.mole-frenzy-phone { display: none; }
+.mole-phone.frenzy { background: #3a2a00; }
+.mole-phone.frenzy .mole-frenzy-phone { display: block; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 12px; padding: 4px 14px; font-weight: 900; font-size: 22px; transform: rotate(-2deg); animation: rps-beat .35s cubic-bezier(.2, 1.6, .4, 1); }
+
+/* 🔥 Šibice: mutna procena na telefonu i zamene jedna po jedna na TV-u */
+.my-stick.fuzzy { position: relative; flex-direction: column; align-items: center; }
+.my-stick.fuzzy .stick-body { filter: blur(3px); }
+.stick-cat { font-size: 26px; font-weight: 900; text-transform: uppercase; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 10px; padding: 0 12px; transform: rotate(-3deg); margin-top: 6px; }
+.straws-reveal .stick-body { transition: height .6s cubic-bezier(.3, 1.4, .5, 1); }
+.straws-reveal .stick-col.swapping { transform: translateY(-14px); }
+.straws-reveal .stick-col.swapping .stick-body { background: linear-gradient(#ffe600, #ff8a00); }
+.straws-reveal .stick-col.swapping > span { background: #ffe600; color: #111118; border-radius: 8px; padding: 0 6px; }
+.straws-reveal .stick-col { transition: transform .3s; }
+body.host .straws-reveal .stick-col small.muted, body.board-body .straws-reveal .stick-col small.muted { font-size: 15px; font-weight: 700; }
+.swap-log { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; }
+.swap-step { opacity: .45; }
+.swap-step.done { opacity: 1; }
+.swap-step.now { opacity: 1; font-weight: 900; background: #ffe600; color: #111118; border-radius: 8px; padding: 0 8px; }
+
+/* ⚽ Penali: zalet i istorija šuteva */
+.pen-runup { font-size: clamp(40px, calc(6 * var(--vw1, 1vw)), 72px); margin: 6px 0; }
+.pen-runner { display: inline-block; animation: pen-run .3s ease-in-out infinite alternate; }
+@keyframes pen-run { from { transform: translateX(-14px) rotate(-8deg); } to { transform: translateX(14px) rotate(8deg); } }
+.pen-goal.runup .pen-keeper { animation: pen-shimmy .38s ease-in-out infinite alternate; }
+@keyframes pen-shimmy { from { transform: translateX(-80%); } to { transform: translateX(-20%); } }
+.pen-goal.runup .pen-ball { bottom: -20px; animation: pen-ball-wait .6s ease-in-out infinite alternate; }
+@keyframes pen-ball-wait { to { transform: translateX(-50%) scale(1.15); } }
+.pen-history { display: flex; gap: 10px 26px; justify-content: center; flex-wrap: wrap; font-size: 24px; margin: 4px 0 8px; }
+.pen-history span { background: #fff; color: #111118; border: 3px solid #111118; border-radius: 12px; padding: 2px 12px; box-shadow: 3px 3px 0 #111118; }
+
+/* 🔫 Vodeni pištolj: klik… klik… */
+.squirt-live.click .squirt-gun, .squirt-phone.click .squirt-gun { animation: squirt-tremble .12s linear infinite; }
+@keyframes squirt-tremble { 0%, 100% { transform: scaleX(-1) rotate(-2deg); } 50% { transform: scaleX(-1) rotate(3deg) translateY(-3px); } }
+.squirt-click { font-size: clamp(34px, calc(5.5 * var(--vw1, 1vw)), 64px); margin: 6px 0; animation: rps-beat .4s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.squirt-live.click .squirt-cyl .cham:not(.used):first-of-type, .squirt-live.click .squirt-cyl .cham.used + .cham:not(.used) { border-color: #ffe600; box-shadow: 0 0 0 4px #ffe60088; }
+
+/* 🍾 Šampanjac: 📳 mućka / 👆 tapka */
+.fizz-how { font-size: .8em; margin-left: 2px; }

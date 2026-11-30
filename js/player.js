@@ -72,11 +72,12 @@ export function startPlayer(app, code, { creator = false } = {}) {
       }
       if (joined) render();
     }
+    if (type === 'started') { error = L('Žurka je već krenula 🎉 Uđi kad počne nova — pitaj društvo da te sačeka u sobi.', 'The party has already started 🎉 Join when a new one begins — ask your friends to wait for you in the room.'); joining = false; clearInterval(retry); render(); }
     if (type === 'full') { error = L('Soba je puna (max 10 igrača).', 'The room is full (max 10 players).'); joining = false; clearInterval(retry); render(); }
     if (type === 'closed') { hostGone = true; render(); }
     if (type === 'rtc') { voice?.onSignal(payload); return; }
     // Privatne poruke samo za ovaj telefon (npr. tajna uloga u Saboteru).
-    if (!['state', 'full', 'closed'].includes(type) && state?.gameId) GAMES[state.gameId]?.onPrivate?.(pc, type, payload);
+    if (!['state', 'full', 'closed', 'started'].includes(type) && state?.gameId) GAMES[state.gameId]?.onPrivate?.(pc, type, payload);
   });
 
   function join() {

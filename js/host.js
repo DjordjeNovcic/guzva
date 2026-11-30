@@ -236,6 +236,8 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
         const avatar = AVATARS.includes(payload.avatar) ? payload.avatar : AVATARS[0];
         if (!player) {
           if (state.players.length >= MAX_PLAYERS) return net.send('full', {}, from);
+          // Kad žurka krene, novi igrači ne mogu da uđu (ko je već unutra može da se vrati).
+          if (state.phase !== 'lobby') return net.send('started', {}, from);
           player = { id: from, name, avatar, score: 0, total: 0, connected: true };
           state.players.push(player);
           sound('join');

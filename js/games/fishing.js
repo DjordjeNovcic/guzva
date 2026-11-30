@@ -14,8 +14,8 @@ export const meta = {
   get name() { return L('Pecanje', 'Fishing'); },
   get rules() {
     return L(
-      'Drži telefon <b>mirno kao štap</b>. Kad riba zagrize i piše <b>VUCI!</b> — <b>trgni telefon</b> naviše. Prvi dobija ribu <b>+3</b>, drugi <b>+1</b>. Ko trgne ranije (plovak ume da zavara!) — <b>−1</b>.',
-      'Hold your phone <b>still like a rod</b>. When a fish bites and it says <b>PULL!</b> — <b>jerk your phone</b> up. First gets the fish <b>+3</b>, second <b>+1</b>. Jerk too early (the float can fool you!) — <b>−1</b>.',
+      'Drži telefon <b>mirno kao štap</b>. Kad riba zagrize i piše <b>VUCI!</b> — <b>trgni telefon</b> naviše. Prvi dobija ribu <b>+2</b>, drugi <b>+1</b>. Ko trgne ranije (plovak ume da zavara!) — <b>−1</b>.',
+      'Hold your phone <b>still like a rod</b>. When a fish bites and it says <b>PULL!</b> — <b>jerk your phone</b> up. First gets the fish <b>+2</b>, second <b>+1</b>. Jerk too early (the float can fool you!) — <b>−1</b>.',
     );
   },
 };
@@ -84,7 +84,7 @@ function settle(ctx, round) {
   ctx.clearTimers();
   caught.sort((a, b) => a.rt - b.rt);
   const gained = {};
-  caught.forEach((c, i) => { gained[c.id] = i === 0 ? 3 : i === 1 ? 1 : 0; });
+  caught.forEach((c, i) => { gained[c.id] = i === 0 ? 2 : i === 1 ? 1 : 0; });
   for (const id of Object.keys(g.lost)) gained[id] = -1;
   for (const [id, pts] of Object.entries(gained)) { const p = ctx.player(id); if (p) p.score += pts; }
   g.result = { order: caught.map((c) => ({ id: c.id, rt: Math.round(c.rt) })), gained };

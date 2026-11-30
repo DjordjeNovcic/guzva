@@ -11,7 +11,7 @@ export const meta = {
   get name() { return L('Lažov', 'Liar'); },
   emoji: '🤥',
   min: 3,
-  get rules() { return L('Smisli <b>uverljiv lažni odgovor</b> na čudno pitanje. Onda svi biraju šta je istina. Pogodiš istinu <b>+3</b>, a za svakog koga prevariš <b>+2</b>.', 'Make up a <b>believable fake answer</b> to an odd question. Then everyone picks which one is the truth. Spot the truth <b>+3</b>, and <b>+2</b> for everyone you fool.'); },
+  get rules() { return L('Smisli <b>uverljiv lažni odgovor</b> na čudno pitanje. Onda svi biraju šta je istina. Pogodiš istinu <b>+2</b>, a za svakog koga prevariš <b>+1</b>.', 'Make up a <b>believable fake answer</b> to an odd question. Then everyone picks which one is the truth. Spot the truth <b>+2</b>, and <b>+1</b> for everyone you fool.'); },
 };
 
 // Poređenje odgovora. Na engleskom se još skida početni član (a / an / the),
@@ -24,8 +24,8 @@ const normalize = (text) => {
 const ROUNDS = 4;
 const WRITE_MS = 50000;
 const VOTE_MS = 25000;
-const TRUTH = 3;
-const FOOLED = 2;
+const TRUTH = 2;
+const FOOLED = 1;
 
 // Samo proverene činjenice.
 const QUESTIONS = () => byLang({ sr: [

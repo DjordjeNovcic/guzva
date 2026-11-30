@@ -12,8 +12,8 @@ export const meta = {
   emoji: '🎯',
   blitz: true,
   get rules() {
-    return L('Kvadratić leti — <b>tapni da stane u okvir</b>, što bliže sredini. Sredina <b>10</b>, ivica okvira <b>5</b>, promašaj <b>0</b>.',
-      'A little square zips back and forth — <b>tap to stop it in the box</b>, as close to the middle as you can. Dead centre <b>10</b>, edge of the box <b>5</b>, miss <b>0</b>.');
+    return L('Kvadratić leti — <b>tapni da stane u okvir</b>, što bliže sredini. Sredina okvira <b>+2</b>, ostatak okvira <b>+1</b>, promašaj <b>0</b>.',
+      'A little square zips back and forth — <b>tap to stop it in the box</b>, as close to the middle as you can. Centre of the box <b>+2</b>, rest of the box <b>+1</b>, miss <b>0</b>.');
   },
 };
 
@@ -38,7 +38,7 @@ export function windowAt(r, t) {
 export function scoreFor(r, t) {
   const d = Math.abs(markerAt(r, t) - windowAt(r, t));
   if (d > r.width / 2) return 0;
-  return Math.round(10 - (d / (r.width / 2)) * 5);
+  return d <= r.width / 6 ? 2 : 1; // srednja trećina okvira = 2, ostatak okvira = 1
 }
 
 export function start(ctx) {
@@ -134,7 +134,7 @@ export function renderHost(ctx) {
         <li class="result-row ${r.pts ? '' : 'is-out'}" style="--i:${i}">
           <span class="place">${i + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
           <span class="name">${esc(P(players, r.id)?.name ?? '')}</span>
-          <span class="ms">${r.x == null ? L('💤 nije tapnuo/la', '💤 didn’t tap') : r.pts === 10 ? L('🎯 savršeno!', '🎯 perfect!') : r.pts ? L('u okviru', 'in the box') : L('❌ promašaj', '❌ miss')}</span>
+          <span class="ms">${r.x == null ? L('💤 nije tapnuo/la', '💤 didn’t tap') : r.pts === 2 ? L('🎯 savršeno!', '🎯 perfect!') : r.pts ? L('u okviru', 'in the box') : L('❌ promašaj', '❌ miss')}</span>
           <span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span>
         </li>`).join('')}</ol>
     </section>`;
@@ -167,8 +167,8 @@ export function renderPlayer(pc) {
     const s = g.stops?.[id];
     return `
       <section class="tap-zone result">
-        <div class="huge">${!s ? '💤' : s.pts === 10 ? '🎯' : s.pts ? '👍' : '❌'}</div>
-        <h2>${!s ? L('Nisi tapnuo/la', 'You didn’t tap') : s.pts ? L(`${s.pts} od 10`, `${s.pts} out of 10`) : L('Promašaj', 'Miss')}</h2>
+        <div class="huge">${!s ? '💤' : s.pts === 2 ? '🎯' : s.pts ? '👍' : '❌'}</div>
+        <h2>${!s ? L('Nisi tapnuo/la', 'You didn’t tap') : s.pts ? (s.pts === 2 ? L('U sredinu! 🎯', 'Dead centre! 🎯') : L('U okviru', 'In the box')) : L('Promašaj', 'Miss')}</h2>
         <p class="pts-big">+${s?.pts ?? 0}</p>
       </section>`;
   }

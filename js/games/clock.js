@@ -13,8 +13,8 @@ export const meta = {
   blitz: true,
   get rules() {
     return L(
-      'Zaustavi štopericu <b>tačno</b> na zadatom vremenu. Sat se vidi samo na početku — posle broji u sebi. Greška do 0,2 s: <b>+3</b>, do 0,5 s: <b>+2</b>, do 1 s: <b>+1</b>.',
-      'Stop the stopwatch <b>exactly</b> on the target time. The clock only shows at the start — after that, count in your head. Off by up to 0.2 s: <b>+3</b>, up to 0.5 s: <b>+2</b>, up to 1 s: <b>+1</b>.',
+      'Zaustavi štopericu <b>tačno</b> na zadatom vremenu. Sat se vidi samo na početku — posle broji u sebi. Greška do 0,25 s: <b>+2</b>, do 0,7 s: <b>+1</b>.',
+      'Stop the stopwatch <b>exactly</b> on the target time. The clock only shows at the start — after that, count in your head. Off by up to 0.25 s: <b>+2</b>, up to 0.7 s: <b>+1</b>.',
     );
   },
 };
@@ -50,7 +50,7 @@ const GRACE = 4000; // koliko posle cilja čekamo one koji nisu stali
 const dec = (s) => s.replace('.', L(',', '.')); // decimalni zarez / tačka po jeziku
 export const fmt = (ms) => `${dec((ms / 1000).toFixed(2))} s`;
 // Do 0,2 s greške = 3, do 0,5 s = 2, do 1 s = 1 (ranije je runda nosila i 13 poena).
-const pointsFor = (diff) => (diff <= 200 ? 3 : diff <= 500 ? 2 : diff <= 1000 ? 1 : 0);
+const pointsFor = (diff) => (diff <= 250 ? 2 : diff <= 700 ? 1 : 0);
 
 let hostClock = { startedAt: 0, loop: false };
 

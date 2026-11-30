@@ -75,9 +75,12 @@ const formable = (letters) => { const c = counts(letters); return WORDS.filter((
       await host.screenshot({ path: `${SHOTS}/w1-tabla.png` });
       await bots[1].page.screenshot({ path: `${SHOTS}/w1-telefon.png` });
     }
-    expected['Đorđe'] += longest.length + 3;
-    expected.Mika += mid.length;
-    expected['Žika'] += short.length;
+    // Poeni po dužini u odnosu na ostale: najduža 3, druga po dužini 2, treća 1 (iste dužine = isti poeni).
+    const lens = [...new Set([longest.length, mid.length, short.length])].sort((a, b) => b - a);
+    const pts = (w) => [3, 2][lens.indexOf(w.length)] ?? 1;
+    expected['Đorđe'] += pts(longest);
+    expected.Mika += pts(mid);
+    expected['Žika'] += pts(short);
     console.log(`runda ${round}: slova ${letters.join('').toUpperCase()} · Đorđe ${longest} · Mika ${mid} · Žika ${fake}✗ → ${short}`);
     if (SHOTS && round === 1) {
       await host.waitForSelector('.longest', { timeout: 30000 });

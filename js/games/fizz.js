@@ -14,8 +14,8 @@ export const meta = {
   get name() { return L('Šampanjac', 'Champagne'); },
   get rules() {
     return L(
-      '<b>Mućkaj telefon</b> što jače možeš! Na tabli ti raste pritisak u boci — kome prvom <b>izleti čep</b>, dobija <b>+4</b>, drugi <b>+2</b>, treći <b>+1</b>. Drži telefon čvrsto! 😅',
-      '<b>Shake your phone</b> as hard as you can! Your bottle builds pressure on the board — first to <b>pop the cork</b> gets <b>+4</b>, second <b>+2</b>, third <b>+1</b>. Hold on tight! 😅',
+      '<b>Mućkaj telefon</b> što jače možeš! Na tabli ti raste pritisak u boci — kome prvom <b>izleti čep</b>, dobija <b>+3</b>, drugi <b>+2</b>, treći <b>+1</b>. Drži telefon čvrsto! 😅',
+      '<b>Shake your phone</b> as hard as you can! Your bottle builds pressure on the board — first to <b>pop the cork</b> gets <b>+3</b>, second <b>+2</b>, third <b>+1</b>. Hold on tight! 😅',
     );
   },
 };
@@ -23,7 +23,7 @@ export const meta = {
 const ROUNDS = 3;
 const SHAKE_MS = 14000;
 const GOALS = [45, 60, 80]; // koliko mućkova treba za čep, po rundama
-const POINTS = [4, 2, 1];
+const POINTS = [3, 2, 1];
 const MAX_PER_MSG = 14; // zaštita od „čudnih“ skokova
 
 let flush = null;

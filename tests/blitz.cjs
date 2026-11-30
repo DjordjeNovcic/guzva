@@ -87,7 +87,8 @@ const scenarios = {
       if (SHOTS && r === 1) await host.screenshot({ path: `${SHOTS}/b-mole.png` });
       await host.waitForSelector('.mole-live .results', { timeout: 30000 });
     }
-    return { min: { 'Đorđe': 15 }, exact: { 'Žika': 0 }, more: ['Đorđe', 'Mika'] };
+    // Poeni po mestu u rundi: Đorđe (najviše) 2 × 3, Mika 2 × 2, Žika 0.
+    return { 'Đorđe': 6, Mika: 4, 'Žika': 0 };
   },
 
   // 1. i 3. runda: svi zadrže. 2. runda: onaj sa najkraćom menja sa onim sa najdužom.
@@ -180,7 +181,8 @@ const scenarios = {
       if (SHOTS && r === 1) await host.screenshot({ path: `${SHOTS}/b-stopper.png` });
       await host.waitForSelector('.talk-live .results', { timeout: 20000 });
     }
-    return { min: { 'Đorđe': 35 }, exact: { Mika: 0, 'Žika': 0 } };
+    // Sredina okvira = 2 po rundi (dozvoljena jedna runda sa 1).
+    return { min: { 'Đorđe': 9 }, exact: { Mika: 0, 'Žika': 0 } };
   },
 
   // Đorđe kamen, Mika i Žika makaze → Đorđe pobeđuje oba svake runde (poslednja duplo).

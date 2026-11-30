@@ -108,7 +108,7 @@ export function onMessage(ctx, from, type, payload) {
     g.taps[from] = Math.max(0, Math.round(Number(payload.ms) || 0));
   } else {
     g.out[from] = payload.saw === 'fake' ? (payload.word || L('lažnjak', 'a fake')) : 'prerano';
-    ctx.sound('out');
+    // Bez zvuka — zvuk bi odao da je neko pao.
   }
 
   const done = g.ids.every((id) => id in g.taps || id in g.out);
@@ -185,8 +185,8 @@ export function renderHost(ctx) {
   const word = sig.kind === 'wait' ? '…' : sig.word;
   const chips = g.ids.map((id) => {
     const p = ctx.player(id);
-    const status = id in g.taps ? '✅' : id in g.out ? '🙈' : '⏳';
-    return `<li class="player-chip ${id in g.out ? 'away' : ''}"><span class="avatar">${p?.avatar}</span><span class="name">${esc(p?.name)}</span><span>${status}</span></li>`;
+    // Dok runda traje ne vidi se ko je tapnuo ni ko je pao — da se niko ne ravna po drugima.
+    return `<li class="player-chip"><span class="avatar">${p?.avatar}</span><span class="name">${esc(p?.name)}</span><span>⏳</span></li>`;
   }).join('');
 
   return `

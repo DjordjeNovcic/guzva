@@ -1766,6 +1766,45 @@ input::placeholder { color: #9aa0b5; }
 }
 .host .pen-verdict, .host .final h1 { position: relative; z-index: 0; display: inline-block; }
 
+
+/* Sve što ima belu podlogu (var(--card)) dobija taman tekst — da nigde ne bude belo na belom. */
+.btn,
+.player-chip,
+.result-row,
+.avatar-pick.selected,
+.game-card.selected,
+.option,
+.throw-target,
+.timeline .mark .t,
+.fighter,
+.statue-card,
+.rope-team,
+.power,
+.totals,
+.ready-strip,
+.answer-list li,
+.group,
+.sym-row .sym,
+.sym-btn,
+.choice,
+.mode-card,
+.icon-btn,
+.who-chip,
+.chip-btn,
+.game-chip,
+.rps-card,
+.rps-btn,
+.skip-confirm,
+.voice-bar .toggle,
+.voice-people span,
+.odd-cell,
+.key,
+.arrow-btn,
+.pen-btn,
+.about-game {
+  --text: #111118; --muted: #50556b; --plus: #0aa85c; --minus: #e01b1b; color: #111118;
+}
+
 /* --- vrh ekrana na telefonu (iPhone, instalirana aplikacija): ništa ne sme pod statusnu traku --- */
 :root { --safe-top: env(safe-area-inset-top, 0px); --board-top: calc(var(--board-h, 0px) + var(--safe-top)); }
 body.player #app, body.home #app { padding-top: calc(16px + var(--safe-top)); }
@@ -1843,3 +1882,26 @@ body.player.online:not(.board-hidden)::before { content: ""; position: fixed; to
 .host .potato-emoji { font-size: 110px; } .host .potato-bar { width: 170px; height: 20px; }
 body.board-body .fizz-glass { height: 170px; } body.board-body .potato-emoji { font-size: 80px; }
 .oars.waiting .oar { opacity: .35; }
+
+/* --- UI/UX doterivanje --- */
+/* Dok se tabla ne prikazuje (soba, pravila), ekran koristi celu visinu i dugme ⏭ je u ćošku. */
+body.board-hidden { --board-top: var(--safe-top); }
+/* Pravila ne idu ispod dugmeta ⏭ */
+body.player .tap-zone.intro { padding-left: 20px; padding-right: 20px; }
+body.player.in-game .tap-zone.intro > p:first-of-type, body.player.in-game .tap-zone.intro > h2 { max-width: calc(100% - 8px); }
+.skip-btn { width: 44px; height: 44px; }
+.tag-pill { margin-left: 8px; }
+/* Kazna na telefonu: jedna kartica, ne kutija u kutiji */
+.wheel-phone .penalty-text { border: 0; box-shadow: none; background: #ffe600; border-radius: 14px; padding: 12px 14px; font-size: 22px; line-height: 1.25; }
+/* Sjaj na glavnom dugmetu je diskretniji */
+.btn.primary::after, .btn.primary::before { opacity: .45; }
+/* Naslov/pitanje na telefonu ne ide ispod dugmeta ⏭ (vidi ga samo onaj ko vodi sobu) */
+.tap-zone:has(~ .skip-btn) > h2:first-of-type, .tap-zone:has(~ .skip-btn) > .muted:first-child, .tap-zone:has(~ .skip-confirm) > h2:first-of-type { padding-left: 46px; padding-right: 46px; }
+/* TV: sitne napomene su bile presitne za čitanje sa kauča */
+body.host:not(.board-body) .muted { font-size: 20px; }
+body.host:not(.board-body) .muted.small, body.host:not(.board-body) .local-note { font-size: 15px; }
+body.host:not(.board-body) .game-intro .muted { font-size: 22px; }
+body.host:not(.board-body) .player-row .player-chip { font-size: 20px; padding: 10px 16px; }
+body.host:not(.board-body) .player-row .player-chip .avatar { font-size: 30px; }
+/* GOOOL/ODBRANA: eksplozija ne prekriva red ispod */
+.host .pen-verdict { margin: 22px 0 36px; }

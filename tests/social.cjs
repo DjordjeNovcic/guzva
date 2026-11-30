@@ -71,7 +71,8 @@ const scenarios = {
       if (SHOTS && r === 1) { await host.waitForSelector('.answer-list.reveal'); await host.waitForTimeout(500); await host.screenshot({ path: `${SHOTS}/s-liar.png` }); }
       await host.waitForSelector('.answer-list.reveal', { timeout: 20000 });
     }
-    return { 'Đorđe': 4 * 5, Mika: 4 * 2, 'Žika': 0 };
+    // Đorđe: istina +2 i Mika mu poveruje +1 ; Mika: Žika mu poveruje +1 ; Žika: 0
+    return { 'Đorđe': 4 * 3, Mika: 4 * 1, 'Žika': 0 };
   },
 
   async sheep({ host, bots }) {
@@ -171,9 +172,10 @@ const scenarios = {
         await p.click('[data-g=send]');
       }
       const hits = (s) => s.filter((x, k) => x === seq[k]).length;
-      expected['Đorđe'] += seq.length + 2;
-      expected.Mika += hits(mika) + (hits(mika) === seq.length ? 2 : 0);
-      expected['Žika'] += hits(zika) + (hits(zika) === seq.length ? 2 : 0);
+      const pts = (s) => (hits(s) === seq.length ? 2 : hits(s) * 2 >= seq.length ? 1 : 0);
+      expected['Đorđe'] += 2;
+      expected.Mika += pts(mika);
+      expected['Žika'] += pts(zika);
       await host.waitForSelector('.talk-live .results', { timeout: 20000 });
       if (SHOTS && r === 5) { await host.waitForTimeout(600); await host.screenshot({ path: `${SHOTS}/s-memory.png` }); }
     }

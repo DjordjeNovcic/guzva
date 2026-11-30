@@ -27,6 +27,10 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 
 ## Šta radi
 
+**Poeni u igrama su ujednačeni:** runda obično nosi 1–3 poena, a cela igra oko 10. Za poredak žurke se ionako računa mesto u igri (10/7/5…).
+
+**Kad žurka krene, soba se zaključava:** novi igrači ne mogu da uđu dok se ne pokrene nova žurka. Ko je već u igri može da se vrati (npr. posle osvežavanja stranice).
+
 **⏭ Preskoči igru**: prvi igrač (dugme ⏭ u ćošku telefona, uz potvrdu) ili glavni ekran može da preskoči igru koja traje. Poeni osvojeni do tada ostaju, a žurka ide dalje.
 
 **Spreman ✋**: pre svake igre, dok se čitaju pravila, svako stisne „Spreman“ na telefonu. Igra kreće tek kad su svi spremni, a na TV-u se vidi ko još čeka. Prvi igrač može da je pokrene i ranije („Kreni bez čekanja“). (`?autoready` preskače čekanje; koristi se u probama.)
@@ -61,12 +65,12 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - Mesto pucanja je tajno: ponekad pukne već na 1, uglavnom do 6, a najviše na 12.
   - Prvi koji izađe je 🐔 Kukavica runde. Poslednji koji je izašao pre pucanja je 🦁 Lav i dobija +1.
   - Ako svi izađu pre nego što pukne, ekran otkriva dokle je moglo 😱
-  - Igraju se 4 runde. Telefon sam broji uživo, a glavni ekran odlučuje koliko si stvarno uzeo.
+  - Igraju se 3 runde. Telefon sam broji uživo, a glavni ekran odlučuje koliko si stvarno uzeo.
 - **⏱️ Unutrašnji sat**: svi istovremeno pokreću štopericu i pokušavaju da je zaustave tačno na cilju.
   - Igra ima 5 rundi, a ciljevi su svaki put drugi (od 3 do 15 s, na pola sekunde). U poslednjoj rundi sat na TV-u vara: ide sporije ili brže.
   - Sat se vidi samo na početku: 2 s, pa 3 s, pa 1 s, pa nimalo.
   - U poslednjoj rundi sat na TV-u se vidi sve vreme, ali ide 15% sporije 😈
-  - Poeni: greška do 0,2 s nosi 3, do 0,5 s 2, do 1 s 1. Najbliži u rundi dobija još 🎯 +1.
+  - Poeni: greška do 0,25 s nosi 2, do 0,7 s 1. Najbliži u rundi dobija još 🎯 +1.
   - Na kraju runde TV pokaže sve igrače na vremenskoj liniji oko cilja.
 - **🤠 Dvoboj**: dvoje drže telefon spušten niz telo. Na **PUC!** (na TV-u i zvukom) ko prvi podigne telefon, pobeđuje i dobija +3.
   - Ko se trgne na lažni signal (ČEKAJ…, PIVO!, MAČKA!… — namerno ništa što liči na „PUC“) ili pre vremena, gubi.
@@ -105,9 +109,9 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - **⚽ Penali**: jedan na jedan, jedan šutira, a drugi brani. Obojica tajno biraju ⬅️ levo, ⬆️ sredinu ili ➡️ desno (strane gledano kao na tabli), a ostali pogađaju kuda ide šut. Gol: strelac +2. Odbrana: golman +2. Navijač koji pogodi stranu šuta: +1. Svako šutira i svako brani (sa dvoje po 3 penala, sa troje i četvoro po 2, sa više po 1). Ko ne izabere: strelac šutira nasumično, a golman ostaje na sredini.
 - **🪑 Muzičke stolice** (blic): muzika svira (na TV-u, a u online sobi na svakom telefonu). Kad stane i ekran pozeleni **SEDI!**, svi tapnu. Stolica ima jedna manje nego igrača, pa najsporiji ispada. Brzina se meri na samom telefonu, da internet ne odlučuje. Ponekad muzika stane **lažno** (ekran ne pozeleni), a ko tada tapne, ili tapne dok muzika svira, ispada odmah. Igra se dok ne ostane jedan. Za svaku rundu na stolici +1, a pobednik još +3.
 - **🔫 Vodeni pištolj**: pištolj ide u krug, a u jednoj od 6 komora je voda (tajno). Na potezu biraš 💦 **Okini** ili 👉 **Dodaj dalje** (dodaje se samo jednom po rundi). Svaki okidač koji prođe nosi sve više: +1, +2, +3… Koga pokvasi: −3 i runda je gotova. Tabla pokazuje koliko je komora ostalo i šansu za vodu. Ko ne odluči na vreme, dodaje ako može, a inače okida. Sa dvoje i troje igrača igraju se 3 runde, sa četvoro i petoro 2, a sa više 1.
-- **🍾 Šampanjac** (blic, pokret): svi mućkaju telefon što jače mogu. Na tabli svakom raste pritisak u boci, a kome prvom izleti čep, dobija +4, drugi +2, treći +1. Tri runde, svaka traži više mućkanja (45, 60, 80).
-- **🤠 Rodeo** (pokret): telefon je bik. Tabla izvikuje komande **nagni levo / nagni desno / protresi / miruj / naopako**, a vremena je sve manje. Ko ne stigne ili se mrdne na „MIRUJ“, pada. Svaka izdržana komanda +1, poslednji na biku +3. Ako svi padnu na istoj komandi, niko ne ispada. Igraju se **3 runde**, a u svakoj svi ponovo kreću.
-- **🎣 Pecanje** (pokret): držiš telefon mirno kao štap. Plovak ponekad samo zaigra (lažno), a kad riba zagrize i piše **VUCI!**, podigneš ili trgneš telefon (računa se i promena nagiba od oko 20°, a tap je uvek rezerva). Prvi +3, drugi +1. Ko trgne ranije, −1 i ostaje bez mamca u toj rundi. Pet rundi, svaka sa drugom „ribom“.
+- **🍾 Šampanjac** (blic, pokret): svi mućkaju telefon što jače mogu. Na tabli svakom raste pritisak u boci, a kome prvom izleti čep, dobija +3, drugi +2, treći +1. Tri runde, svaka traži više mućkanja (45, 60, 80).
+- **🤠 Rodeo** (pokret): telefon je bik. Tabla izvikuje komande **nagni levo / nagni desno / protresi / miruj / naopako**, a vremena je sve manje. Ko ne stigne ili se mrdne na „MIRUJ“, pada. U svakoj rundi poslednji na biku dobija +3, ko je pao pre njega +2, pa +1 (ko padne prvi, ništa). Ako svi padnu na istoj komandi, niko ne ispada. Igraju se **3 runde**, a u svakoj svi ponovo kreću.
+- **🎣 Pecanje** (pokret): držiš telefon mirno kao štap. Plovak ponekad samo zaigra (lažno), a kad riba zagrize i piše **VUCI!**, podigneš ili trgneš telefon (računa se i promena nagiba od oko 20°, a tap je uvek rezerva). Prvi +2, drugi +1. Ko trgne ranije, −1 i ostaje bez mamca u toj rundi. Pet rundi, svaka sa drugom „ribom“.
 - **🥔 Vruć krompir** (blic, pokret): svakom se krompir greje, a hladi se mućkanjem. Tempo koji treba stalno raste (od 1,5 do 6 mućkova u sekundi). Ko uspori, izgori i ispada. Svako ko te nadživi dobija +1, a poslednji još +3.
 - **Igre sa pokretom** koriste senzor pokreta telefona (`js/games/motion.js`). Na iPhone-u se pre igre jednom stisne „🔓 Uključi senzore“. Telefon bez senzora (ili računar) dobija zamenu: tapkanje po ekranu ili dugmad.
 - **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.

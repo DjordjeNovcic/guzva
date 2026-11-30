@@ -56,7 +56,7 @@ const scenarios = {
     done = true; await Promise.all(runs);
     const s = await scores();
     console.log('fizz poeni:', JSON.stringify(s));
-    if (!(s['Đorđe'] === 12 && s.Mika === 6 && s['Žika'] === 0)) errors.push(`fizz: očekivano 12/6/0, dobijeno ${JSON.stringify(s)}`);
+    if (!(s['Đorđe'] === 9 && s.Mika === 6 && s['Žika'] === 0)) errors.push(`fizz: očekivano 9/6/0, dobijeno ${JSON.stringify(s)}`);
   },
   // Žika ne mućka (izgori prvi), Mika sporo (izgori kad tempo poraste), Đorđe brzo (pobeđuje).
   async potato({ host, bots, errors, scores }) {
@@ -94,7 +94,7 @@ const scenarios = {
     done = true; await Promise.all(runs);
     const s = await scores();
     console.log('fishing poeni:', JSON.stringify(s));
-    if (!(s['Đorđe'] === 15 && s.Mika === 5 && s['Žika'] === -5)) errors.push(`fishing: očekivano 15/5/−5, dobijeno ${JSON.stringify(s)}`);
+    if (!(s['Đorđe'] === 10 && s.Mika === 5 && s['Žika'] === -5)) errors.push(`fishing: očekivano 10/5/−5, dobijeno ${JSON.stringify(s)}`);
   },
   // Đorđe uvek pritisne tačno dugme. Mika na prvoj komandi igre pritisne pogrešno (pada), posle igra tačno.
   // Žika radi tačno prve tri komande, pa stane.
@@ -131,7 +131,8 @@ const scenarios = {
     // U 2. i 3. rundi Đorđe i Mika rade sve tačno do kraja, Žika stoji (pada na prvoj komandi koja nije MIRUJ).
     if (g.heat !== 3) errors.push(`rodeo: očekivane 3 runde, bilo ${g.heat}`);
     if (!(s['Đorđe'] > s.Mika && s.Mika > s['Žika'])) errors.push(`rodeo: očekivano Đorđe > Mika > Žika, dobijeno ${JSON.stringify(s)}`);
-    if (s['Đorđe'] - s.Mika < 3) errors.push('rodeo: Đorđe nije dobio bonus za pobedu u prvoj rundi');
+    // 1. runda: Đorđe 3, Žika 2 (pao drugi), Mika 0 (pao prvi). 2. i 3: Đorđe i Mika po 3, Žika 0.
+    if (!(s['Đorđe'] === 9 && s.Mika === 6 && s['Žika'] === 2)) errors.push(`rodeo: očekivano 9/6/2, dobijeno ${JSON.stringify(s)}`);
   },
 };
 

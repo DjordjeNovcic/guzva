@@ -13,8 +13,8 @@ export const meta = {
   blitz: true,
   get rules() {
     return L(
-      'Zapamti <b>niz simbola</b> sa table, pa ga ponovi na telefonu. Poen po simbolu na pravom mestu, ceo niz tačno <b>+2</b>.',
-      'Memorise the <b>sequence of symbols</b> on the board, then repeat it on your phone. A point per symbol in the right spot, whole sequence right <b>+2</b>.',
+      'Zapamti <b>niz simbola</b> sa table, pa ga ponovi na telefonu. Ceo niz tačno <b>+2</b>, bar pola simbola na pravom mestu <b>+1</b>.',
+      'Memorise the <b>sequence of symbols</b> on the board, then repeat it on your phone. Whole sequence right <b>+2</b>, at least half in the right spot <b>+1</b>.',
     );
   },
 };
@@ -78,7 +78,7 @@ function reveal(ctx, round) {
     const seq = g.answers[id] ?? [];
     const hits = secret.filter((s, i) => seq[i] === s).length;
     const perfect = hits === secret.length;
-    return { id, seq, hits, perfect, pts: hits + (perfect ? 2 : 0) };
+    return { id, seq, hits, perfect, pts: perfect ? 2 : hits * 2 >= secret.length ? 1 : 0 };
   }).sort((a, b) => b.pts - a.pts);
   for (const r of rows) {
     const p = ctx.player(r.id);

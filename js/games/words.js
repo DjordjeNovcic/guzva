@@ -13,8 +13,8 @@ export const meta = {
   emoji: '🔤',
   get rules() {
     return L(
-      'Od ponuđenih slova složi <b>što dužu pravu reč</b> za 60 sekundi. Poen po slovu, najduža reč u rundi <b>+3</b>.',
-      'Use the letters to make <b>the longest real word</b> you can in 60 seconds. A point per letter, longest word of the round <b>+3</b>.',
+      'Od ponuđenih slova složi <b>što dužu pravu reč</b> za 60 sekundi. Najduža reč u rundi <b>+3</b>, druga po dužini <b>+2</b>, svaka druga ispravna <b>+1</b>.',
+      'Use the letters to make <b>the longest real word</b> you can in 60 seconds. Longest word of the round <b>+3</b>, second longest <b>+2</b>, any other valid word <b>+1</b>.',
     );
   },
 };
@@ -173,11 +173,14 @@ async function finishRound(ctx, round) {
   const d = await loadDict();
   const longest = longestPossible(d, g.letters);
   const top = Math.max(0, ...Object.values(g.best).map((w) => w.length));
+  // Poeni po dužini u odnosu na ostale: najduža 3, druga po dužini 2, svaka druga ispravna reč 1.
+  const lengths = [...new Set(Object.values(g.best).map((w) => w.length))].sort((a, b) => b - a);
   const rows = ctx.activePlayers().map((p) => {
     const word = g.best[p.id] ?? null;
-    const pts = word ? word.length + (word.length === top ? LONGEST_BONUS : 0) : 0;
+    const rank = word ? lengths.indexOf(word.length) : -1;
+    const pts = word ? [LONGEST_BONUS, 2][rank] ?? 1 : 0;
     return { id: p.id, word, pts, top: !!word && word.length === top };
-  }).sort((a, b) => b.pts - a.pts);
+  }).sort((a, b) => b.pts - a.pts || (b.word?.length ?? 0) - (a.word?.length ?? 0));
   for (const r of rows) {
     const p = ctx.player(r.id);
     if (p) p.score += r.pts;

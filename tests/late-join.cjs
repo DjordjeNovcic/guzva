@@ -1,5 +1,6 @@
-// Proba: igrač ulazi u ONLINE sobu dok igra već traje (tako je prijavljeno: „ne može da se upiše ime“).
-// Tabla igre ne sme da prekrije polje za ime; posle ulaska vidi tablu i „Spreman“.
+// Proba: neko otvori link ONLINE sobe dok žurka već traje.
+// Tabla igre ne sme da prekrije polje za ime; novi igrač dobija poruku da je žurka krenula i ne ulazi,
+// a ko je već u igri može da se vrati posle osvežavanja stranice.
 // Najvažnije preko Firebase-a (LUDNICA_NET=emu), jer tad novi telefon odmah dobija stanje sobe.
 //   node tests/late-join.cjs [http://localhost:4180] [folder-za-slike]
 const { chromium } = require('playwright');
@@ -48,21 +49,23 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
     errors.push(`ne može da se upiše ime / izabere lik: ${e.message.split('\n')[0]}`);
   }
   await brat.click('button[type=submit]');
-  await brat.waitForSelector('[data-action=ready]', { timeout: 15000 });
-  // Dok se čitaju pravila tabla se ne prikazuje (pravila su jednom, preko celog telefona).
-  if (await brat.locator('iframe.board').isVisible()) errors.push('tabla je vidljiva dok se čitaju pravila');
+  // Žurka je krenula → novi igrač ne može da uđe; dobija jasnu poruku, a igra ide dalje bez njega.
+  await brat.waitForSelector('.error', { timeout: 15000 });
+  const msg = await brat.locator('.error').innerText();
+  console.log('brat (usred žurke):', msg);
+  if (!/već krenula/.test(msg)) errors.push(`pogrešna poruka: ${msg}`);
+  if (await brat.locator('[data-action=ready]').count()) errors.push('brat je ipak ušao u igru');
   if (SHOTS) await brat.screenshot({ path: `${SHOTS}/late-join.png` });
-
-  // Igra čeka i njega; kad svi stisnu „Spreman“, kreće sa troje.
   for (const p of [creator, mika]) await p.click('[data-action=ready]');
-  await brat.waitForTimeout(1200);
-  if (await brat.locator('.round-label').count()) errors.push('igra je krenula pre nego što je brat bio spreman');
-  await brat.click('[data-action=ready]');
-  await brat.waitForSelector('.tap-zone .round-label', { timeout: 20000 });
-  if (!(await brat.locator('iframe.board').isVisible())) errors.push('kad igra krene nema table');
-  const chips = await brat.frameLocator('iframe.board').locator('.player-row .player-chip').count();
-  console.log('brat ušao usred igre, igra krenula, igrača na tabli:', chips);
-  if (chips !== 3) errors.push(`na tabli je ${chips} igrača, a treba 3`);
+  await creator.waitForSelector('.tap-zone .round-label', { timeout: 20000 });
+  const chips = await creator.frameLocator('iframe.board').locator('.player-row .player-chip').count();
+  console.log('igra krenula bez njega, igrača na tabli:', chips);
+  if (chips !== 2) errors.push(`na tabli je ${chips} igrača, a treba 2`);
+
+  // Ko je već u igri može da se vrati (osvežena stranica).
+  await mika.reload();
+  await mika.waitForSelector('.tap-zone', { timeout: 15000 });
+  console.log('Mika se vratio posle osvežavanja ✅');
 
   await browser.close();
   if (errors.length) { console.error('GREŠKE:', errors); process.exit(1); }

@@ -19,7 +19,7 @@ export const meta = {
   },
 };
 
-const ROUNDS = 4;
+const ROUNDS = 3;
 const LION_BONUS = 1;
 
 // Vrednost u zavisnosti od vremena igre (ms): sporo kreće, pa sve brže.

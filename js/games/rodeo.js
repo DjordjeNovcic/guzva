@@ -13,8 +13,8 @@ export const meta = {
   get name() { return L('Rodeo', 'Rodeo'); },
   get rules() {
     return L(
-      'Telefon je bik! Radi šta tabla kaže: <b>nagni levo/desno</b>, <b>protresi</b>, <b>okreni naopako</b> ili <b>MIRUJ</b>. Vremena je sve manje. Ko ne stigne — <b>pada</b>. Svaka izdržana komanda <b>+1</b>, poslednji na biku <b>+3</b>.',
-      'Your phone is the bull! Do what the board says: <b>tilt left/right</b>, <b>shake</b>, <b>flip it over</b> or <b>FREEZE</b>. You get less and less time. Too slow — you <b>fall off</b>. <b>+1</b> for every command you survive, last rider <b>+3</b>.',
+      'Telefon je bik! Radi šta tabla kaže: <b>nagni levo/desno</b>, <b>protresi</b>, <b>okreni naopako</b> ili <b>MIRUJ</b>. Vremena je sve manje. Ko ne stigne — <b>pada</b>. U svakoj rundi: poslednji na biku <b>+3</b>, ko je pao pre njega <b>+2</b>, pa <b>+1</b>.',
+      'Your phone is the bull! Do what the board says: <b>tilt left/right</b>, <b>shake</b>, <b>flip it over</b> or <b>FREEZE</b>. You get less and less time. Too slow — you <b>fall off</b>. Each round: last rider <b>+3</b>, the one who fell before them <b>+2</b>, then <b>+1</b>.',
     );
   },
 };
@@ -75,9 +75,9 @@ function settle(ctx, seq) {
   const ok = g.alive.filter((id) => g.done[id] === true);
   // Ako su svi pali na istoj komandi — niko ne ispada (bik je bio prejak 😄).
   const fell = ok.length ? g.alive.filter((id) => !ok.includes(id)) : [];
-  for (const id of ok) { const p = ctx.player(id); if (p) p.score += 1; }
   g.alive = g.alive.filter((id) => !fell.includes(id));
   g.out = [...g.out, ...fell];
+  if (fell.length) g.fallGroups = [...(g.fallGroups ?? []), fell];
   g.fell = fell;
   g.allFell = !ok.length;
   g.step = 'result';
@@ -89,7 +89,13 @@ function settle(ctx, seq) {
 function end(ctx) {
   const g = ctx.state.game;
   g.winner = g.alive.length === 1 ? g.alive[0] : null;
-  if (g.winner) { const p = ctx.player(g.winner); if (p) p.score += WIN_BONUS; }
+  // Poeni runde po redosledu: ko je ostao na biku +3; ko je pao poslednji +2, pre njega +1.
+  // Ako ih je više izdržalo do kraja, svi oni dobijaju +3.
+  const award = (id, pts) => { const p = ctx.player(id); if (p && pts > 0) p.score += pts; };
+  for (const id of g.alive) award(id, WIN_BONUS);
+  const groups = g.fallGroups ?? [];
+  // Ko je pao prvi (najgori) ne dobija ništa.
+  groups.slice().reverse().forEach((ids, i) => { const first = i === groups.length - 1; for (const id of ids) award(id, first ? 0 : [2, 1][i] ?? 0); });
   g.step = 'winner';
   ctx.sound('end');
   ctx.broadcast();
@@ -101,6 +107,7 @@ function end(ctx) {
     g.ids = ctx.activePlayers().map((p) => p.id);
     g.alive = [...g.ids];
     g.out = [];
+    g.fallGroups = [];
     g.winner = null;
     g.cmd = null;
     return command(ctx);
@@ -120,7 +127,7 @@ export function renderHost(ctx) {
         <div class="round-label">${L('Runda', 'Round')} ${g.heat}/${g.heats}</div>
         <div class="huge">${w ? '🏆🐂' : '🐂'}</div>
         <h1>${w ? `${w.avatar} ${esc(w.name)} ${L('je ukrotio/la bika!', 'tamed the bull!')}` : L(`Izdržali ste svih ${MAX_ROUNDS} komandi!`, `You survived all ${MAX_ROUNDS} commands!`)}</h1>
-        ${w ? `<p class="rules"><span class="pts plus">+${WIN_BONUS}</span> ${L('bonus za pobedu', 'winner bonus')}</p>` : ''}
+        ${w ? `<p class="rules"><span class="pts plus">+${WIN_BONUS}</span></p>` : ''}
         ${row}
       </section>`;
   }

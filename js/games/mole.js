@@ -11,7 +11,7 @@ export const meta = {
   get name() { return L('Krtica', 'Whack-a-Mole'); },
   emoji: '🔨',
   blitz: true,
-  get rules() { return L('Tapni krticu 🐹 <b>+1</b> i zlatnu ⭐ <b>+3</b> — ali <b>ne bombu</b> 💣 <b>−2</b>! Svima iskaču istim redom.', 'Tap a mole 🐹 <b>+1</b> and a golden one ⭐ <b>+3</b> — but <b>not the bomb</b> 💣 <b>−2</b>! They pop up in the same order for everyone.'); },
+  get rules() { return L('Tapni krticu 🐹 (1) i zlatnu ⭐ (3) — ali <b>ne bombu</b> 💣 (−2)! Svima iskaču istim redom. Ko skupi najviše u rundi: <b>+3</b>, drugi <b>+2</b>, treći <b>+1</b>.', 'Tap a mole 🐹 (1) and a golden one ⭐ (3) — but <b>not the bomb</b> 💣 (−2)! They pop up in the same order for everyone. Best tally each round: <b>+3</b>, second <b>+2</b>, third <b>+1</b>.'); },
 };
 
 const ROUNDS = 2;
@@ -85,10 +85,16 @@ function endRound(ctx, round) {
   ctx.clearTimers();
   clearTimeout(flush);
   flush = null;
-  for (const id of g.ids) {
+  // Zbir sa krtica (🐹 +1, ⭐ +3, 💣 −2) služi samo za poredak u rundi: 1. +3, 2. +2, 3. +1.
+  const order = [...g.ids].sort((a, b) => g.scores[b] - g.scores[a]);
+  g.gained = {};
+  let place = 0;
+  order.forEach((id, i) => {
+    if (i > 0 && g.scores[id] !== g.scores[order[i - 1]]) place = i;
+    g.gained[id] = g.scores[id] > 0 ? [3, 2, 1][place] ?? 0 : 0;
     const p = ctx.player(id);
-    if (p) p.score += g.scores[id];
-  }
+    if (p) p.score += g.gained[id];
+  });
   g.step = 'result';
   ctx.sound('end');
   ctx.broadcast();
@@ -135,7 +141,7 @@ export function renderHost(ctx) {
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
   const rows = [...g.ids].sort((a, b) => g.scores[b] - g.scores[a]);
   const board = `<ol class="results">${rows.map((id, i) => `
-    <li class="result-row" style="--i:${i}"><span class="place">${i + 1}</span><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span class="ms">${g.hits[id].length} ${L('udaraca', 'hits')}</span><span class="pts ${g.scores[id] > 0 ? 'plus' : g.scores[id] < 0 ? 'minus' : ''}">${g.scores[id] > 0 ? '+' : ''}${g.scores[id]}</span></li>`).join('')}</ol>`;
+    <li class="result-row" style="--i:${i}"><span class="place">${i + 1}</span><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span class="ms">${L('zbir', 'tally')} ${g.scores[id]}</span><span class="pts ${g.step === 'result' && g.gained?.[id] ? 'plus' : ''}">${g.step === 'result' ? `+${g.gained?.[id] ?? 0}` : ''}</span></li>`).join('')}</ol>`;
   return `
     <section class="draw-live mole-live">
       <div class="draw-side">${label}<h2>${g.step === 'run' ? L('🔨 Udri krticu!', '🔨 Whack the mole!') : L('🔨 Rezultat runde', '🔨 Round results')}</h2>${board}</div>
@@ -174,20 +180,21 @@ export function renderPlayer(pc) {
     requestAnimationFrame(() => { local.startAt = performance.now(); });
   }
   if (g.step === 'result') {
-    const pts = g.scores[id] ?? 0;
+    const pts = g.gained?.[id] ?? 0;
     const rank = [...g.ids].sort((a, b) => g.scores[b] - g.scores[a]).indexOf(id) + 1;
     return `
       <section class="tap-zone result">
         <div class="huge">${rank === 1 ? '🏆' : pts > 0 ? '🔨' : '💥'}</div>
         <h2>${L(`${rank}. mesto`, `${rank}${['st', 'nd', 'rd'][rank - 1] ?? 'th'} place`)}</h2>
-        <p class="pts-big">${pts > 0 ? '+' : ''}${pts}</p>
+        <p class="muted">${L('Zbir sa krtica', 'Mole tally')}: ${g.scores[id] ?? 0}</p>
+        <p class="pts-big">+${pts}</p>
       </section>`;
   }
   if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You\'re in from the next round')}</h2></section>`;
   startPhoneLoop(pc);
   return `
     <section class="tap-zone mole-phone">
-      <div class="mole-head"><span class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</span><b>${L('Poeni', 'Points')}: <span id="mole-score">${local.score}</span></b></div>
+      <div class="mole-head"><span class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</span><b>${L('Zbir', 'Tally')}: <span id="mole-score">${local.score}</span></b></div>
       ${grid()}
     </section>`;
 }

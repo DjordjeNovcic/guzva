@@ -201,16 +201,25 @@ export function pickTwists(key, pool, n) {
     return Array.from({ length: n }, (_, i) => pool.find((t) => t.id === ids[i]) ?? pool[0]);
   }
   // Težina: neki preokreti mogu da budu češći (npr. klasika) — ponavljamo ih u bazenu.
-  const weighted = pool.flatMap((t) => Array.from({ length: Math.max(1, t.weight ?? 1) }, (_, i) => ({ t, i })));
-  const picked = pickFresh(`twist:${key}`, weighted, n * 3, (x) => `${x.t.id}#${x.i}`).map((x) => x.t);
-  // Bez dva ista zaredom (ako može).
+  // Kao viđeno se pamti samo ono što je stvarno izabrano, pa se bazen troši tačno onoliko koliko se igra.
+  const weighted = pool.flatMap((t) => Array.from({ length: Math.max(1, t.weight ?? 1) }, (_, i) => `${t.id}#${i}`));
+  const store = `ludnica:seen:twist:${key}`;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(store) ?? '[]'); } catch { /* */ }
   const out = [];
-  for (const t of picked) {
-    if (out.length >= n) break;
-    if (out[out.length - 1]?.id === t.id && picked.some((o) => o.id !== t.id && !out.includes(o))) continue;
-    out.push(t);
+  const used = [];
+  for (let k = 0; k < n; k++) {
+    let free = weighted.filter((w) => !seen.includes(w) && !used.includes(w));
+    if (!free.length) { seen = []; free = weighted.filter((w) => !used.includes(w)); }
+    if (!free.length) free = weighted;
+    // Bez dva ista zaredom (ako može).
+    const prev = out[out.length - 1]?.id;
+    const varied = free.filter((w) => w.split('#')[0] !== prev);
+    const pickW = randPick(varied.length ? varied : free);
+    used.push(pickW);
+    out.push(pool.find((t) => t.id === pickW.split('#')[0]));
   }
-  while (out.length < n) out.push(pool[Math.floor(Math.random() * pool.length)]);
+  try { localStorage.setItem(store, JSON.stringify([...seen, ...used].slice(-500))); } catch { /* */ }
   return out;
 }
 export const pickTwist = (key, pool) => pickTwists(key, pool, 1)[0];

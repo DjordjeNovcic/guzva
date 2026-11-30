@@ -127,7 +127,6 @@ body.host:not(.board-body) .tv-late > .signal, body.host:not(.board-body) .tv-la
 
 /* ---------- 🌀 Preokreti (grupa a) ---------- */
 /* Telefon se crta iznova pri svakom stanju — natpis preokreta „uskače“ samo jednom po ekranu. */
-body.player .twist-badge { animation-delay: var(--t, 0ms); }
 body.player .tap-zone .twist-badge { margin: 4px auto 8px; }
 
 /* ⏱️ Sat: „Unazad“ — isti CSS brojači, ali unazad od cilja */

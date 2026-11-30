@@ -44,6 +44,8 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 
 **Tajne ostaju tajne:** sve što igrači ne smeju da znaju pre otkrivanja (odgovori, tajne reči, glasovi, ko je izašao…) ostaje kod glavnog ekrana — u igri su to polja koja počinju sa `_` i nikad ne idu na telefone.
 
+**🌀 Preokreti — igra se ne može naučiti napamet:** skoro sve u igrama je nasumično (vremena, brzine, broj lažnjaka, zadaci, teme), a runde dobijaju preokrete — drugačija pravila, najavljena žutom nalepnicom na TV-u i telefonu. Uređaj koji vodi igru pamti koje je preokrete društvo već videlo, pa se ne ponavljaju dok se ne prođu svi (`pickTwists` u `js/games/common.js`; za probe `?twist=id1,id2` ili `?twist=off`).
+
 **Pošten znak za reakciju:** u igrama gde se reaguje na znak (Refleks, Dvoboj, Stolice, Pecanje…) znak i zvuk prvo dobija telefon, a TV ga pokazuje ~0,7 s kasnije. Telefon meri vreme od trenutka kad je on prikazao znak, pa sporiji internet ne odlučuje.
 
 **📣 Navijanje:** ko je ispao ili čeka red, na telefonu ima emoji dugmad (👏 😂 😱 🔥 🐔 💩) — emoji sa imenom proleti preko table.
@@ -64,6 +66,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
 - **Prvi igrač** (👑) može sa telefona da izabere igru, da je pokrene i da je pokrene ponovo. Igra može da se izabere i na glavnom ekranu.
 - **⚡ Refleks**: telefon je mračan, a kad pozeleni i piše **SAD!**, tapni što brže.
+  - 🌀 Svaka runda je drugačija: lažnjaci (preko 40 reči, 8 boja) iskaču u nasumičnom broju i vremenu, a pravi znak runde uvek piše na ekranu. Preokreti: Druga boja, Treći put, Obrnuto (tapni crveno STOJ!), Reč, Duplo (dva SAD!, sabira se vreme), Mrak (znak samo blesne), Brojanje i Kiša lažnjaka.
   - Poeni: prvi 3, drugi 2, treći 1.
   - Ako tapneš prerano ili na lažni signal (PUŽ!, SAT!, SAĐ!…), dobijaš −1 i ispadaš iz runde.
   - Igra ima 5 rundi, a zamki je sve više. U poslednjoj rundi postoji i zelena zamka „STOJ!“ 😈
@@ -71,6 +74,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - Zvuk i vibracija su isti za svaki znak, i za lažni i za pravi, a na TV-u znak kasni ~0,7 s — gledaj u svoj telefon.
   - Ko je tapnuo i ko je pao vidi se tek na kraju runde („🙈 Mika je pao/la na PUŽ!“), a rezultati se otkrivaju red po red.
 - **💣 Bomba**: kod koga je bomba, mora da reši zadatak na telefonu i tek onda bira kome će je baciti.
+  - 🌀 Svaka runda je drugačija: fitilj ima drugu raspodelu (od 6 do 40 s), a zadataka ima 13 vrsta (novo: redom, prebroj bombe, sriči, najveći broj, boja reči). Preokreti: Dve bombe (5+ igrača), Samo u krug, Kratak fitilj, Vruć krompir (bez zadatka), Teški zadaci i Tihi fitilj.
   - Zadaci su nasumični:
     - preseci pravu žicu (reč je napisana drugom bojom 😈),
     - izračunaj,
@@ -86,6 +90,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - Kod koga pukne: −2, svi ostali +1. Igraju se 3 runde, a svaku počinje nasumičan igrač, nikad onaj kod koga je upravo puklo.
   - Ko nema bombu može da „zeza“ onoga ko je ima (📣 navijanje).
 - **🐔 Kukavica**: balon na TV-u se naduvava, a poeni rastu sve brže. Tapni **IZLAZIM!** i uzmi koliko piše.
+  - 🌀 Svaka runda je drugačija: balon raste drugom brzinom i puca po drugačijoj „sreći“. Preokreti: Zlatni balon (sve ×2), Brzi balon, Lažno pucketanje, Veliki lav (poslednji izašli +3), Slepo (posle 3 broj se ne vidi) i Lud balon (puca bilo gde, od 2 do 14).
   - Ako balon pukne dok si unutra, dobijaš 0.
   - Dok balon raste, niko ne vidi ko je izašao: nema oznake na tabli ni zvuka, sve se otkriva tek kad pukne.
   - Vrednost je 1 već posle pola sekunde i raste sve brže. Mesto pucanja je tajno: obično između 3 i 6, ponekad već na 2, a najviše na 12.
@@ -93,13 +98,15 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - Kad pukne, izlasci se otkrivaju redom kako su se desili, pa 💥. Ako svi izađu pre nego što pukne, ekran otkriva dokle je moglo 😱
   - Igraju se 3 runde. Telefon sam broji uživo, a glavni ekran odlučuje koliko si stvarno uzeo.
 - **⏱️ Unutrašnji sat**: svi istovremeno pokreću štopericu i pokušavaju da je zaustave tačno na cilju.
+  - 🌀 Svaka runda je drugačija: cilj je bilo koje vreme od 2,5 do 16 s (na 0,05 s), sat se vidi nasumično dugo, a tolerancija raste sa dužinom cilja (+2 do 0,15 s + 2%, +1 do 0,4 s + 5%). Preokreti: Pola od X, Unazad (odbrojavanje do nule), Lažni sat (TV ide brže ili sporije, u bilo kojoj rundi), Tihi start (bez zvuka, telefon blesne), Dva cilja, Ritam (4 otkucaja pa tapni na 8.) i Zapamti (cilj se vidi samo na tren).
   - Igra ima 5 rundi, a ciljevi su svaki put drugi (od 3 do 15 s, na pola sekunde). U poslednjoj rundi sat na TV-u vara: ide sporije ili brže.
   - Sat se vidi samo na početku: 2 s, pa 3 s, pa 1 s, pa nimalo.
   - U poslednjoj rundi sat na TV-u se vidi sve vreme, ali ide sporije ili brže (12–25%), a posle runde piše koliko 😈
   - Ko je već stao ne vidi se i ne čuje do kraja runde. Znak za početak svira sam telefon.
-  - Poeni: greška do 0,25 s nosi 2, do 0,7 s 1. Najbliži u rundi dobija još 🎯 +1.
+  - Poeni: blizu cilja +2, malo dalje +1 (tolerancija raste sa dužinom cilja). Najbliži u rundi dobija još 🎯 +1.
   - Na kraju runde TV pokaže sve igrače na vremenskoj liniji oko cilja, od najdaljeg ka najbližem.
 - **🤠 Dvoboj**: dvoje drže telefon spušten niz telo. Na **PUC!** (na TV-u i zvukom) ko prvi podigne telefon, pobeđuje i dobija +3.
+  - 🌀 Svaki dvoboj je drugačiji: lažnjaci (preko 30 reči) imaju nasumičnu boju i zvuk koji nikad ne liči na pucanj, a čekanje je nasumično dugo. Preokreti: Brzo izvlačenje, Dugo čekanje, Trostruki dvoboj (najbrži +3, drugi +1), Kapisle, Velika opklada (+2) i Pucaj u nebo (telefon visoko).
   - Ko se trgne na lažni signal (ČEKAJ…, PIVO!, MAČKA!… — namerno ništa što liči na „PUC“) ili pre vremena, gubi.
   - Ostali se na telefonu klade ko će pobediti. Tačna opklada donosi +1.
   - Znake (lažne i PUC!) svira sam telefon revolveraša, a TV ih pokazuje ~0,7 s kasnije; vibracija je ista za lažnjak i za PUC!.
@@ -109,6 +116,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - Ako nema bar dva telefona sa senzorima, igra se preskače.
   - Parovi se biraju tako da svi igraju podjednako. Sa 2 ili 3 igrača igraju se 3 dvoboja, inače onoliko koliko ima telefona sa senzorima (svako puca dvaput).
 - **🗿 Statua**: svi drže telefon, a na njemu je čaša vode. Svaki pokret prosipa vodu, a ko je prospe svu, ispada.
+  - 🌀 Svaka runda je drugačija: runda traje 30–55 s, a zadaci (preko 40) stižu u nasumičnim razmacima. Preokreti: Zemljotres (zadaci brzo), Ples (dok svira — pleši, kad stane — ni mrd), Na jednoj nozi, Ogledalo, Puna čaša (prosipa se lakše) i Konobar (telefon na dlanu).
   - TV za to vreme izdaje zadatke („Podigni jednu nogu 🦩“, „Zatvori oči 🙈“, „Napravi facu kao da si zagrizao/la limun 🍋“…).
   - Ko ispadne, sme da zasmejava ostale 🤡
   - TV uživo pokazuje svačiju čašu.
@@ -117,6 +125,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - Igraju se 3 runde, najviše 45 s svaka.
   - Pokret se meri senzorima telefona (žiroskop, nagib i trzaji). Bez bar dva telefona sa senzorima Statua se preskače. Uređaj bez senzora (npr. laptop) tu igru samo gleda.
 - **🪢 Konopac**: dva tima se nadvlače. Na telefonu su dugmad LEVO i DESNO, a računa se samo naizmenično tapkanje, kao veslanje. Jedan prst koji zuji ne pomaže.
+  - 🌀 Svaka runda je drugačija: vučenje traje 15–25 s, a timovi se mešaju. Preokreti: Zlatnih 5 sekundi (kraj vuče duplo), Svako za sebe (3/2/1 po tapovima), Sprint, Nokaut (pobeda na pola puta) i Izdajnik (usred runde po jedan iz svakog tima pređe na drugu stranu).
   - Timovi se mešaju svake runde. Tim sa manje igrača nije u nepovoljnijem položaju, jer se snaga deli brojem igrača.
   - Pobednički tim dobija +3 svako, a 💪 najjače ruke runde +2.
   - Igraju se 3 runde po 20 s, a pobeda je i nokautom, kad se mašna izvuče do kraja. Na TV-u i telefonima je traka vremena, a poslednjih 5 s ide veliko odbrojavanje uz pištanje.
@@ -255,6 +264,7 @@ node tests/host-away.cjs http://localhost:4180                  # Domaćin izgub
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 node tests/resilience.cjs http://localhost:4180                  # Isti lik, preskakanje na pravilima, navijanje, osvežen TV, povratak igrača iz nove kartice
 node tests/online-reload.cjs http://localhost:4180               # Kreator online sobe osveži stranicu usred žurke → ista soba, „Nastavi“
+node tests/twists-a.cjs http://localhost:4180 all                # Preokreti u Refleksu, Bombi, Kukavici, Satu, Dvoboju, Statui i Konopcu
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).

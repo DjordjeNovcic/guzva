@@ -130,8 +130,10 @@ async function reflex(browser) {
   const tapper = (page, mode) => page.evaluate((mode) => new Promise((resolve) => {
     const tapped = new Set();
     const stopAt = performance.now() + 240000;
+    let started = false; // soba (.center-card) se vidi i pre početka — kraj tek kad je igra već tekla
     const tick = () => {
-      if (performance.now() > stopAt || document.querySelector('.final, .center-card, .party-final')) return resolve();
+      if (window.__g?.step === 'live') started = true;
+      if (performance.now() > stopAt || (started && document.querySelector('.final, .center-card, .party-final'))) return resolve();
       const zone = document.querySelector('.tap-zone');
       const g = window.__g;
       const sig = g?.signal;

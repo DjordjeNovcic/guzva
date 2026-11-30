@@ -2027,6 +2027,8 @@ body.host:not(.board-body) .stage, body.host:not(.board-body) .ready-strip, body
 .twist-badge small { font-size: 14px; font-weight: 700; opacity: .85; }
 .twist-badge.big b { font-size: 34px; }
 .twist-badge.big small { font-size: 20px; }
+/* Telefon se crta iznova pri svakom stanju — nalepnica „uleti“ samo jednom po ekranu (--t, vidi player.js). */
+body.player .twist-badge { animation-delay: var(--t, 0ms); }
 body.player .twist-badge b { font-size: 17px; }
 body.player .twist-badge small { font-size: 13px; }
 @keyframes twist-in { from { transform: scale(2) rotate(-12deg); opacity: 0; } }

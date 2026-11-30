@@ -22,7 +22,7 @@ export const meta = {
 
 const MAX_MS = 45000;
 const WIN_BONUS = 3;
-const needAt = (sec) => Math.min(7.5, 2 + sec / 5); // mućkova u sekundi
+const needAt = (sec) => Math.min(6, 1.5 + sec / 6); // mućkova u sekundi (6 je već ozbiljno mućkanje)
 
 let flush = null;
 

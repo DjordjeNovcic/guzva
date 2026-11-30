@@ -108,7 +108,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - **🍾 Šampanjac** (blic, pokret): svi mućkaju telefon što jače mogu. Na tabli svakom raste pritisak u boci, a kome prvom izleti čep, dobija +4, drugi +2, treći +1. Tri runde, svaka traži više mućkanja (45, 60, 80).
 - **🤠 Rodeo** (pokret): telefon je bik. Tabla izvikuje komande **nagni levo / nagni desno / protresi / miruj / naopako**, a vremena je sve manje. Ko ne stigne ili se mrdne na „MIRUJ“, pada. Svaka izdržana komanda +1, poslednji na biku +3. Ako svi padnu na istoj komandi, niko ne ispada.
 - **🎣 Pecanje** (pokret): držiš telefon mirno kao štap. Plovak ponekad samo zaigra (lažno), a kad riba zagrize i piše **VUCI!**, trgneš telefon naviše. Prvi +3, drugi +1. Ko trgne ranije, −1 i ostaje bez mamca u toj rundi. Pet rundi, svaka sa drugom „ribom“.
-- **🥔 Vruć krompir** (blic, pokret): svakom se krompir greje, a hladi se mućkanjem. Tempo koji treba stalno raste (od 2 do 7,5 mućkova u sekundi). Ko uspori, izgori i ispada. Svako ko te nadživi dobija +1, a poslednji još +3.
+- **🥔 Vruć krompir** (blic, pokret): svakom se krompir greje, a hladi se mućkanjem. Tempo koji treba stalno raste (od 1,5 do 6 mućkova u sekundi). Ko uspori, izgori i ispada. Svako ko te nadživi dobija +1, a poslednji još +3.
 - **Igre sa pokretom** koriste senzor pokreta telefona (`js/games/motion.js`). Na iPhone-u se pre igre jednom stisne „🔓 Uključi senzore“. Telefon bez senzora (ili računar) dobija zamenu: tapkanje po ekranu ili dugmad.
 - **🕵️ Saboter** (bar 3 igrača): svake runde jedan igrač je tajni saboter, a uloga mu stiže privatno na telefon.
   - Ostali rešavaju brze zadatke: na TV-u piše boja, napisana drugom bojom, a na telefonu tapneš tu boju.

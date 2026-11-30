@@ -171,10 +171,18 @@ function startLoop() {
       return undefined;
     }
     if (!motion.ok) return undefined; // bez senzora: dugmad
-    if (k === 'left' && motion.gamma < -28) return answer(pc, true);
-    if (k === 'right' && motion.gamma > 28) return answer(pc, true);
-    if (k === 'shake' && (local.shakes ?? 0) >= 3) return answer(pc, true);
-    if (k === 'flip' && Math.abs(motion.beta) > 135) return answer(pc, true);
+    if (k === 'shake') { if ((local.shakes ?? 0) >= 3) return answer(pc, true); return undefined; }
+    // Nagib i „naopako“ čitamo iz gravitacije (radi i kad je telefon uspravan);
+    // ako je nema, iz uglova. „Naopako“ = ekran nadole ILI telefon okrenut naglavačke.
+    if (motion.gravOk) {
+      if (k === 'left' && motion.gx > 4.2) return answer(pc, true);
+      if (k === 'right' && motion.gx < -4.2) return answer(pc, true);
+      if (k === 'flip' && (motion.gz < -6 || motion.gy < -6)) return answer(pc, true);
+    } else {
+      if (k === 'left' && motion.gamma < -28) return answer(pc, true);
+      if (k === 'right' && motion.gamma > 28) return answer(pc, true);
+      if (k === 'flip' && Math.abs(motion.beta) > 135) return answer(pc, true);
+    }
     return undefined;
   }, 50);
 }

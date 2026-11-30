@@ -19,7 +19,7 @@ export const meta = {
 };
 
 const ROUNDS = 5;
-const PICK_MS = 12000;
+const PICK_MS = 8000;
 const HANDS = { rock: '✊', paper: '✋', scissors: '✌️' };
 const handName = (k) => ({ rock: L('Kamen', 'Rock'), paper: L('Papir', 'Paper'), scissors: L('Makaze', 'Scissors') })[k];
 const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
@@ -80,7 +80,7 @@ function reveal(ctx, round) {
   g.step = 'reveal';
   ctx.sound('end');
   ctx.broadcast();
-  ctx.after(6000, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
+  ctx.after(3000, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
 export function renderHost(ctx) {

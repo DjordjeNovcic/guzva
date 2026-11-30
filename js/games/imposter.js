@@ -392,11 +392,12 @@ export function renderPlayer(pc) {
   const key = `${g.nonce}:${g.round}`;
   const got = local.word?.key === key ? local.word : null;
   // „Uljez zna“: uljez umesto reči ima samo trag.
-  const myWord = got ? got.word ?? (got.knows ? `🕵️ ${L('ULJEZ', 'IMPOSTER')}` : null) : null;
+  // „Uljez zna“: telefon uljeza izgleda kao svaki drugi (krupno piše trag kao da je reč) — da se ne vidi preko ramena.
+  const myWord = got ? got.word ?? (got.knows ? got.clue : null) : null;
   // Osvežen telefon nema reč — traži je (najviše jednom u 2 s).
   if (!got && g.ids?.includes(id) && g.step !== 'reveal' && mayAsk(pc, key)) pc.send('need-word', { nonce: g.nonce, round: g.round });
   const wordBox = myWord
-    ? `<div class="secret-word ${got.knows ? 'imp-knows' : ''}">${esc(myWord)}</div>${got.knows ? `<p class="imp-clue">${L('Ti si uljez! Trag', 'You\'re the imposter! Clue')}: <b>${esc(got.clue ?? '')}</b> — ${L('blefiraj 😈', 'bluff 😈')}</p>` : ''}`
+    ? `<div class="secret-word">${esc(myWord)}</div>${got.knows ? `<p class="muted small">🤫 ${L('Ovo ti je samo trag — blefiraj', 'This is only a clue — bluff')}</p>` : ''}`
     : `<p class="muted">${L('Čekam reč…', 'Waiting for the word…')}</p>`;
   const badge = twistBadge(badgeFor(g));
 

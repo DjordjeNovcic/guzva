@@ -34,6 +34,12 @@ const DELAY = { 'Đorđe': 80, Mika: 450, Ana: 1000, 'Žika': 0 };
   }
   await host.click('[data-game=chairs]');
   await host.click('[data-action=start]');
+  // Koje faze je tabla pokazala (da proverimo da su preokreti stvarno odigrani).
+  await host.evaluate(() => {
+    window.__seen = new Set();
+    new MutationObserver(() => { const el = document.querySelector('.chairs-live'); if (el) { el.classList.forEach((c) => window.__seen.add(c)); window.__seen.add(`tw-${el.dataset.twist}`); } })
+      .observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
 
   let done = false;
   let sawFakeOrMusic = false;
@@ -73,6 +79,11 @@ const DELAY = { 'Đorđe': 80, Mika: 450, Ana: 1000, 'Žika': 0 };
   const expected = { 'Đorđe': 5, Mika: 1, Ana: 0, 'Žika': 0 };
   console.log('poeni:', JSON.stringify(got), 'očekivano:', JSON.stringify(expected));
   if (!sawFakeOrMusic) errors.push('Žika nije stigao da tapne dok muzika svira');
+  const seen = await host.evaluate(() => [...window.__seen]);
+  for (const tw of TWIST === 'off' ? [] : TWIST.split(',')) if (!seen.includes(`tw-${tw}`)) errors.push(`preokret ${tw} se nije video`);
+  if (TWIST.includes('freeze') && !seen.includes('freeze')) errors.push('nije bilo faze „zamrzni“');
+  if (TWIST.includes('tease') && !seen.includes('tease')) errors.push('nije bilo lažnog „SEDI?“');
+  console.log('faze:', seen.join(' '));
   for (const [n, v] of Object.entries(expected)) if (got[n] !== v) errors.push(`${n}: očekivano ${v}, dobijeno ${got[n]}`);
 
   await browser.close();

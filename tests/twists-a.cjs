@@ -316,7 +316,54 @@ async function bomb(browser) {
   await r.done();
 }
 
-const GAMES = { clock, reflex, bomb };
+// ---------------------------------------------------------------------------
+// 🐔 Kukavica: zlatni balon, slepo, veliki lav. Đorđe izlazi čim može, Mika na ❓ (ili ≥ 4), Žika nikad.
+async function chicken(browser) {
+  console.log('🐔 chicken: gold,blind,lion');
+  const r = await room(browser, 'chicken', { n: 3, speed: 0.5, twist: 'gold,blind,lion' });
+  let finished = false;
+  const run = async (page, want) => {
+    while (!finished) {
+      try {
+        const t = await page.locator('#p-value').innerText({ timeout: 100 }).catch(() => null);
+        if (t != null && want(t)) await page.click('.tap-zone');
+      } catch { /* */ }
+      await page.waitForTimeout(40);
+    }
+  };
+  const [dj, mika] = r.bots;
+  const bots = [run(dj.page, (t) => t !== '0'), run(mika.page, (t) => t === '❓' || Number(t) >= 4)];
+  await r.spy.evaluate(() => {
+    window.res = {}; window.blindShown = false;
+    setInterval(() => {
+      const g = window.lastState?.game;
+      if (!g || g.id !== 'chicken') return;
+      if (g.step === 'live' && g.twist === 'blind' && g.value === null) window.blindShown = true;
+      if (g.step === 'pop') window.res[g.twist] = g.result;
+    }, 40);
+  });
+  if (SHOTS) {
+    await r.host.waitForSelector('.crash-value.gold', { timeout: 30000 });
+    await r.host.waitForTimeout(1500);
+    await shot(r.host, 'tw-chicken-gold-tv');
+  }
+  await r.host.waitForSelector('.final', { timeout: 120000 });
+  finished = true;
+  await Promise.all(bots);
+  const res = await r.spy.evaluate(() => window.res);
+  const blindShown = await r.spy.evaluate(() => window.blindShown);
+  const s = await r.scores();
+  console.log('  poeni:', JSON.stringify(s), '| pucanja:', JSON.stringify(Object.fromEntries(Object.entries(res).map(([k, v]) => [k, v.bust]))), '| natpisi:', [...r.hostBadges].join(', '));
+  check(s['Žika'] === 0, `Žika nikad ne izlazi → 0 (ima ${s['Žika']})`);
+  check(res.gold?.timeline.every((x) => x.value % 2 === 0) && res.gold.bust % 2 === 0, 'Zlatni balon: sve vrednosti su duple (parne)');
+  check(res.blind?.bust <= 3 || blindShown, 'Slepo: posle 3 tabla više ne zna broj (❓)');
+  check(res.lion?.timeline.find((x) => x.id === res.lion.lion)?.bonus === 3, 'Veliki lav: poslednji izašli dobija +3');
+  check(['Zlatni balon', 'Slepo', 'Veliki lav'].every((x) => [...r.hostBadges].some((b) => b.includes(x))), 'natpisi preokreta su se videli na TV-u');
+  check(!r.errors.length, `bez grešaka na stranicama ${r.errors.join('; ')}`);
+  await r.done();
+}
+
+const GAMES = { clock, reflex, bomb, chicken };
 
 (async () => {
   const browser = await chromium.launch();

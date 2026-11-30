@@ -177,7 +177,7 @@ body.host:not(.board-body) .signal.blinky::after { animation-delay: calc(.7s + v
 .odd-grid.many { grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .odd-grid.many .odd-cell { font-size: 28px; padding: 8px 0; }
 .order-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 300px; }
-.order-cell { font: 900 34px var(--font); aspect-ratio: 1.3; border-radius: 14px; border: 3px solid #111118; background: var(--card); color: var(--text); cursor: pointer; }
+.order-cell { font: 900 34px var(--font); aspect-ratio: 1.3; border-radius: 14px; border: 3px solid #111118; background: var(--card); color: #111118; cursor: pointer; box-shadow: 4px 4px 0 #111118; }
 .order-cell.done { background: #1fae4e; color: #fff; }
 .order-cell.empty { border: 0; background: transparent; }
 .count-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; font-size: 32px; line-height: 1.15; max-width: 340px; }
@@ -201,3 +201,16 @@ body.host:not(.board-body) .signal.blinky::after { animation-delay: calc(.7s + v
   body.player.online .count-grid { font-size: 24px; }
   body.player.online .stroop-word { padding: 10px 4px; font-size: 17px; }
 }
+
+/* 🐔 Kukavica: preokreti */
+.balloon-stage { position: relative; }
+.balloon-stage.gold .chick-wobble { filter: sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.15) drop-shadow(0 0 18px #ffd000); }
+.crash-value.gold, .chicken-now.gold span { color: #ffd000; text-shadow: 0 0 22px #ffb300; }
+.chick-jolt { animation: chick-jolt .45s ease-out; }
+@keyframes chick-jolt { 20% { transform: scale(1.08) rotate(-9deg); } 45% { transform: scale(.94) rotate(7deg); } 70% { transform: scale(1.03) rotate(-3deg); } }
+.chick-crack { position: absolute; left: 60%; top: 34%; z-index: 2; font-size: clamp(48px, calc(6 * var(--vw1, 1vw)), 90px); pointer-events: none; animation: chick-crack .7s ease-out forwards; }
+@keyframes chick-crack { 0% { opacity: 0; transform: scale(2.2) rotate(-20deg); } 15% { opacity: 1; transform: scale(1) rotate(8deg); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(.8) rotate(0); } }
+.chicken-live .twist-badge { position: relative; z-index: 3; }
+/* Sa natpisom preokreta balon i broj su malo manji, da sve stane na 720p TV. */
+.chicken-live .twist-badge ~ .balloon-stage { height: clamp(190px, calc(31 * var(--vh1, 1vh)), 340px); }
+.chicken-live .twist-badge ~ .crash-value { font-size: clamp(64px, calc(9.5 * var(--vw1, 1vw)), 130px); }

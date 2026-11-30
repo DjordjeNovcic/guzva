@@ -171,3 +171,8 @@ body.player .pen-wind { font-size: 17px; }
 .chairs-live.fake.tease .chairs-cue { color: #ffe600; }
 .chairs-live.fake.slow .player-chip.dancing { animation: dance 1.4s ease-in-out infinite alternate; }
 .chairs-phone .twist-badge { margin: 0 auto 6px; }
+
+/* 🔫 Vodeni pištolj: više komora, smer */
+.squirt-cyl .cham.wet2 { background: #3b82f688; border-color: #93c5fd; }
+.squirt-dir { font-weight: 900; font-size: 22px; margin: 0; }
+.squirt-phone .twist-badge { margin: 0 auto; }

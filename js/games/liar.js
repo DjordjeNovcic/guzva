@@ -6,7 +6,7 @@
 // stoje u poljima sa „_“ i stižu na telefone tek na otkrivanju.
 import { esc, shuffle } from '../ui.js';
 import { L, byLang, getLang } from '../i18n.js';
-import { P, choiceButtons, intro, introPhone, normalize, pickFresh, reactBar, sameAnswer, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone, toLatin } from './common.js';
+import { P, choiceButtons, intro, introPhone, normalize, pickFresh, pickTwists, randPick, randStep, reactBar, sameAnswer, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone, toLatin, twistBadge } from './common.js';
 
 export const meta = {
   id: 'liar',
@@ -16,11 +16,40 @@ export const meta = {
   get rules() { return L('Smisli <b>uverljiv lažni odgovor</b> na čudno pitanje. Onda svi biraju šta je istina. Pogodiš istinu <b>+2</b>, a za svakog koga prevariš <b>+1</b>.', 'Make up a <b>believable fake answer</b> to an odd question. Then everyone picks which one is the truth. Spot the truth <b>+2</b>, and <b>+1</b> for everyone you fool.'); },
 };
 
-const ROUNDS = 4;
-const WRITE_MS = 50000;
-const VOTE_MS = 25000;
 const TRUTH = 2;
 const FOOLED = 1;
+
+// 🌀 Preokreti: svaka runda može da ima drugačije pravilo (vidi pickTwists u common.js).
+// Prvi je uvek „klasika“. `fits` = koja pitanja odgovaraju preokretu (npr. samo ona sa brojem).
+const TWISTS = [
+  { id: 'classic', weight: 2, emoji: '🤥', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'fast', emoji: '⚡', get name() { return L('Brzo!', 'Quick!'); }, get hint() { return L('Samo 20 sekundi za laž', 'Only 20 seconds to lie'); } },
+  { id: 'short', emoji: '✂️', get name() { return L('Kratko', 'Short'); }, get hint() { return L('Laž od najviše 2 reči', 'Your lie: 2 words max'); } },
+  { id: 'letter', emoji: '🔤', get name() { return L('Prvo slovo', 'First letter'); }, get hint() { return L('Istina počinje ovim slovom — i tvoja laž mora', 'The truth starts with this letter — so must your lie'); } },
+  { id: 'numbers', emoji: '🔢', get name() { return L('Brojevi', 'Numbers'); }, get hint() { return L('Odgovor je broj — i u laži mora biti broj', 'The answer is a number — your lie needs one too'); } },
+  { id: 'master', emoji: '🎭', get name() { return L('Majstor laži', 'Master liar'); }, get hint() { return L('+2 za svakog koga prevariš', '+2 for everyone you fool'); } },
+  { id: 'funny', emoji: '😂', get name() { return L('Najsmešnija laž', 'Funniest lie'); }, get hint() { return L('Posle glasanja biraš i najsmešniju laž: autor +1', 'After voting, pick the funniest lie too: its author +1'); } },
+];
+const twistOf = (g) => TWISTS.find((t) => t.id === g?.tw) ?? TWISTS[0];
+const wordsIn = (text) => shown(text).split(' ').filter(Boolean).length;
+const FITS = {
+  short: (q) => wordsIn(q[1]) <= 2,
+  // Slovo ne sme da oda istinu: bez brojeva, bez predloga na početku („na Veneri“), bar 3 slova.
+  letter: (q) => { const s = shown(q[1]); return /^[a-z]/.test(s) && s.length >= 3 && keyOf(q[1])[0] === s[0] && !/\d/.test(s); },
+  numbers: (q) => /\d/.test(keyOf(q[1])),
+};
+// Vreme za pisanje i glasanje se menja od runde do runde (sekunde).
+const writeMs = (t) => (t.id === 'fast' ? 20 : t.id === 'short' ? randStep(30, 40, 5) : randStep(40, 55, 5)) * 1000;
+const voteMs = (t) => (t.id === 'fast' ? 15 : t.id === 'funny' ? randStep(30, 35, 5) : randStep(20, 30, 5)) * 1000;
+
+// Da li laž poštuje pravilo runde (proverava i telefon, da odmah javi, i domaćin).
+function ruleError(g, text) {
+  const s = shown(text);
+  if (g.tw === 'short' && wordsIn(text) > 2) return 'long';
+  if (g.tw === 'letter' && s[0] !== g.letter) return 'letter';
+  if (g.tw === 'numbers' && !/\d/.test(s)) return 'number';
+  return null;
+}
 
 // --- isti izgled za sve odgovore ---
 // Laži stižu malim slovima i bez kvačica, a istina je napisana lepo — to bi je odalo.
@@ -368,29 +397,49 @@ const QUESTIONS = () => byLang({ sr: [
 ] });
 
 export function start(ctx) {
-  const list = QUESTIONS();
+  const rounds = randPick([3, 4, 4, 5]);
+  const twists = pickTwists('liar', TWISTS, rounds);
   ctx.state.game = {
-    id: 'liar', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro',
+    id: 'liar', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds, step: 'intro',
     ids: [], question: '', truth: '', wrote: [], options: [], voted: [], votes: {}, result: null,
-    _qs: pickFresh(`liar:${getLang()}`, list, ROUNDS, (q) => q[0]),
+    _twists: twists.map((t) => t.id),
+    _qs: pickQuestions(twists),
   };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
+}
+
+// Za svaku rundu pitanje koje odgovara njenom preokretu; ista pitanja se ne ponavljaju (pickFresh).
+function pickQuestions(twists) {
+  const list = QUESTIONS();
+  const out = [];
+  for (const t of twists) {
+    const fits = FITS[t.id] ?? (() => true);
+    let pool = list.filter((q) => fits(q) && !out.includes(q));
+    if (!pool.length) pool = list.filter((q) => !out.includes(q));
+    out.push(pickFresh(`liar:${getLang()}`, pool, 1, (q) => q[0])[0]);
+  }
+  return out;
 }
 
 function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   const [question, truth, alts = ''] = g._qs[(g.round - 1) % g._qs.length];
+  let tw = g._twists[g.round - 1] ?? 'classic';
+  if (FITS[tw] && !FITS[tw]([question, truth])) tw = 'classic'; // pitanje ne odgovara (ne bi trebalo da se desi)
+  const t = TWISTS.find((x) => x.id === tw);
   Object.assign(g, {
-    question, truth: '', wrote: [], options: [], voted: [], votes: {}, result: null, step: 'write',
-    _truth: truth, _alts: [truth, ...alts.split('|').filter(Boolean)], _lies: {}, _truthKey: null, _authors: {}, _votes: {},
+    question, truth: '', wrote: [], options: [], voted: [], funnied: [], votes: {}, funny: {}, result: null, step: 'write',
+    tw, letter: tw === 'letter' ? shown(truth)[0] : null,
+    _truth: truth, _alts: [truth, ...alts.split('|').filter(Boolean)], _lies: {}, _truthKey: null, _authors: {}, _votes: {}, _funny: {},
   });
   g.ids = ctx.activePlayers().map((p) => p.id);
-  startTimer(ctx, g, WRITE_MS);
+  const ms = writeMs(t);
+  startTimer(ctx, g, ms);
   ctx.sound('go');
   ctx.broadcast();
-  ctx.after(WRITE_MS, () => startVote(ctx, g.round));
+  ctx.after(ms, () => startVote(ctx, g.round));
 }
 
 const live = (ctx, ids) => ids.filter((id) => ctx.player(id)?.connected);
@@ -403,6 +452,11 @@ export function onMessage(ctx, from, type, payload) {
     const text = String(payload.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!shown(text) || !keyOf(text)) {
       ctx.sendTo(from, 'liar-bad', { nonce: g.nonce, round: g.round, why: 'empty' });
+      return;
+    }
+    const broke = ruleError(g, text);
+    if (broke) {
+      ctx.sendTo(from, 'liar-bad', { nonce: g.nonce, round: g.round, why: broke });
       return;
     }
     if (tooTrue(text, g._alts)) {
@@ -433,10 +487,28 @@ export function onMessage(ctx, from, type, payload) {
     g._votes[from] = option.key;
     g.voted.push(from);
     ctx.sound('tap');
-    if (live(ctx, g.ids).every((id) => id in g._votes)) reveal(ctx, g.round);
+    if (allVoted(ctx, g)) reveal(ctx, g.round);
+    else ctx.broadcast();
+    return;
+  }
+
+  // 😂 Najsmešnija laž (posle glasanja za istinu): bilo koji odgovor osim svog, ili „preskoči“.
+  if (type === 'funny' && g.step === 'vote' && g.tw === 'funny' && (from in g._votes) && !(from in g._funny)) {
+    const option = payload.key ? g.options.find((o) => o.key === payload.key) : null;
+    if (payload.key && !option) return;
+    if (option && (g._authors[option.key] ?? []).includes(from)) {
+      ctx.sendTo(from, 'liar-mine', { nonce: g.nonce, round: g.round, keys: mineOf(g, from), ownFunny: true });
+      return;
+    }
+    g._funny[from] = option?.key ?? null;
+    g.funnied.push(from);
+    ctx.sound('pass');
+    if (allVoted(ctx, g)) reveal(ctx, g.round);
     else ctx.broadcast();
   }
 }
+
+const allVoted = (ctx, g) => live(ctx, g.ids).every((id) => id in g._votes && (g.tw !== 'funny' || id in g._funny));
 
 const mineOf = (g, id) => Object.keys(g._authors).filter((k) => g._authors[k].includes(id));
 const randKey = (taken) => {
@@ -477,10 +549,11 @@ function startVote(ctx, round) {
   g._authors = Object.fromEntries(options.map((o) => [o.key, o.authors]));
   g.options = shuffle(options).map(({ key, text }) => ({ key, text })); // javno: samo tekst, bez autora
   g.step = 'vote';
-  startTimer(ctx, g, VOTE_MS);
+  const ms = voteMs(twistOf(g));
+  startTimer(ctx, g, ms);
   ctx.sound('fake');
   ctx.broadcast();
-  ctx.after(VOTE_MS, () => reveal(ctx, round));
+  ctx.after(ms, () => reveal(ctx, round));
 }
 
 function reveal(ctx, round) {
@@ -490,16 +563,23 @@ function reveal(ctx, round) {
   stopTimer(g);
   const gained = {};
   const add = (id, n) => { gained[id] = (gained[id] ?? 0) + n; };
+  const fooled = g.tw === 'master' ? 2 : FOOLED;
   for (const [voter, key] of Object.entries(g._votes)) {
     if (key === g._truthKey) add(voter, TRUTH);
-    else for (const author of g._authors[key] ?? []) add(author, FOOLED);
+    else for (const author of g._authors[key] ?? []) add(author, fooled);
   }
+  // 😂 Najsmešnija laž: odgovor sa najviše glasova (ako je laž) — autori +1.
+  const funny = {};
+  for (const key of Object.values(g._funny)) if (key) funny[key] = (funny[key] ?? 0) + 1;
+  const most = Math.max(0, ...Object.values(funny));
+  const funniest = most ? Object.keys(funny).filter((k) => funny[k] === most && k !== g._truthKey) : [];
+  for (const k of funniest) for (const author of g._authors[k] ?? []) add(author, 1);
   for (const [id, pts] of Object.entries(gained)) {
     const p = ctx.player(id);
     if (p) p.score += pts;
   }
   // Sad sve postaje javno.
-  g.options = g.options.map((o) => ({ ...o, truth: o.key === g._truthKey, authors: g._authors[o.key] ?? [] }));
+  g.options = g.options.map((o) => ({ ...o, truth: o.key === g._truthKey, authors: g._authors[o.key] ?? [], funny: funny[o.key] ?? 0, funniest: funniest.includes(o.key) }));
   g.votes = { ...g._votes };
   g.truth = shown(g._truth);
   g.result = { gained };
@@ -509,17 +589,21 @@ function reveal(ctx, round) {
   ctx.after(9000, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
+// 🔤 Slovo kojim počinje istina (preokret „Prvo slovo“).
+const letterTag = (g) => (g.letter ? `<div class="liar-letter" data-key="lt-${g.nonce}-${g.round}">${L('Istina počinje slovom', 'The truth starts with')} <b>${esc(g.letter.toUpperCase())}</b></div>` : '');
+
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · ne govori naglas šta si napisao/la 🤫`, `${g.rounds} questions · don’t say out loud what you wrote 🤫`));
-  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
-  const q = `<h1 class="big-question">${esc(g.question)}</h1>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · ne govori naglas šta si napisao/la 🤫 · pazi na preokrete 🌀`, `${g.rounds} questions · don’t say out loud what you wrote 🤫 · watch out for twists 🌀`));
+  const t = twistOf(g);
+  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(t, g.step === 'write')}`;
+  const q = `<h1 class="big-question">${esc(g.question)}</h1>${letterTag(g)}`;
 
   if (g.step === 'write') {
     const done = g.wrote.length;
     return `
-      <section class="talk-live">${label}${q}
+      <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
         <p class="rules">${L('Na telefonu napiši <b>uverljivu laž</b> · napisalo', 'Write a <b>believable lie</b> on your phone · written')}: <b>${done}/${g.ids.length}</b></p>
         ${timerHost(g)}
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.wrote.includes(id) ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.wrote.includes(id) ? '✍️' : '🤔'}</span></li>`).join('')}</ul>
@@ -528,16 +612,16 @@ export function renderHost(ctx) {
 
   if (g.step === 'vote') {
     return `
-      <section class="talk-live">${label}${q}
+      <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
         <ol class="answer-list liar-options">${g.options.map((o) => `<li>${esc(o.text)}</li>`).join('')}</ol>
         ${timerHost(g)}
-        <p class="muted">${L('Glasajte na telefonu: šta je istina? · glasalo', 'Vote on your phone: what is the truth? · voted')} ${g.voted.length}/${g.ids.length}</p>
+        <p class="muted">${L('Glasajte na telefonu: šta je istina? · glasalo', 'Vote on your phone: what is the truth? · voted')} ${g.voted.length}/${g.ids.length}${g.tw === 'funny' ? ` · 😂 ${g.funnied.length}/${g.ids.length}` : ''}</p>
       </section>`;
   }
 
   if (g.result?.empty) {
     return `
-      <section class="talk-live">${label}${q}
+      <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
         <div class="liar-nobody">😇 ${L('Niko nije slagao — nema glasanja.', 'Nobody lied — no vote this time.')}</div>
         <ol class="answer-list reveal liar-options"><li class="truth"><span class="answer-text">✅ ${esc(g.truth)}</span><span class="answer-meta"><b>${L('ISTINA', 'TRUTH')}</b></span></li></ol>
       </section>`;
@@ -546,12 +630,12 @@ export function renderHost(ctx) {
   // otkrivanje
   const voters = (key) => Object.entries(g.votes).filter(([, k]) => k === key).map(([id]) => P(players, id)?.avatar ?? '').join(' ');
   return `
-    <section class="talk-live">${label}${q}
+    <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
       <ol class="answer-list reveal liar-options">${g.options.map((o) => `
         <li class="${o.truth ? 'truth' : 'lie'}">
           <span class="answer-text">${o.truth ? '✅' : '🤥'} ${esc(o.text)}</span>
           <span class="answer-meta">${o.truth ? `<b>${L('ISTINA', 'TRUTH')}</b>` : `${L('laž', 'lie')}: ${o.authors.map((a) => `${P(players, a)?.avatar ?? ''} ${esc(P(players, a)?.name ?? '')}`).join(', ')}`}
-          ${voters(o.key) ? ` · ${o.truth ? L('pogodili', 'spotted') : L('poverovali', 'fooled')}: ${voters(o.key)}` : ''}</span>
+          ${voters(o.key) ? ` · ${o.truth ? L('pogodili', 'spotted') : L('poverovali', 'fooled')}: ${voters(o.key)}` : ''}${o.funny ? ` · <span class="liar-funny ${o.funniest ? 'top' : ''}">😂×${o.funny}${o.funniest ? ' +1' : ''}</span>` : ''}</span>
         </li>`).join('')}</ol>
       <div class="scoreboard">${g.ids.map((id) => `<span class="score-chip">${P(players, id)?.avatar} ${esc(P(players, id)?.name ?? '')} <b>+${g.result.gained[id] ?? 0}</b></span>`).join('')}</div>
     </section>`;
@@ -569,6 +653,7 @@ export function onPrivate(pc, type, payload) {
   if (type === 'liar-mine') {
     pc.local.mine = { key, keys: payload.keys ?? [] };
     if (payload.own) { pc.local.voted = null; pc.local.ownWarn = key; }
+    if (payload.ownFunny) pc.local.funny = null;
     pc.render();
   }
 }
@@ -581,7 +666,8 @@ export function renderPlayer(pc) {
   const { local, id } = pc;
   if (g.step === 'intro') return introPhone(meta, L('Pazi da tvoja laž zvuči kao istina 😏', 'Make your lie sound like the truth 😏'));
   const key = `${g.nonce}:${g.round}`;
-  if (local.key !== key) { local.key = key; local.draft = {}; local.sentLie = null; local.voted = null; }
+  if (local.key !== key) { local.key = key; local.draft = {}; local.sentLie = null; local.voted = null; local.funny = null; }
+  const badge = twistBadge(twistOf(g));
   if (!g.ids.includes(id)) return waiting('👀', L('Gledaš ovu rundu', 'You’re watching this round'), `<p class="muted">${esc(g.question)}</p>`);
 
   if (g.step === 'write') {
@@ -589,13 +675,19 @@ export function renderPlayer(pc) {
       return waiting('✍️', L('Tvoja laž:', 'Your lie:'), `<p class="penalty-text">${esc(local.sentLie ?? '…')}</p><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>`, timerPhone(g, local));
     }
     const bad = local.badLie?.key === key ? local.badLie.why : null;
-    const warn = bad === 'truth'
-      ? `<p class="error">${L('To je (skoro) tačan odgovor! 😅 Smisli laž.', 'That’s (nearly) the real answer! 😅 Make up a lie.')}</p>`
-      : bad === 'empty' ? `<p class="error">${L('Napiši rečima ili brojem 🙂', 'Use words or numbers 🙂')}</p>` : '';
+    const why = {
+      truth: L('To je (skoro) tačan odgovor! 😅 Smisli laž.', 'That’s (nearly) the real answer! 😅 Make up a lie.'),
+      empty: L('Napiši rečima ili brojem 🙂', 'Use words or numbers 🙂'),
+      long: L('Najviše 2 reči! ✂️', '2 words max! ✂️'),
+      letter: L(`Laž mora da počne slovom ${(g.letter ?? '').toUpperCase()} 🔤`, `Your lie must start with ${(g.letter ?? '').toUpperCase()} 🔤`),
+      number: L('U laži mora biti broj 🔢', 'Your lie needs a number 🔢'),
+    };
+    const warn = bad && why[bad] ? `<p class="error">${why[bad]}</p>` : '';
     return `
       <section class="tap-zone talk-phone">
+        ${badge}
         <p class="muted">${L('Pitanje:', 'Question:')}</p>
-        <h2>${esc(g.question)}</h2>
+        <h2>${esc(g.question)}</h2>${letterTag(g)}
         ${timerPhone(g, local)}
         ${warn}
         ${textForm(local, { name: 'g-lie', placeholder: L('Tvoja uverljiva laž…', 'Your believable lie…'), button: L('Pošalji 🤥', 'Send 🤥'), max: 60 })}
@@ -603,7 +695,21 @@ export function renderPlayer(pc) {
   }
 
   if (g.step === 'vote') {
-    if (g.voted.includes(id) || local.voted === key) {
+    const votedTruth = g.voted.includes(id) || local.voted === key;
+    // 😂 Drugi korak: najsmešnija laž (bilo koji odgovor osim svog).
+    if (votedTruth && g.tw === 'funny' && !g.funnied?.includes(id) && local.funny !== key) {
+      const mine = local.mine?.key === key ? local.mine.keys : [];
+      if (local.mine?.key !== key && local.askedMine !== key) { local.askedMine = key; pc.send('mine', { nonce: g.nonce, round: g.round }); }
+      return `
+      <section class="tap-zone talk-phone">
+        ${badge}
+        <h2>${L('A najsmešnija laž?', 'And the funniest lie?')} 😂</h2>
+        ${timerPhone(g, local)}
+        ${choiceButtons(g.options.filter((o) => !mine.includes(o.key)).map((o) => ({ value: o.key, label: esc(o.text) })), 'funny')}
+        <button class="btn" data-g="funny" data-v="">${L('Preskoči', 'Skip')}</button>
+      </section>`;
+    }
+    if (votedTruth) {
       return waiting('🗳️', L('Glasao/la si', 'Vote sent'), `<p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>`, timerPhone(g, local));
     }
     const mine = local.mine?.key === key ? local.mine.keys : null;
@@ -611,6 +717,7 @@ export function renderPlayer(pc) {
     const options = g.options.filter((o) => !mine?.includes(o.key));
     return `
       <section class="tap-zone talk-phone">
+        ${badge}
         <h2>${L('Šta je istina?', 'What is the truth?')}</h2>
         <p class="muted">${esc(g.question)}</p>
         ${local.ownWarn === key ? `<p class="error">${L('To je tvoja laž 😄 Izaberi drugo.', 'That’s your own lie 😄 Pick another.')}</p>` : ''}
@@ -635,15 +742,23 @@ export function playerSubmit(pc, form) {
   if (form.dataset.form !== 'g-lie' || g.step !== 'write') return;
   const text = takeDraft(pc.local, 'g-lie').trim();
   if (!text) return;
-  if (!shown(text) || !keyOf(text)) { pc.local.badLie = { key: `${g.nonce}:${g.round}`, why: 'empty' }; pc.render(); return; }
+  const why = !shown(text) || !keyOf(text) ? 'empty' : ruleError(g, text);
+  if (why) { pc.local.badLie = { key: `${g.nonce}:${g.round}`, why }; pc.render(); return; }
   pc.local.sentLie = text;
   pc.send('lie', { nonce: g.nonce, round: g.round, text });
   pc.render();
 }
 
 export function playerTap(pc, event) {
-  const btn = event?.target?.closest?.('[data-g="vote"]');
   const g = pc.state.game;
+  const fun = event?.target?.closest?.('[data-g="funny"]');
+  if (fun && g.step === 'vote') {
+    pc.local.funny = `${g.nonce}:${g.round}`;
+    pc.send('funny', { nonce: g.nonce, round: g.round, key: fun.dataset.v || null });
+    pc.render();
+    return;
+  }
+  const btn = event?.target?.closest?.('[data-g="vote"]');
   if (!btn || g.step !== 'vote') return;
   pc.local.voted = `${g.nonce}:${g.round}`;
   pc.send('vote', { nonce: g.nonce, round: g.round, key: btn.dataset.v });

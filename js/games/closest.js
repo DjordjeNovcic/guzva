@@ -4,7 +4,7 @@
 // Pitanja sa odgovorima i procene su tajni (`_qs`, `_answer`, `_guesses`) do otkrivanja.
 import { esc } from '../ui.js';
 import { L, byLang, fmtNum, getLang } from '../i18n.js';
-import { P, intro, introPhone, pickFresh, reactBar, resultsAttrs, REVEAL_STEP, revealSound, since, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone } from './common.js';
+import { P, intro, introPhone, pickFresh, pickTwists, randPick, randStep, reactBar, resultsAttrs, REVEAL_STEP, revealSound, since, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone, twistBadge } from './common.js';
 
 export const meta = {
   id: 'closest',
@@ -13,9 +13,21 @@ export const meta = {
   get rules() { return L('Pitanje — odgovor je <b>broj</b>. Upiši procenu. Najbliži tačnom <b>+3</b>, drugi <b>+2</b>, treći <b>+1</b>.', 'The answer is a <b>number</b>. Type your guess. Closest gets <b>+3</b>, second <b>+2</b>, third <b>+1</b>.'); },
 };
 
-const ROUNDS = 5;
-const GUESS_MS = 30000;
 const POINTS = [3, 2, 1];
+
+// 🌀 Preokreti (vidi pickTwists u common.js). Prvi je „klasika“.
+const TWISTS = [
+  { id: 'classic', weight: 2, emoji: '🎯', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'under', emoji: '📉', get name() { return L('Ne prelazi!', 'Don’t go over!'); }, get hint() { return L('Pobeđuje najbliži ISPOD tačnog broja — preko = 0', 'Closest WITHOUT going over wins — over = 0'); } },
+  { id: 'double', emoji: '💰', get name() { return L('Dupli poeni', 'Double points'); }, get hint() { return L('Ova runda nosi duplo: +6 · +4 · +2', 'This round counts double: +6 · +4 · +2'); } },
+  { id: 'range', emoji: '↔️', get name() { return L('Opseg', 'Range'); }, get hint() { return L('Upiši OD–DO · najuži opseg u kom je tačan broj pobeđuje', 'Give a FROM–TO range · the narrowest one containing the answer wins'); } },
+  { id: 'zone', emoji: '🟢', get name() { return L('Zona', 'The zone'); }, get hint() { return L('Do 10% od tačnog +3 · do 25% +1 — mogu svi!', 'Within 10% +3 · within 25% +1 — everyone can score!'); } },
+  { id: 'fast', emoji: '⚡', get name() { return L('Brzo!', 'Quick!'); }, get hint() { return L('Samo 12 sekundi — po osećaju!', 'Only 12 seconds — go with your gut!'); } },
+  { id: 'hint', emoji: '🔍', get name() { return L('Trag', 'Clue'); }, get hint() { return L('Znaš koliko cifara ima tačan odgovor', 'You know how many digits the answer has'); } },
+  { id: 'crowd', emoji: '👥', get name() { return L('Pobedi gomilu', 'Beat the crowd'); }, get hint() { return L('Bliži od PROSEKA svih procena +2 · najbliži još +1', 'Closer than the AVERAGE guess +2 · closest gets +1 more'); } },
+];
+const twistOf = (g) => TWISTS.find((t) => t.id === g?.tw) ?? TWISTS[0];
+const guessMs = (tw) => (tw === 'fast' ? 12 : tw === 'range' ? randStep(35, 45, 5) : randStep(20, 35, 5)) * 1000;
 // Samo proverene vrednosti.
 const QUESTIONS_SR = [
   // --- LUDNICA: pitanja koja niko ne zna napamet ---
@@ -622,11 +634,13 @@ export function parseNum(raw) {
 
 export function start(ctx) {
   const QUESTIONS = byLang({ sr: QUESTIONS_SR, en: QUESTIONS_EN });
+  const rounds = randPick([4, 5, 5, 6]);
   ctx.state.game = {
-    id: 'closest', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro',
+    id: 'closest', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds, step: 'intro',
     // Pitanja (sa odgovorima) su tajna: na telefone ide samo tekst trenutnog pitanja.
     // Ista se ne ponavljaju dok ne prođu sva (pamti uređaj koji vodi igru).
-    _qs: pickFresh(`closest:${getLang()}`, QUESTIONS, ROUNDS, (q) => q[0]),
+    _qs: pickFresh(`closest:${getLang()}`, QUESTIONS, rounds, (q) => q[0]),
+    _twists: pickTwists('closest', TWISTS, rounds).map((t) => t.id),
   };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
@@ -636,20 +650,33 @@ function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   const [question, value] = g._qs[(g.round - 1) % g._qs.length];
-  Object.assign(g, { question, answer: null, guessed: [], _answer: value, _guesses: {}, result: null, step: 'guess' });
+  const tw = g._twists[g.round - 1] ?? 'classic';
+  Object.assign(g, {
+    question, tw, answer: null, guessed: [], _answer: value, _guesses: {}, result: null, step: 'guess',
+    // 🔍 Trag: broj cifara (godine i tako su 4 cifre — i to je trag)
+    digits: tw === 'hint' ? String(Math.floor(Math.abs(value))).length : null,
+  });
   g.ids = ctx.activePlayers().map((p) => p.id);
-  startTimer(ctx, g, GUESS_MS);
+  const ms = guessMs(tw);
+  startTimer(ctx, g, ms);
   ctx.sound('go');
   ctx.broadcast();
-  ctx.after(GUESS_MS, () => reveal(ctx, g.round));
+  ctx.after(ms, () => reveal(ctx, g.round));
 }
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
   if (type !== 'guess' || g.step !== 'guess' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
-  const n = parseNum(payload.value);
-  if (!Number.isFinite(n)) return;
-  g._guesses[from] = n;
+  if (g.tw === 'range') {
+    const lo = parseNum(payload.lo);
+    const hi = parseNum(payload.hi);
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return;
+    g._guesses[from] = { lo: Math.min(lo, hi), hi: Math.max(lo, hi) };
+  } else {
+    const n = parseNum(payload.value);
+    if (!Number.isFinite(n)) return;
+    g._guesses[from] = n;
+  }
   if (!g.guessed.includes(from)) g.guessed.push(from);
   ctx.sound('pass');
   if (g.ids.every((id) => g.guessed.includes(id) || !ctx.player(id)?.connected)) reveal(ctx, g.round);
@@ -658,25 +685,59 @@ export function onMessage(ctx, from, type, payload) {
 
 const revealMs = (n) => 250 + n * REVEAL_STEP + 300;
 
+// Mesta po `diff` (manje = bolje); isti razmak = isto mesto. Redovi sa `out` idu na kraj, bez mesta.
+function rank(rows) {
+  rows.sort((a, b) => (a.out - b.out) || (a.diff - b.diff));
+  let place = 0;
+  rows.forEach((r, i) => {
+    if (i > 0 && (r.diff !== rows[i - 1].diff || r.out !== rows[i - 1].out)) place = i;
+    r.place = r.out ? null : place + 1;
+  });
+  return rows;
+}
+
+// Bodovanje runde po preokretu. guesses: { id: broj } ili (Opseg) { id: {lo, hi} }.
+export function score(tw, answer, guesses) {
+  const entries = Object.entries(guesses);
+  if (tw === 'range') {
+    const rows = rank(entries.map(([id, x]) => {
+      const inside = x.lo <= answer && answer <= x.hi;
+      // širina opsega; promašaji idu na kraj (po tome koliko su promašili)
+      return { id, lo: x.lo, hi: x.hi, v: (x.lo + x.hi) / 2, out: inside ? 0 : 1, diff: inside ? x.hi - x.lo : Math.min(Math.abs(x.lo - answer), Math.abs(x.hi - answer)) };
+    }));
+    rows.forEach((r) => { r.pts = r.out ? 0 : POINTS[r.place - 1] ?? 0; });
+    return { rows };
+  }
+  const base = entries.map(([id, v]) => ({ id, v, diff: Math.abs(v - answer), out: tw === 'under' && v > answer ? 1 : 0 }));
+  const rows = rank(base);
+  if (tw === 'zone') {
+    rows.forEach((r) => { r.pts = r.diff <= Math.abs(answer) * 0.1 ? 3 : r.diff <= Math.abs(answer) * 0.25 ? 1 : 0; });
+    return { rows };
+  }
+  if (tw === 'crowd') {
+    const avg = rows.length ? rows.reduce((t, r) => t + r.v, 0) / rows.length : answer;
+    const avgDiff = Math.abs(avg - answer);
+    rows.forEach((r) => { r.pts = (r.diff < avgDiff ? 2 : 0) + (r.place === 1 && rows.length > 1 ? 1 : 0); });
+    return { rows, avg };
+  }
+  const mul = tw === 'double' ? 2 : 1;
+  rows.forEach((r) => { r.pts = r.out ? 0 : (POINTS[r.place - 1] ?? 0) * mul; });
+  return { rows };
+}
+
 function reveal(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round || g.step !== 'guess') return;
   ctx.clearTimers();
   stopTimer(g);
   const answer = g._answer;
-  const rows = Object.entries(g._guesses).map(([id, v]) => ({ id, v, diff: Math.abs(v - answer) })).sort((a, b) => a.diff - b.diff);
-  // Isti razmak = isto mesto i isti poeni.
-  let place = 0;
-  rows.forEach((r, i) => {
-    if (i > 0 && r.diff !== rows[i - 1].diff) place = i;
-    r.place = place + 1;
-    r.pts = POINTS[place] ?? 0;
-  });
+  const { rows, avg } = score(g.tw, answer, g._guesses);
   for (const r of rows) {
     const p = ctx.player(r.id);
     if (p) p.score += r.pts;
   }
   g.answer = answer;
+  g.avg = avg ?? null;
   g.result = rows;
   g.ms = revealMs(rows.length);
   g.step = 'reveal';
@@ -715,40 +776,66 @@ function rowsFor(marks) {
   });
 }
 
+const hintTag = (g) => (g.digits ? `<div class="closest-hint">🔍 ${L('Tačan odgovor ima', 'The answer has')} <b>${g.digits}</b> ${g.digits === 1 ? L('cifru', 'digit') : g.digits < 5 ? L('cifre', 'digits') : L('cifara', 'digits')}</div>` : '');
+// Kako se procena ispisuje (Opseg: „od–do“).
+const valOf = (g, r, fmt) => (g.tw === 'range' ? `${fmt(r.lo)}–${fmt(r.hi)}` : fmt(r.v));
+function noteOf(g, r, fmt) {
+  if (g.tw === 'range') return r.out ? L('promašen', 'missed') : `${L('širina', 'width')} ${fmt(r.diff)}`;
+  if (g.tw === 'under' && r.out) return L('preko!', 'over!');
+  return `±${fmt(r.diff)}`;
+}
+
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const fmt = fmtIn(g);
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · samo brojevi · nema guglanja 😄`, `${g.rounds} questions · numbers only · no googling 😄`));
-  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · samo brojevi · nema guglanja 😄 · pazi na preokrete 🌀`, `${g.rounds} questions · numbers only · no googling 😄 · watch out for twists 🌀`));
+  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(twistOf(g), g.step === 'guess')}`;
   const q = `<h1 class="big-question">${esc(g.question)}</h1>`;
   if (g.step === 'guess') {
     return `
-      <section class="talk-live">${label}${q}
-        <p class="rules">${L('Upiši procenu na telefonu', 'Type your guess on your phone')} · ${g.guessed.length}/${g.ids.length}</p>
+      <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}${hintTag(g)}
+        <p class="rules">${g.tw === 'range' ? L('Upiši opseg (od–do) na telefonu', 'Type a range (from–to) on your phone') : L('Upiši procenu na telefonu', 'Type your guess on your phone')} · ${g.guessed.length}/${g.ids.length}</p>
         ${timerHost(g)}
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.guessed.includes(id) ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.guessed.includes(id) ? '✅' : '🤔'}</span></li>`).join('')}</ul>
       </section>`;
   }
   const n = g.result.length;
-  const line = lineOf([g.answer, ...g.result.map((r) => r.v)]);
-  const marks = g.result.map((r) => ({ r, x: line.pos(r.v) })).sort((a, b) => a.x - b.x);
-  const rowOf = rowsFor(marks);
-  const rows = Math.max(1, ...rowOf.map((x) => x + 1));
+  const range = g.tw === 'range';
+  const values = [g.answer, ...g.result.flatMap((r) => (range ? [r.lo, r.hi] : [r.v])), ...(g.avg != null ? [g.avg] : [])];
+  const line = lineOf(values);
+  let marks;
+  let rows;
+  if (range) {
+    // Opseg: svaki igrač je svoja duž, jedna ispod druge.
+    const list = [...g.result].sort((a, b) => a.lo - b.lo).slice(0, 8);
+    rows = Math.max(1, list.length);
+    marks = list.map((r, k) => {
+      const x1 = line.pos(r.lo);
+      const x2 = line.pos(r.hi);
+      return `<div class="span ${r.place === 1 ? 'best' : ''} ${r.out ? 'out' : ''}" style="left:${x1}%; width:${Math.max(0.8, x2 - x1)}%; --row:${k}"><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span></div>`;
+    }).join('');
+  } else {
+    const list = g.result.map((r) => ({ r, x: line.pos(r.v) })).sort((a, b) => a.x - b.x);
+    const rowOf = rowsFor(list);
+    rows = Math.max(1, ...rowOf.map((x) => x + 1));
+    marks = list.map((m, k) => `<div class="mark ${m.r.place === 1 ? 'best' : ''} ${m.r.out ? 'out' : ''} ${flipped(m.x) ? 'flip' : ''}" style="left:${m.x}%; --row:${rowOf[k]}"><span class="avatar">${P(players, m.r.id)?.avatar ?? ''}</span><span class="t">${fmt(m.r.v)}</span></div>`).join('');
+  }
   return `
-    <section class="talk-live closest-reveal">${label}${q}
-      <div class="answer-big">${L('Tačno', 'Answer')}: <b>${fmt(g.answer)}</b></div>
-      <div class="timeline num-line" style="--rows:${rows}">
+    <section data-twist="${g.tw ?? 'classic'}" class="talk-live closest-reveal">${label}${q}
+      <div class="answer-big">${L('Tačno', 'Answer')}: <b>${fmt(g.answer)}</b>${g.avg != null ? ` <small class="closest-avg">👥 ${L('prosek', 'average')} ${fmt(Math.round(g.avg))}</small>` : ''}</div>
+      <div class="timeline num-line ${range ? 'ranges' : ''}" style="--rows:${rows}">
         <div class="axis"></div>
         <div class="target-line" style="left:${line.pos(g.answer)}%"><span>🎯</span></div>
-        ${marks.map((m, k) => `<div class="mark ${m.r.place === 1 ? 'best' : ''} ${flipped(m.x) ? 'flip' : ''}" style="left:${m.x}%; --row:${rowOf[k]}"><span class="avatar">${P(players, m.r.id)?.avatar ?? ''}</span><span class="t">${fmt(m.r.v)}</span></div>`).join('')}
+        ${g.avg != null ? `<div class="target-line avg-line" style="left:${line.pos(g.avg)}%"><span>👥</span></div>` : ''}
+        ${marks}
       </div>
       ${n ? '' : `<p class="rules">${L('Niko nije poslao procenu 🦗', 'Nobody sent a guess 🦗')}</p>`}
       <ol ${resultsAttrs(n)}>${g.result.map((r, i) => `
         <li class="result-row" style="--i:${i}">
-          <span class="place">${r.place}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
+          <span class="place">${r.place ?? '✖'}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
           <span class="name">${esc(P(players, r.id)?.name ?? '')}</span>
-          <span class="ms">${fmt(r.v)} <small class="muted">(±${fmt(r.diff)})</small></span>
+          <span class="ms">${valOf(g, r, fmt)} <small class="muted">(${noteOf(g, r, fmt)})</small></span>
           <span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span>
         </li>`).join('')}</ol>
     </section>`;
@@ -762,36 +849,69 @@ export function renderPlayer(pc) {
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.draft = {}; local.sent = null; }
   const cheer = reactBar(L('Navijaj:', 'Cheer:'));
+  const badge = twistBadge(twistOf(g));
   if (!g.ids?.includes(id)) return `<section class="tap-zone intro"><div class="huge">👀</div><h2>${L('Gledaš ovu rundu', 'You’re watching this round')}</h2><p class="muted">${esc(g.question ?? '')}</p>${cheer}</section>`;
   if (g.step === 'guess') {
-    if (local.sent != null || g.guessed?.includes(id)) return `<section class="tap-zone intro"><div class="huge">🤞</div><h2>${local.sent != null ? fmt(local.sent) : '✅'}</h2><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}${cheer}</section>`;
+    const sentText = local.sent == null ? '✅' : typeof local.sent === 'object' ? `${fmt(local.sent.lo)}–${fmt(local.sent.hi)}` : fmt(local.sent);
+    if (local.sent != null || g.guessed?.includes(id)) return `<section class="tap-zone intro"><div class="huge">🤞</div><h2>${sentText}</h2><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}${cheer}</section>`;
+    const form = g.tw === 'range' ? rangeForm(local) : textForm(local, { name: 'g-num', placeholder: L('Tvoja procena (broj)', 'Your guess'), button: L('Pošalji', 'Send'), max: 16, mode: 'decimal' });
     return `
       <section class="tap-zone talk-phone">
-        <h2>${esc(g.question)}</h2>
+        ${badge}
+        <h2>${esc(g.question)}</h2>${hintTag(g)}
         ${timerPhone(g, local)}
-        ${local.bad === key ? `<p class="error">${L('Upiši broj (npr. 1500 ili 1,5) 🙂', 'Type a number (e.g. 1500 or 1.5) 🙂')}</p>` : ''}
-        ${textForm(local, { name: 'g-num', placeholder: L('Tvoja procena (broj)', 'Your guess'), button: L('Pošalji', 'Send'), max: 16, mode: 'decimal' })}
+        ${local.bad === key ? `<p class="error">${g.tw === 'range' ? L('Upiši oba broja: od i do 🙂', 'Type both numbers: from and to 🙂') : L('Upiši broj (npr. 1500 ili 1,5) 🙂', 'Type a number (e.g. 1500 or 1.5) 🙂')}</p>` : ''}
+        ${form}
       </section>`;
   }
   const r = g.result.find((x) => x.id === id);
   return `
     <section class="tap-zone result">
       <h2>${L('Tačno', 'Answer')}: ${fmt(g.answer)}</h2>
-      <p>${r ? `${L('Ti', 'You')}: ${fmt(r.v)}` : L('Nisi poslao/la procenu', 'You didn’t send a guess')}</p>
+      <p>${r ? `${L('Ti', 'You')}: ${valOf(g, r, fmt)}${r.out ? ` · ${noteOf(g, r, fmt)}` : ''}` : L('Nisi poslao/la procenu', 'You didn’t send a guess')}</p>
       <div class="b2-late" style="--late:${g.ms ?? 0}ms; --since:${since(local, 'closest-res', key)}">
-        <div class="huge">${r?.pts === 3 ? '🎯' : r?.pts ? '👌' : '🙈'}</div>
-        ${r ? `<p class="pts-big">${r.place}. · +${r.pts}</p>` : ''}
+        <div class="huge">${r?.place === 1 && r.pts ? '🎯' : r?.pts ? '👌' : '🙈'}</div>
+        ${r ? `<p class="pts-big">${r.place ? `${r.place}. · ` : ''}+${r.pts}</p>` : ''}
       </div>
     </section>`;
 }
 
+// ↔️ Opseg: dva polja (od, do) i jedno dugme.
+function rangeForm(local) {
+  const v = (name) => esc(local.draft?.[name] ?? '');
+  return `
+    <form class="game-form closest-range" data-form="g-range" autocomplete="off">
+      <input name="g-lo" maxlength="16" placeholder="${L('od', 'from')}" value="${v('g-lo')}" inputmode="decimal" enterkeyhint="next">
+      <span>–</span>
+      <input name="g-hi" maxlength="16" placeholder="${L('do', 'to')}" value="${v('g-hi')}" inputmode="decimal" enterkeyhint="send">
+      <button class="btn primary" type="submit">${L('Pošalji', 'Send')}</button>
+    </form>`;
+}
+
 export function playerSubmit(pc, form) {
   const g = pc.state.game;
-  if (form.dataset.form !== 'g-num' || g.step !== 'guess') return;
+  if (g.step !== 'guess') return;
+  const key = `${g.nonce}:${g.round}`;
+  if (form.dataset.form === 'g-range') {
+    const lo = (pc.local.draft?.['g-lo'] ?? '').trim();
+    const hi = (pc.local.draft?.['g-hi'] ?? '').trim();
+    // Enter u prvom polju: pređi na drugo.
+    if (lo && !hi) { form.querySelector('[name="g-hi"]')?.focus(); return; }
+    const a = parseNum(lo);
+    const b = parseNum(hi);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) { pc.local.bad = key; pc.render(); return; }
+    pc.local.draft['g-lo'] = '';
+    pc.local.draft['g-hi'] = '';
+    pc.local.sent = { lo: Math.min(a, b), hi: Math.max(a, b) };
+    pc.send('guess', { nonce: g.nonce, round: g.round, lo, hi });
+    pc.render();
+    return;
+  }
+  if (form.dataset.form !== 'g-num') return;
   const raw = takeDraft(pc.local, 'g-num').trim();
   if (!raw) return;
   const n = parseNum(raw);
-  if (!Number.isFinite(n)) { pc.local.bad = `${g.nonce}:${g.round}`; pc.render(); return; }
+  if (!Number.isFinite(n)) { pc.local.bad = key; pc.render(); return; }
   pc.local.sent = n;
   pc.send('guess', { nonce: g.nonce, round: g.round, value: raw });
   pc.render();

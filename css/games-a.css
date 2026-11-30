@@ -124,3 +124,80 @@ body.host:not(.board-body) .tv-late > .signal, body.host:not(.board-body) .tv-la
 .rope-count.tv { top: 42%; font-size: clamp(140px, calc(16 * var(--vw1, 1vw)), 260px); -webkit-text-stroke: 6px #111118; text-shadow: 10px 10px 0 #111118; z-index: 5; }
 .rope-count.phone { position: fixed; top: 38%; font-size: 120px; animation-delay: var(--since, 0ms); z-index: 5; }
 .rope-phone .word-timer { width: 90%; }
+
+/* ---------- 🌀 Preokreti (grupa a) ---------- */
+/* Telefon se crta iznova pri svakom stanju — natpis preokreta „uskače“ samo jednom po ekranu. */
+body.player .twist-badge { animation-delay: var(--t, 0ms); }
+body.player .tap-zone .twist-badge { margin: 4px auto 8px; }
+
+/* ⏱️ Sat: „Unazad“ — isti CSS brojači, ali unazad od cilja */
+.css-clock.down .clk-run { animation-direction: reverse, reverse, normal; animation-delay: var(--off, 0ms), var(--off, 0ms), var(--vis); }
+.clock-goal.two-goals { display: flex; align-items: baseline; justify-content: center; gap: .25em; flex-wrap: wrap; font-size: clamp(54px, calc(8 * var(--vw1, 1vw)), 120px); }
+.clock-goal.two-goals small { font-size: .5em; color: var(--muted); }
+.clock-goal.beats-goal { font-size: clamp(44px, calc(7 * var(--vw1, 1vw)), 96px); }
+.clock-goal.beats-goal b { color: #ff2d2d; }
+/* „Zapamti“: cilj se vidi kratko, pa ga zameni „??“ */
+.memo-goal { display: grid; place-items: center; }
+.memo-goal > span { grid-area: 1 / 1; }
+.memo-goal > span:first-child { animation: clk-off 0s var(--memo, 1600ms) forwards; }
+.memo-goal .memo-q { visibility: hidden; animation: clk-on 0s var(--memo, 1600ms) forwards; color: var(--muted); }
+body.player .memo-goal > span:first-child, body.player .memo-goal .memo-q { animation-delay: calc(var(--memo, 1600ms) + var(--t, 0ms)); }
+/* „Ritam“: četiri otkucaja na TV-u, pa tišina */
+.clock-beats { display: flex; gap: 14px; justify-content: center; margin: 18px 0; }
+.clock-beats span { width: clamp(54px, calc(6 * var(--vw1, 1vw)), 90px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 4px solid #111118; background: #2a2150; color: #fff; font-weight: 900; font-size: clamp(24px, calc(2.6 * var(--vw1, 1vw)), 40px); }
+.clock-beats span[style] { animation: beat-pop calc(var(--beat) * .6) ease-out calc(var(--k) * var(--beat)) both; }
+.clock-beats .later { opacity: .35; border-style: dashed; }
+.clock-beats .later.last { opacity: 1; background: #ff2d2d; border-style: solid; }
+@keyframes beat-pop { 0% { background: #2a2150; transform: scale(1); } 20% { background: #ffe600; color: #111118; transform: scale(1.35); } 100% { background: #ffe600; color: #111118; transform: scale(1); } }
+/* „Tihi start“: telefon blesne kad sat krene */
+.clock-flash { position: fixed; inset: 0; background: #fff; pointer-events: none; z-index: 5; opacity: 0; animation: clock-flash .45s ease-out var(--since, 0ms) both; }
+@keyframes clock-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.clock-two { font-size: 22px; font-weight: 900; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 12px; padding: 4px 12px; margin: 4px 0; }
+
+/* ⚡ Refleks: pravi znak runde, „Mrak“, dodatne boje lažnjaka */
+.color-cyan { background: #06b6d4 !important; }
+.color-brown { background: #92400e !important; }
+.reflex-rule { margin: 0 0 14px; font-size: clamp(20px, calc(2.2 * var(--vw1, 1vw)), 30px); font-weight: 800; }
+.reflex-rule small { font-size: .7em; opacity: .8; font-weight: 700; }
+.sig-chip { display: inline-block; padding: 2px 14px; border: 3px solid #111118; border-radius: 10px; color: #fff; font-weight: 900; box-shadow: 3px 3px 0 #111118; transform: rotate(-2deg); }
+.sig-chip.color-yellow { color: #3a2d00; }
+.sig-chip.color-any { background: linear-gradient(90deg, #22c55e, #3b82f6, #a855f7, #ec4899, #f97316) !important; }
+.signal.blinky { position: relative; }
+.signal.blinky::after { content: ''; position: absolute; inset: -5px; border-radius: inherit; background: #0c0818; visibility: hidden; animation: clk-on 0s var(--flash, 300ms) forwards; }
+body.host:not(.board-body) .signal.blinky::after { animation-delay: calc(.7s + var(--flash, 300ms)); }
+.blink-cover { position: fixed; inset: 0; z-index: 4; background: #1b1340; visibility: hidden; pointer-events: none; animation: clk-on 0s calc(var(--flash, 300ms) + var(--since, 0ms)) forwards; }
+.reflex-top { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 34px); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+.reflex-half { font-size: 22px; font-weight: 900; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 12px; padding: 4px 12px; }
+.tap-zone .reflex-rule { color: #fff; }
+
+/* 💣 Bomba: novi zadaci i preokreti */
+.wire-purple { background: #8e3fe0; }
+.wire-orange { background: #f07a12; }
+.bomb-tw { display: inline-block; margin: -8px 0 8px; padding: 2px 12px; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 10px; font-weight: 900; font-size: 15px; transform: rotate(-2deg); }
+.odd-grid.many { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.odd-grid.many .odd-cell { font-size: 28px; padding: 8px 0; }
+.order-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 300px; }
+.order-cell { font: 900 34px var(--font); aspect-ratio: 1.3; border-radius: 14px; border: 3px solid #111118; background: var(--card); color: var(--text); cursor: pointer; }
+.order-cell.done { background: #1fae4e; color: #fff; }
+.order-cell.empty { border: 0; background: transparent; }
+.count-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; font-size: 32px; line-height: 1.15; max-width: 340px; }
+.spell-pad .key.used { background: #1fae4e; color: #fff; opacity: .6; }
+.max-grid { grid-template-columns: repeat(3, 1fr); }
+.max-grid .option { font-size: 30px; padding: 16px 0; }
+.stroop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; }
+.stroop-word { font: 900 20px var(--font); padding: 16px 4px; border-radius: 14px; border: 3px solid #111118; background: #f4f1ea; cursor: pointer; letter-spacing: .5px; }
+.stroop-word.ink-yellow { color: #d4a800; text-shadow: 0 0 1px #111118; }
+.stroop-word.ink-red { color: #e01b1b; } .stroop-word.ink-blue { color: #1e63e9; } .stroop-word.ink-green { color: #138a3c; }
+.stroop-word.ink-purple { color: #7a2bd0; } .stroop-word.ink-orange { color: #e06a00; }
+.throw-grid.one { grid-template-columns: 1fr; max-width: 260px; }
+.bomb-ring { align-items: center; }
+.bomb-ring .ring-arrow { font-size: 26px; font-weight: 900; color: #ffe600; -webkit-text-stroke: 1px #111118; list-style: none; }
+.bomb-live .twist-badge { position: relative; z-index: 2; }
+.bomb-live .twist-badge ~ .bomb-big { font-size: clamp(100px, calc(16 * var(--vw1, 1vw)), 200px); }
+.bomb-live.two-bombs .bomb-big { letter-spacing: -.1em; font-size: clamp(80px, calc(11 * var(--vw1, 1vw)), 150px); }
+.bomb-live.two-bombs .bomb-holder { font-size: clamp(26px, calc(3.6 * var(--vw1, 1vw)), 46px); margin-top: 2px; }
+@media (max-height: 700px) {
+  body.player.online .order-cell { font-size: 26px; }
+  body.player.online .count-grid { font-size: 24px; }
+  body.player.online .stroop-word { padding: 10px 4px; font-size: 17px; }
+}

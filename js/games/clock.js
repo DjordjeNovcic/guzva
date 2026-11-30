@@ -1,13 +1,14 @@
 // ⏱️ Unutrašnji sat
 // Svi istovremeno pokreću štopericu i pokušavaju da je zaustave TAČNO na zadatom vremenu.
-// Sat se vidi samo prvih par sekundi (svake runde sve kraće), posle toga — broji u sebi.
-// U poslednjoj rundi sat na glavnom ekranu se vidi sve vreme... ali ide sporije ili brže 😈
-// Poeni: do 0,25 s greške 2, do 0,7 s 1. Najbliži u rundi dobija još +1.
-// Ko je već stao je tajna do kraja runde (bez zvuka i bez oznake na TV-u).
+// Ciljevi su nasumični (2,5–16 s, na 0,05 s), sat se vidi samo na početku (nasumično dugo, sve kraće),
+// a skoro svaka runda ima „preokret“ (pola od X, unazad, lažni sat, tihi start, dva cilja, ritam, zapamti).
+// Poeni: „vrlo blizu“ +2, „blizu“ +1 — tolerancija raste sa dužinom cilja (duže je teže). Najbliži u rundi +1.
+// Ko je već stao je tajna do kraja runde (bez zvuka i bez oznake na TV-u). Vreme meri SAM telefon.
 // Sat na TV-u (i na tabli online sobe) je čist CSS — broji sam, bez JS petlje.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { phoneCue, reactBar, resultsAttrs, revealSound } from './common.js';
+import { play } from '../sound.js';
+import { phoneCue, pickTwists, randStep, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
 
 export const meta = {
   id: 'clock',
@@ -16,60 +17,115 @@ export const meta = {
   blitz: true,
   get rules() {
     return L(
-      'Zaustavi štopericu <b>tačno</b> na zadatom vremenu. Sat se vidi samo na početku — posle broji u sebi. Greška do 0,25 s: <b>+2</b>, do 0,7 s: <b>+1</b>.',
-      'Stop the stopwatch <b>exactly</b> on the target time. The clock only shows at the start — after that, count in your head. Off by up to 0.25 s: <b>+2</b>, up to 0.7 s: <b>+1</b>.',
+      'Zaustavi štopericu <b>tačno</b> na zadatom vremenu. Sat se vidi samo na početku — posle broji u sebi. Vrlo blizu: <b>+2</b>, blizu: <b>+1</b>, najbliži u rundi još <b>+1</b>.',
+      'Stop the stopwatch <b>exactly</b> on the target time. The clock only shows at the start — after that, count in your head. Very close: <b>+2</b>, close: <b>+1</b>, closest of the round another <b>+1</b>.',
     );
   },
 };
 
-// Klasičan raspored (za probe: ?clockfixed). U igri se ciljevi mešaju svaki put — vidi makeRounds().
-const CLASSIC = [
-  { target: 5000, visible: 2000 },
-  { target: 10000, visible: 3000 },
-  { target: 7500, visible: 1000 },
-  { target: 12000, visible: 0 },
-  { target: 10000, visible: 0, fakeTv: 0.85 }, // sat na TV-u ide sporije
+// 🌀 Preokreti (prvi je klasika). Tekst preko gettera — L() ne sme na vrhu modula.
+const POOL = [
+  { id: 'classic', weight: 2, emoji: '⏱️', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'half', emoji: '➗', get name() { return L('Pola od X', 'Half of X'); }, get hint() { return L('Zaustavi na POLA prikazanog vremena', 'Stop at HALF of the time shown'); } },
+  { id: 'down', emoji: '⏳', get name() { return L('Unazad', 'Countdown'); }, get hint() { return L('Sat odbrojava ka nuli — stani tačno na 0', 'The clock counts down — stop exactly at zero'); } },
+  { id: 'fake', emoji: '🤥', get name() { return L('Lažni sat', 'Lying clock'); }, get hint() { return L('Sat na TV-u ide pogrešnom brzinom — veruj sebi', 'The TV clock runs at the wrong speed — trust yourself'); } },
+  { id: 'blind', emoji: '🔇', get name() { return L('Tihi start', 'Silent start'); }, get hint() { return L('Bez zvuka — sat kreće kad ti telefon blesne', 'No sound — the clock starts when your phone flashes'); } },
+  { id: 'two', emoji: '✌️', get name() { return L('Dva cilja', 'Two targets'); }, get hint() { return L('Tapni dvaput: na prvom i na drugom vremenu', 'Tap twice: on the first and on the second time'); } },
+  { id: 'rhythm', emoji: '🥁', get name() { return L('Ritam', 'Rhythm'); }, get hint() { return L('Telefon kucne 4 puta, pa tišina — tapni na 8. otkucaj', 'Your phone beats 4 times, then silence — tap on beat 8'); } },
+  { id: 'memo', emoji: '🧠', get name() { return L('Zapamti', 'Memorize'); }, get hint() { return L('Cilj se vidi samo na tren — zapamti ga!', 'The target only flashes for a moment — remember it!'); } },
 ];
-const half = (min, max) => (min * 2 + Math.floor(Math.random() * ((max - min) * 2 + 1))) * 500; // ms, na pola sekunde
-// Svaka partija ima druge ciljeve: od lakog (sat se vidi) do „na slepo“ i sata koji vara.
-function makeRounds() {
-  if (new URLSearchParams(location.search).has('clockfixed')) return CLASSIC;
-  const cheat = Math.random() < 0.5 ? 0.8 + Math.random() * 0.1 : 1.12 + Math.random() * 0.13; // sat na TV-u sporiji ili brži
-  const list = [
-    { target: half(3, 6), visible: 2000 },
-    { target: half(7, 11), visible: 3000 },
-    { target: half(5, 9) + (Math.random() < 0.5 ? 250 : 0), visible: 1000 },
-    { target: half(10, 15), visible: 0 },
-    { target: half(6, 12), visible: 0, fakeTv: cheat },
-  ];
-  // Dve srednje runde ponekad zamene mesta, da redosled nije uvek isti.
-  if (Math.random() < 0.5) [list[1], list[2]] = [list[2], list[1]];
-  return list;
+const twistOf = (g) => POOL.find((t) => t.id === g.twist) ?? POOL[0];
+
+// Klasičan raspored (za probe: ?clockfixed). U igri se sve mešaju svaki put — vidi makeRounds().
+const CLASSIC = [
+  { twist: 'classic', target: 5000, visible: 2000 },
+  { twist: 'classic', target: 10000, visible: 3000 },
+  { twist: 'classic', target: 7500, visible: 1000 },
+  { twist: 'classic', target: 12000, visible: 0 },
+  { twist: 'fake', target: 10000, visible: 0, fakeTv: 0.85 }, // sat na TV-u ide sporije
+];
+const ROUNDS = 5;
+// Koliko se sat vidi, po rundi (od lakog ka teškom) — svaki put nasumično u tom opsegu.
+const VISIBLE = [[1500, 3000], [1000, 2500], [500, 2000], [0, 1500], [0, 1250]];
+const MEMO_MS = 1600; // „Zapamti“: koliko se cilj vidi na ekranu „spremi se“
+
+// Nov cilj koji nije preblizu već izabranim (da partija nema „iste“ runde).
+function freshTarget(used, min, max, step = 50) {
+  let best = randStep(min, max, step);
+  for (let i = 0; i < 40; i++) {
+    const t = randStep(min, max, step);
+    if (used.every((u) => Math.abs(u - t) >= 1100)) return t;
+    if (used.every((u) => Math.abs(u - t) > Math.min(...used.map((x) => Math.abs(x - best))))) best = t;
+  }
+  return best;
 }
-let ROUNDS = CLASSIC;
+
+// Svaka partija: drugi ciljevi, druga vidljivost sata i drugi preokreti.
+function makeRounds() {
+  if (new URLSearchParams(location.search).has('clockfixed')) return CLASSIC.map((r) => ({ ...r, readyMs: 3500 }));
+  const twists = pickTwists('clock', POOL, ROUNDS);
+  const used = [];
+  return twists.map((tw, i) => {
+    const [vMin, vMax] = VISIBLE[i];
+    let visible = randStep(vMin, vMax, 250);
+    if (i >= 2 && Math.random() < 0.25) visible = 0;
+    const r = { twist: tw.id, readyMs: randStep(3000, 4200, 100) };
+    if (tw.id === 'half') {
+      r.shown = freshTarget(used.map((u) => u * 2), 5000, 16000, 100);
+      r.target = r.shown / 2;
+    } else if (tw.id === 'two') {
+      const a = randStep(1800, 5000, 50);
+      r.goals = [a, Math.min(14500, a + randStep(2500, 7500, 50))];
+      r.target = r.goals[1];
+      visible = Math.min(visible, a - 500);
+    } else if (tw.id === 'rhythm') {
+      r.beat = randStep(550, 1300, 50);
+      r.target = r.beat * 7; // 1. otkucaj je na startu, 8. je posle 7 razmaka
+      visible = 0;
+    } else if (tw.id === 'fake') {
+      r.target = freshTarget(used, 5000, 13000);
+      r.fakeTv = Math.random() < 0.5 ? randStep(0.72, 0.9, 0.01) : randStep(1.12, 1.32, 0.01);
+      visible = 0;
+    } else {
+      r.target = freshTarget(used, 2500, 16000);
+    }
+    if (tw.id === 'blind') r.readyMs = randStep(3000, 6500, 100); // ne zna se kad kreće
+    if (tw.id === 'memo') r.readyMs = randStep(3500, 5000, 100);
+    if (tw.id === 'down') visible = Math.max(visible, randStep(1000, 2500, 250)); // odbrojavanje mora malo da se vidi
+    used.push(r.target);
+    r.visible = Math.max(0, Math.min(visible, Math.round((r.target * 0.45) / 250) * 250));
+    return r;
+  });
+}
+let ROUND_LIST = CLASSIC;
 const BEST_BONUS = 1;
 const GRACE = 4000; // koliko posle cilja čekamo one koji nisu stali
 
 const dec = (s) => s.replace('.', L(',', '.')); // decimalni zarez / tačka po jeziku
 export const fmt = (ms) => `${dec((ms / 1000).toFixed(2))} s`;
-// Do 0,2 s greške = 3, do 0,5 s = 2, do 1 s = 1 (ranije je runda nosila i 13 poena).
-const pointsFor = (diff) => (diff <= 250 ? 2 : diff <= 700 ? 1 : 0);
+// Tolerancija raste sa ciljem (2,5 s: 0,20/0,53 · 10 s: 0,35/0,90 · 16 s: 0,47/1,20); „dva cilja“ prašta malo više.
+function tolerance(g) {
+  const k = g.goals ? 1.4 : 1;
+  return { two: Math.round((150 + 0.02 * g.target) * k / 10) * 10, one: Math.round((400 + 0.05 * g.target) * k / 10) * 10 };
+}
+const pointsFor = (g, diff) => (diff <= g.tol.two ? 2 : diff <= g.tol.one ? 1 : 0);
 // „sat na TV-u je išao 15% sporije / 20% brže“
 const cheatText = (rate) => (rate < 1
   ? L(`sat na TV-u je išao ${Math.round((1 - rate) * 100)}% sporije 😈`, `the TV clock ran ${Math.round((1 - rate) * 100)}% slow 😈`)
   : L(`sat na TV-u je išao ${Math.round((rate - 1) * 100)}% brže 😈`, `the TV clock ran ${Math.round((rate - 1) * 100)}% fast 😈`));
+const need = (g) => (g.goals ? 2 : 1);
 
 // ---------------------------------------------------------------------------
 // Glavni ekran
 // ---------------------------------------------------------------------------
 
 export function start(ctx) {
-  ROUNDS = makeRounds();
+  ROUND_LIST = makeRounds();
   ctx.state.game = {
     id: 'clock',
     nonce: Math.random().toString(36).slice(2, 7),
     round: 0,
-    rounds: ROUNDS.length,
+    rounds: ROUND_LIST.length,
     step: 'intro',
     ids: [],
     _stops: {}, // tajna: ko je stao i kad
@@ -82,14 +138,16 @@ export function start(ctx) {
 function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
-  Object.assign(g, ROUNDS[g.round - 1]);
-  g.fakeTv = ROUNDS[g.round - 1].fakeTv ?? null;
+  const r = ROUND_LIST[g.round - 1];
+  Object.assign(g, { twist: 'classic', shown: null, goals: null, beat: null, fakeTv: null }, r);
+  g.tol = tolerance(g);
   g.ids = ctx.activePlayers().map((p) => p.id);
   g._stops = {};
   g.result = null;
   g.step = 'ready';
   ctx.broadcast();
-  ctx.after(3500, () => run(ctx, g.round));
+  // „Tihi start“: nasumično dugo čekanje, pa se ne zna kad kreće.
+  ctx.after(r.readyMs ?? 3500, () => run(ctx, g.round));
 }
 
 function run(ctx, round) {
@@ -97,26 +155,30 @@ function run(ctx, round) {
   if (g.round !== round) return;
   g.step = 'run';
   // Znak za start svira SAM telefon kad iscrta sat (phoneCue) — TV ćuti, da ne bi bio prvi.
-  // Online: zvuk ide uz stanje, tačno kad i sat na telefonu.
-  if (ctx.online) ctx.sound('go');
+  // Online: zvuk ide uz stanje, tačno kad i sat na telefonu. „Tihi start“ i „Ritam“: bez tog zvuka.
+  if (ctx.online && !['blind', 'rhythm'].includes(g.twist)) ctx.sound('go');
   ctx.broadcast();
   // Pravilo igre je stvarno vreme, pa ga ne skraćujemo ni u ubrzanom režimu.
   ctx.after((g.target + GRACE) / ctx.speed, () => finishRound(ctx, round));
 }
 
+const cleanStops = (ms, n) => (Array.isArray(ms) ? ms : [ms]).slice(0, n).map((x) => Math.max(0, Math.round(Number(x) || 0)));
+
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
   if (!['stop', 'ask'].includes(type) || !g || g.step !== 'run') return;
   if (payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
-  if (from in g._stops) {
+  const have = g._stops[from] ?? [];
+  if (type === 'ask' || have.length >= need(g)) {
     // Telefon posle osvežavanja ne zna da je već stao — kažemo samo njemu.
-    ctx.sendTo(from, 'stopped', { nonce: g.nonce, round: g.round, ms: g._stops[from] });
+    if (have.length) ctx.sendTo(from, 'stopped', { nonce: g.nonce, round: g.round, ms: have });
     return;
   }
-  if (type === 'ask') return;
-  g._stops[from] = Math.max(0, Math.round(Number(payload.ms) || 0));
+  const next = cleanStops(payload.ms, need(g));
+  if (next.length <= have.length) return;
+  g._stops[from] = [...have, ...next.slice(have.length)];
   // Bez zvuka i bez oznake — niko ne sme da zna da je neko već stao.
-  if (g.ids.every((id) => id in g._stops)) finishRound(ctx, g.round);
+  if (g.ids.every((id) => (g._stops[id]?.length ?? 0) >= need(g))) finishRound(ctx, g.round);
 }
 
 function finishRound(ctx, round) {
@@ -125,10 +187,17 @@ function finishRound(ctx, round) {
   ctx.clearTimers();
 
   const rows = g.ids.map((id) => {
-    const ms = g._stops[id];
-    if (ms == null) return { id, miss: true, pts: 0 };
+    const stops = g._stops[id] ?? [];
+    if (stops.length < need(g)) return { id, miss: true, half: stops.length > 0, pts: 0 };
+    // err: sa predznakom (rano −, kasno +), diff: ukupna greška
+    if (g.goals) {
+      const errs = stops.map((ms, i) => ms - g.goals[i]);
+      const diff = Math.abs(errs[0]) + Math.abs(errs[1]);
+      return { id, ms: stops[1], stops, err: errs[0] + errs[1], diff, pts: pointsFor(g, diff) };
+    }
+    const ms = stops[0];
     const diff = Math.abs(ms - g.target);
-    return { id, ms, diff, pts: pointsFor(diff) };
+    return { id, ms, err: ms - g.target, diff, pts: pointsFor(g, diff) };
   }).sort((a, b) => (a.miss ? 1 : 0) - (b.miss ? 1 : 0) || (a.diff ?? 0) - (b.diff ?? 0));
 
   const best = rows.find((r) => !r.miss);
@@ -146,15 +215,48 @@ function finishRound(ctx, round) {
 
 // Sat od čistog CSS-a: sekunde i stotinke su brojači (@property, vidi games-a.css) koji teku od
 // trenutka kad se element pojavi. Vidi se `visible` ms, pa „??,?? s“. U rundi sa lažnim satom
-// teče brzinom `rate` (sporije ili brže) i vidi se sve vreme.
+// teče brzinom `rate` (sporije ili brže) i vidi se sve vreme. „Unazad“: isti brojači, unazad od cilja.
 function cssClock(g) {
   const rate = g.fakeTv ?? 1;
-  const secs = Math.ceil((g.target + GRACE) / 1000) + 2;
+  const down = g.twist === 'down';
+  const secs = down ? Math.ceil(g.target / 1000) : Math.ceil((g.target + GRACE) / 1000) + 2;
   const vis = g.fakeTv ? 600000 : g.visible;
+  const off = down ? Math.round(secs * 1000 - g.target) : 0;
   return `
-    <div class="tv-clock css-clock" data-key="c${g.round}" style="--sep:'${L(',', '.')}'; --secs:${secs}; --sec-dur:${Math.round((secs * 1000) / rate)}ms; --cs-dur:${Math.round(1000 / rate)}ms; --vis:${vis}ms">
+    <div class="tv-clock css-clock ${down ? 'down' : ''}" data-key="c${g.round}" style="--sep:'${L(',', '.')}'; --secs:${secs}; --sec-dur:${Math.round((secs * 1000) / rate)}ms; --cs-dur:${Math.round(1000 / rate)}ms; --vis:${vis}ms; --off:${-off}ms">
       <span class="clk-run"></span><span class="clk-hid hidden-clock">${L('??,?? s', '??.?? s')}</span>
     </div>`;
+}
+
+// Šta se traži (veliko, na ekranu „spremi se“) — zavisi od preokreta.
+function goalHtml(g) {
+  const cls = 'clock-goal';
+  if (g.twist === 'half') return `<p class="clock-goal-label">${L('Zaustavi na POLA od', 'Stop at HALF of')}</p><div class="${cls}">${fmt(g.shown)}</div>`;
+  if (g.twist === 'down') return `<p class="clock-goal-label">${L('Odbrojava od', 'Counting down from')}</p><div class="${cls}">${fmt(g.target)} → 0</div>`;
+  if (g.twist === 'two') return `<p class="clock-goal-label">${L('Prvo na, pa na', 'First at, then at')}</p><div class="${cls} two-goals">${fmt(g.goals[0])}<small>+</small>${fmt(g.goals[1])}</div>`;
+  if (g.twist === 'rhythm') return `<p class="clock-goal-label">${L('Slušaj telefon', 'Listen to your phone')}</p><div class="${cls} beats-goal">🥁 1·2·3·4 · · · <b>8!</b></div>`;
+  if (g.twist === 'memo') return `<p class="clock-goal-label">${L('Zapamti', 'Remember')}</p><div class="${cls} memo-goal" style="--memo:${MEMO_MS}ms"><span>${fmt(g.target)}</span><span class="memo-q">🤔 ??,??</span></div>`;
+  return `<p class="clock-goal-label">${L('Zaustavi na', 'Stop at')}</p><div class="${cls}">${fmt(g.target)}</div>`;
+}
+
+// Kratko o cilju za vreme runde (posle se otkriva sve).
+function goalShort(g) {
+  if (g.twist === 'half') return L(`½ od ${fmt(g.shown)}`, `½ of ${fmt(g.shown)}`);
+  if (g.twist === 'down') return L(`od ${fmt(g.target)} do 0`, `${fmt(g.target)} down to 0`);
+  if (g.twist === 'two') return `${fmt(g.goals[0])} + ${fmt(g.goals[1])}`;
+  if (g.twist === 'rhythm') return L('8. otkucaj', 'beat 8');
+  if (g.twist === 'memo') return '🤔';
+  return fmt(g.target);
+}
+
+const tolText = (g) => (g.twist === 'memo' ? L('🎯 vrlo blizu +2 · blizu +1', '🎯 very close +2 · close +1') : `🎯 ±${dec((g.tol.two / 1000).toFixed(2))} s → +2 · ±${dec((g.tol.one / 1000).toFixed(2))} s → +1`);
+
+function visibleText(g, phone) {
+  if (g.twist === 'fake') return phone ? L('Na telefonu sata nema 🙈', 'No clock on your phone 🙈') : L('Sat se vidi sve vreme. Veruj sebi, ne satu 😈', 'The clock is visible the whole time. Trust yourself, not the clock 😈');
+  if (g.twist === 'rhythm') return L('Sat se ne vidi — broji otkucaje 🥁', 'No clock — count the beats 🥁');
+  if (!g.visible) return phone ? L('Sat ne vidiš uopšte 🙈', 'You won’t see the clock at all 🙈') : L('Sat se ne vidi uopšte 🙈', 'No clock at all this time 🙈');
+  const s = dec(String(g.visible / 1000));
+  return phone ? L(`Sat vidiš prve ${s} s`, `You see the clock for the first ${s} s`) : L(`Sat se vidi prve ${s} s`, `The clock shows for the first ${s} s`);
 }
 
 export function renderHost(ctx) {
@@ -166,23 +268,21 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${L(`${g.rounds} rundi · najbliži u rundi +${BEST_BONUS} · ćuti i broji 🤫`, `${g.rounds} rounds · closest each round +${BEST_BONUS} · shh, keep counting 🤫`)}</p>
+        <p class="muted">${L(`${g.rounds} rundi · svaki put drugo vreme i neki preokret 🌀 · ćuti i broji 🤫`, `${g.rounds} rounds · a different time and a twist every round 🌀 · shh, keep counting 🤫`)}</p>
       </section>`;
   }
 
   const roundLabel = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
-  const hint = g.fakeTv
-    ? L('Sat se vidi sve vreme. Veruj sebi, ne satu 😈', 'The clock is visible the whole time. Trust yourself, not the clock 😈')
-    : g.visible ? L(`Sat se vidi prve ${g.visible / 1000} s`, `The clock shows for the first ${g.visible / 1000} s`) : L('Sat se ne vidi uopšte 🙈', 'No clock at all this time 🙈');
+  const tw = twistOf(g);
 
   if (g.step === 'ready') {
     return `
       <section class="clock-live">
         ${roundLabel}
-        <p class="clock-goal-label">${L('Zaustavi na', 'Stop at')}</p>
-        <div class="clock-goal">${fmt(g.target)}</div>
-        <p class="rules">${hint}</p>
-        <p class="muted">${L('Spremi palac…', 'Thumbs ready…')}</p>
+        ${twistBadge(tw, true)}
+        ${goalHtml(g)}
+        <p class="rules">${visibleText(g, false)}</p>
+        <p class="muted">${tolText(g)} · ${L('Spremi palac…', 'Thumbs ready…')}</p>
       </section>`;
   }
 
@@ -193,54 +293,74 @@ export function renderHost(ctx) {
     const p = ctx.player(id);
     return `<li class="player-chip"><span class="avatar">${p?.avatar ?? '❔'}</span><span class="name">${esc(p?.name ?? '?')}</span><span>⏳</span></li>`;
   }).join('');
+  // „Ritam“: 4 tačke se pale u ritmu (samo za gledaoce — zvuk dolazi sa telefona).
+  const beats = g.twist === 'rhythm'
+    ? `<div class="clock-beats" data-key="b${g.round}" style="--beat:${g.beat}ms">${[0, 1, 2, 3].map((k) => `<span style="--k:${k}">${k + 1}</span>`).join('')}<span class="later">5</span><span class="later">6</span><span class="later">7</span><span class="later last">8?</span></div>`
+    : '';
   return `
     <section class="clock-live">
       ${roundLabel}
-      <p class="clock-goal-label">${L('Cilj', 'Target')}: <b>${fmt(g.target)}</b></p>
-      ${cssClock(g)}
-      <p class="muted">${hint}</p>
+      ${twistBadge(tw)}
+      <p class="clock-goal-label">${L('Cilj', 'Target')}: <b>${goalShort(g)}</b></p>
+      ${g.twist === 'rhythm' ? beats : cssClock(g)}
+      <p class="muted">${visibleText(g, false)}</p>
       <ul class="player-row">${chips}</ul>
     </section>`;
 }
 
+// Kako je cilj nastao (posle runde): „pola od 13,70 s“, „8. otkucaj = 7 × 0,85 s“…
+function goalStory(g) {
+  if (g.fakeTv) return cheatText(g.fakeTv);
+  if (g.twist === 'half') return L(`pola od ${fmt(g.shown)}`, `half of ${fmt(g.shown)}`);
+  if (g.twist === 'rhythm') return L(`8. otkucaj = 7 × ${fmt(g.beat)}`, `beat 8 = 7 × ${fmt(g.beat)}`);
+  if (g.twist === 'down') return L('nula na odbrojavanju', 'zero on the countdown');
+  return '';
+}
+
 function renderResult(ctx, roundLabel) {
   const g = ctx.state.game;
-  const span = 2000; // vremenska linija: cilj ± 2 s
-  const pos = (ms) => Math.max(0, Math.min(100, 50 + ((ms - g.target) / span) * 50));
+  const span = g.goals ? 3000 : 2000; // vremenska linija: greška ± 2 s (dva cilja: ± 3 s)
+  const pos = (err) => Math.max(0, Math.min(100, 50 + (err / span) * 50));
+  const sec = (ms) => dec((ms / 1000).toFixed(2));
 
   const n = g.result.length;
   const marks = g.result.map((r, i) => ({ r, i })).filter(({ r }) => !r.miss).map(({ r, i }) => {
     const p = ctx.player(r.id);
-    const off = Math.abs(r.ms - g.target) > span;
+    const off = Math.abs(r.err) > span;
     // Oznaka na liniji pada u istom trenutku kad i njen red u listi (od najdaljeg ka najbližem).
     return `
-      <div class="mark ${r.best ? 'best' : ''} ${off ? 'off' : ''}" style="left:${pos(r.ms)}%; --row:${i % 3}; --i:${i}; --n:${n}">
+      <div class="mark ${r.best ? 'best' : ''} ${off ? 'off' : ''}" style="left:${pos(r.err)}%; --row:${i % 3}; --i:${i}; --n:${n}">
         <span class="avatar">${p?.avatar ?? '❔'}</span>
-        <span class="t">${fmt(r.ms)}</span>
+        <span class="t">${g.goals ? `Σ ${sec(r.diff)}` : fmt(r.ms)}</span>
       </div>`;
   }).join('');
 
   const rows = g.result.map((r, i) => {
     const p = ctx.player(r.id);
-    const sign = r.ms > g.target ? '+' : '−';
+    const sign = r.err > 0 ? '+' : '−';
+    const shown = g.goals
+      ? `${r.stops?.map(fmt).join(' · ')} <small class="muted">(Σ ${sec(r.diff)})</small>`
+      : `${fmt(r.ms)} <small class="muted">(${sign}${sec(r.diff)})</small>`;
     return `
       <li class="result-row ${r.miss ? 'is-out' : ''}" style="--i:${i}">
         <span class="place">${r.miss ? '–' : i + 1}</span>
         <span class="avatar">${p?.avatar ?? '❔'}</span>
         <span class="name">${esc(p?.name ?? '?')} ${r.best ? `<span class="tag-pill lion">🎯 +${BEST_BONUS}</span>` : ''}</span>
-        ${r.miss ? `<span class="bad">💤 ${L('nije stao/la', 'didn’t stop')}</span>` : `<span class="ms">${fmt(r.ms)} <small class="muted">(${sign}${dec((r.diff / 1000).toFixed(2))})</small></span>`}
+        ${r.miss ? `<span class="bad">💤 ${r.half ? L('stao/la samo jednom', 'stopped only once') : L('nije stao/la', 'didn’t stop')}</span>` : `<span class="ms">${shown}</span>`}
         <span class="pts ${r.pts > 0 ? 'plus' : ''}">+${r.pts}</span>
       </li>`;
   }).join('');
 
+  const story = goalStory(g);
+  const title = g.goals ? `${fmt(g.goals[0])} + ${fmt(g.goals[1])}` : fmt(g.target);
   return `
     <section class="game-result">
       ${roundLabel}
-      <h1 class="pop-title">${L('Cilj', 'Target')}: <b>${fmt(g.target)}</b>${g.fakeTv ? ` <small class="muted">(${cheatText(g.fakeTv)})</small>` : ''}</h1>
+      <h1 class="pop-title">${L('Cilj', 'Target')}: <b>${title}</b>${story ? ` <small class="muted">(${story})</small>` : ''}</h1>
       <div class="timeline clock-reveal">
         <div class="axis"></div>
         <div class="target-line"><span>🎯</span></div>
-        <span class="edge left">−2 s</span><span class="edge right">+2 s</span>
+        <span class="edge left">−${span / 1000} s</span><span class="edge right">+${span / 1000} s</span>
         ${marks}
       </div>
       <ol ${resultsAttrs(n)}>${rows}</ol>
@@ -257,24 +377,42 @@ function startPhoneLoop(pc) {
   const frame = () => {
     const g = pc.state?.game;
     const el = document.getElementById('p-clock');
-    if (!g || g.id !== 'clock' || g.step !== 'run' || !el || pc.local.stopped) {
+    if (!g || g.id !== 'clock' || g.step !== 'run' || !el || (pc.local.stops?.length ?? 0) >= need(g)) {
       pc.local.loop = false;
       return;
     }
     const real = performance.now() - pc.local.startAt;
-    const visible = real < g.visible;
-    el.textContent = visible ? fmt(real) : '🙈';
-    el.classList.toggle('hidden-clock', !visible);
+    if (g.twist === 'rhythm') {
+      const beat = Math.floor(real / g.beat) + 1;
+      el.textContent = beat <= 4 ? String(beat) : '🤫';
+      el.classList.toggle('hidden-clock', beat > 4);
+    } else {
+      const visible = real < g.visible;
+      el.textContent = !visible ? '🙈' : g.twist === 'down' ? fmt(Math.max(0, g.target - real)) : fmt(real);
+      el.classList.toggle('hidden-clock', !visible);
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+// „Ritam“: telefon sam kucne 4 puta (od svog starta), da kašnjenje mreže ne kvari ritam.
+function scheduleBeats(pc, g) {
+  const key = `${g.nonce}:${g.round}`;
+  for (let k = 0; k < 4; k++) {
+    setTimeout(() => {
+      if (pc.local.key !== key || pc.state?.game?.step !== 'run') return;
+      play('blip', { freq: k === 0 ? 1320 : 880 });
+      navigator.vibrate?.(35);
+    }, Math.max(0, pc.local.startAt + k * g.beat - performance.now()));
+  }
 }
 
 export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const key = `${g.nonce}:${g.round}`;
-  if (local.key !== key) { local.key = key; local.startAt = null; local.stopped = null; local.asked = false; }
+  if (local.key !== key) { local.key = key; local.startAt = null; local.stops = []; local.asked = false; }
 
   if (g.step === 'intro') {
     return `
@@ -286,26 +424,34 @@ export function renderPlayer(pc) {
       </section>`;
   }
 
+  const tw = twistOf(g);
+  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
+
   if (g.step === 'ready') {
     return `
       <section class="tap-zone clock-phone ready">
-        <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
-        <p class="muted">${L('Zaustavi na', 'Stop at')}</p>
-        <div class="clock-goal">${fmt(g.target)}</div>
-        <p>${g.visible ? L(`Sat vidiš prve ${g.visible / 1000} s`, `You see the clock for the first ${g.visible / 1000} s`) : L('Sat ne vidiš uopšte 🙈', 'You won’t see the clock at all 🙈')}</p>
-        <p class="muted">${L('Kreće za trenutak…', 'Starting in a moment…')}</p>
+        ${label}
+        ${twistBadge(tw, true)}
+        ${goalHtml(g)}
+        <p>${visibleText(g, true)}</p>
+        <p class="muted small">${tolText(g)}</p>
+        <p class="muted">${g.twist === 'blind' ? L('Gledaj u telefon — nema zvuka! 👀', 'Watch your phone — no sound! 👀') : L('Kreće za trenutak…', 'Starting in a moment…')}</p>
       </section>`;
   }
 
   if (g.step === 'result') {
     const r = g.result.find((x) => x.id === id);
     if (!r) return `<section class="tap-zone result"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You’re in from next round')}</h2></section>`;
-    const big = r.miss ? '💤' : r.best ? '🎯' : r.diff < 300 ? '👌' : r.diff < 1000 ? '🤏' : '🫠';
+    const big = r.miss ? '💤' : r.best ? '🎯' : r.pts >= 2 ? '👌' : r.pts ? '🤏' : '🫠';
+    const sec = dec(((r.diff ?? 0) / 1000).toFixed(2));
+    const line = r.miss ? ''
+      : g.goals ? L(`Ciljevi ${fmt(g.goals[0])} + ${fmt(g.goals[1])} · ukupna greška ${sec} s`, `Targets ${fmt(g.goals[0])} + ${fmt(g.goals[1])} · total error ${sec} s`)
+        : L(`Cilj ${fmt(g.target)} · ${r.err > 0 ? 'kasno' : 'rano'} za ${sec} s`, `Target ${fmt(g.target)} · ${sec} s ${r.err > 0 ? 'late' : 'early'}`);
     return `
       <section class="tap-zone result">
         <div class="huge">${big}</div>
-        <h2>${r.miss ? L('Nisi stao/la', 'You didn’t stop') : fmt(r.ms)}</h2>
-        ${r.miss ? '' : `<p>${L(`Cilj ${fmt(g.target)} · ${r.ms > g.target ? 'kasno' : 'rano'} za ${dec((r.diff / 1000).toFixed(2))} s`, `Target ${fmt(g.target)} · ${dec((r.diff / 1000).toFixed(2))} s ${r.ms > g.target ? 'late' : 'early'}`)}</p>`}
+        <h2>${r.miss ? (r.half ? L('Stao/la si samo jednom', 'You only stopped once') : L('Nisi stao/la', 'You didn’t stop')) : g.goals ? r.stops.map(fmt).join(' · ') : fmt(r.ms)}</h2>
+        ${line ? `<p>${line}</p>` : ''}
         <p class="pts-big">+${r.pts}</p>
       </section>`;
   }
@@ -315,11 +461,11 @@ export function renderPlayer(pc) {
     return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You’re in from next round')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   }
   // Da li sam već stao zna samo ovaj telefon; posle osvežavanja pita glavni ekran.
-  if (local.stopped == null && !local.asked) {
+  if (!local.stops.length && !local.asked) {
     local.asked = true;
     pc.send('ask', { nonce: g.nonce, round: g.round });
   }
-  if (local.stopped != null) {
+  if (local.stops.length >= need(g)) {
     return `
       <section class="tap-zone done ok">
         <div class="huge">✋</div>
@@ -327,19 +473,29 @@ export function renderPlayer(pc) {
         <p>${pc.state.online ? L('Koliko si blizu — videćeš gore na tabli 😏', 'How close were you? Check the board up top 😏') : L('Koliko si blizu — videćeš na TV-u 😏', 'How close were you? Watch the TV 😏')}</p>
       </section>`;
   }
+  let flash = '';
   if (local.startAt == null) {
     // Merimo od trenutka kad se ekran zaista iscrta.
     local.startAt = performance.now();
     requestAnimationFrame(() => { local.startAt = performance.now(); });
-    navigator.vibrate?.(40);
-    phoneCue(pc, `clock:${key}`, 'go');
+    if (g.twist === 'rhythm') scheduleBeats(pc, g);
+    else if (g.twist !== 'blind') {
+      navigator.vibrate?.(40);
+      phoneCue(pc, `clock:${key}`, 'go');
+    }
   }
+  if (g.twist === 'blind') flash = `<div class="clock-flash" style="--since:${Math.round(local.startAt - performance.now())}ms"></div>`;
   startPhoneLoop(pc);
+  const first = g.twist === 'rhythm' ? '1' : g.visible ? fmt(g.twist === 'down' ? g.target : 0) : '🙈';
+  const twoNote = g.goals ? `<p class="clock-two">${local.stops.length ? L(`✅ 1/2 — sad na ${fmt(g.goals[1])}`, `✅ 1/2 — now at ${fmt(g.goals[1])}`) : L(`1/2 — prvo na ${fmt(g.goals[0])}`, `1/2 — first at ${fmt(g.goals[0])}`)}</p>` : '';
   return `
     <section class="tap-zone clock-phone">
-      <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
-      <p class="muted">${L('Cilj', 'Target')} ${fmt(g.target)}</p>
-      <div id="p-clock" class="p-clock">${g.visible ? fmt(0) : '🙈'}</div>
+      ${flash}
+      ${label}
+      ${twistBadge(tw)}
+      <p class="muted">${L('Cilj', 'Target')}: ${goalShort(g)}</p>
+      ${twoNote}
+      <div id="p-clock" class="p-clock ${first === '🙈' ? 'hidden-clock' : ''}">${first}</div>
       <div class="stop-btn">STOP ✋</div>
     </section>`;
 }
@@ -348,18 +504,19 @@ export function playerTap(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   if (!g || g.step !== 'run' || !g.ids.includes(id)) return;
-  if (local.stopped != null || local.startAt == null) return;
-  local.stopped = Math.round(performance.now() - local.startAt);
+  if (local.startAt == null || local.stops.length >= need(g)) return;
+  local.stops = [...local.stops, Math.round(performance.now() - local.startAt)];
   navigator.vibrate?.(30);
-  pc.send('stop', { nonce: g.nonce, round: g.round, ms: local.stopped });
+  pc.send('stop', { nonce: g.nonce, round: g.round, ms: local.stops });
   pc.render();
 }
 
 export function onPrivate(pc, type, payload) {
   const g = pc.state?.game;
   if (type !== 'stopped' || !g || g.id !== 'clock' || payload?.nonce !== g.nonce || payload.round !== g.round) return;
-  if (pc.local.stopped == null) {
-    pc.local.stopped = payload.ms;
+  const ms = Array.isArray(payload.ms) ? payload.ms : [payload.ms];
+  if (ms.length > (pc.local.stops?.length ?? 0)) {
+    pc.local.stops = ms;
     pc.render();
   }
 }

@@ -1,14 +1,18 @@
 // 🪑 Muzičke stolice
 // Muzika svira, svi „plešu“. Kad muzika stane i ekran pozeleni (SEDI!), svi tapnu — stolica ima
-// jedna manje nego igrača, pa najsporiji ispada. Ponekad muzika stane LAŽNO (ekran ne pozeleni):
+// jedna manje nego igrača, pa najsporiji ispada. Ponekad je pauza LAŽNA (ekran ne pozeleni):
 // ko tada tapne — ispada odmah. Igra se dok ne ostane jedan.
+// Raznolikost: svaka runda ima drugu melodiju i tempo, nasumičnu dužinu muzike, i 0–3 lažne
+// pauze različitih vrsta (🤫 tišina, 🐌 muzika uspori, 🟡 lažno „SEDI?“ dok muzika svira).
+// Runde imaju preokrete: 🪑🪑 dve stolice manje, ❄️ zamrzni, 🟡 zadirkivanje, ⚡ brza muzika,
+// ✌️ dupli tap, 🔇 bez muzike.
 // Brzina se meri na samom telefonu (od trenutka kad je video SEDI!), da internet ne odlučuje.
 // Sa TV-om: telefon sam svira znak i pozeleni prvi; TV pokaže SEDI! i utiša muziku ~0,7 s kasnije
 // (inače bi se reagovalo na TV, a ne na telefon). Lažna pauza utiša muziku odmah, ali telefon ne pozeleni.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
 import { play } from '../sound.js';
-import { P, intro, introPhone, phoneCue, reactBar } from './common.js';
+import { P, intro, introPhone, phoneCue, pickTwists, randPick, randStep, reactBar, twistBadge } from './common.js';
 
 export const meta = {
   id: 'chairs',
@@ -23,33 +27,61 @@ export const meta = {
   },
 };
 
-const MUSIC = [4000, 11000]; // koliko svira pre (lažne ili prave) pauze
-const FAKE_CHANCE = 0.35;
-const FAKE_MS = 1300;
 const SIT_MS = 3500; // koliko se čeka na sedanje
 const WIN_BONUS = 3;
 const TV_LATE = 700; // isto kao u host.js: TV kasni sa znakom
 
-const rand = (a, b) => a + Math.random() * (b - a);
+export const TWISTS = [
+  { id: 'classic', weight: 2, emoji: '🪑', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'twoless', emoji: '🪑', get name() { return L('Dve stolice manje', 'Two chairs short'); }, get hint() { return L('Ovog puta ispadaju DVOJICA najsporijih', 'This time the TWO slowest are out'); } },
+  { id: 'freeze', emoji: '❄️', get name() { return L('Zamrzni!', 'Freeze!'); }, get hint() { return L('Kad muzika stane — prvo NE DIRAJ (plavo), tek na zeleno sedi', 'When the music stops — DON’T touch (blue), sit only on green'); } },
+  { id: 'tease', emoji: '🟡', get name() { return L('Zadirkivanje', 'Teaser'); }, get hint() { return L('Ekran će te lažno zvati — sedi samo na ZELENO kad muzika stane', 'The screen will fake you out — sit only on GREEN when the music stops'); } },
+  { id: 'fast', emoji: '⚡', get name() { return L('Brza muzika', 'Fast music'); }, get hint() { return L('Ludi tempo i kratka muzika', 'Crazy tempo, short songs'); } },
+  { id: 'double', emoji: '✌️', get name() { return L('Dupli tap', 'Double tap'); }, get hint() { return L('Da sedneš — tapni DVAPUT', 'To sit — tap TWICE'); } },
+  { id: 'silent', emoji: '🔇', get name() { return L('Bez muzike', 'Silent'); }, get hint() { return L('Nema muzike — gledaj samo ekran', 'No music — just watch your screen'); } },
+];
+const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 
-// Melodija (MIDI) — vesela petlja, svira na glavnom ekranu (TV) ili na telefonima (online).
-const TUNE = [72, 76, 79, 76, 77, 81, 79, 76, 72, 76, 79, 84, 83, 79, 76, 74];
+// Melodije (MIDI) — svaka runda druga; svira na glavnom ekranu (TV) ili na telefonima (online).
+const TUNES = [
+  [72, 76, 79, 76, 77, 81, 79, 76, 72, 76, 79, 84, 83, 79, 76, 74],
+  [67, 67, 74, 74, 76, 76, 74, 72, 72, 71, 71, 69, 69, 67, 74, 67],
+  [64, 66, 68, 69, 71, 69, 68, 66, 64, 71, 76, 71, 68, 66, 64, 59],
+  [60, 64, 67, 72, 67, 64, 62, 65, 69, 74, 69, 65, 64, 67, 71, 76],
+  [69, 72, 76, 72, 69, 72, 76, 81, 79, 76, 72, 76, 74, 71, 67, 71],
+  [62, 62, 69, 69, 71, 71, 69, 67, 67, 66, 66, 64, 64, 62, 69, 62],
+];
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 let beat = null;
+let beatSrc = null;
+let lastCfg = null;
 let lingerUntil = 0; // TV: posle prave pauze muzika svira još malo (telefon mora da bude prvi)
-// `still()` kaže da li muzika još treba da svira (npr. igra preskočena usred muzike → stop).
-function startBeat(still) {
+// `src()` vraća { tune, ms } dok muzika treba da svira (ili null — tišina).
+function startBeat(src) {
+  beatSrc = src;
   if (beat) return;
   let i = 0;
-  beat = setInterval(() => {
-    if (!still() && performance.now() >= lingerUntil) { stopBeat(); return; }
-    play('blip', { freq: midi(TUNE[i % TUNE.length]) });
-    if (i % 2 === 0) play('blip', { freq: midi(TUNE[i % TUNE.length] - 24) });
+  const step = () => {
+    const cfg = beatSrc?.() ?? (performance.now() < lingerUntil ? lastCfg : null);
+    if (!cfg) { beat = null; return; }
+    lastCfg = cfg;
+    const tune = TUNES[cfg.tune % TUNES.length];
+    play('blip', { freq: midi(tune[i % tune.length]) });
+    if (i % 2 === 0) play('blip', { freq: midi(tune[i % tune.length] - 24) });
     i += 1;
-  }, 190);
+    beat = setTimeout(step, cfg.ms);
+  };
+  step();
 }
-const musicOn = (state) => state?.phase !== 'final' && state?.phase !== 'lobby' && state?.game?.id === 'chairs' && state.game.step === 'music';
-function stopBeat() { clearInterval(beat); beat = null; }
+function stopBeat() { clearTimeout(beat); beat = null; beatSrc = null; }
+// Da li i kako muzika svira u ovom stanju (🐌 lažna pauza = isto, ali duplo sporije).
+export function musicOf(state) {
+  const g = state?.game;
+  if (state?.phase === 'final' || state?.phase === 'lobby' || g?.id !== 'chairs' || g.twist === 'silent') return null;
+  if (g.step === 'music' || (g.step === 'fake' && g.fake === 'tease')) return { tune: g.tune ?? 0, ms: g.tempo ?? 190 };
+  if (g.step === 'fake' && g.fake === 'slow') return { tune: g.tune ?? 0, ms: Math.round((g.tempo ?? 190) * 2.3) };
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // Glavni ekran
@@ -57,7 +89,8 @@ function stopBeat() { clearInterval(beat); beat = null; }
 
 export function start(ctx) {
   const ids = ctx.activePlayers().map((p) => p.id);
-  ctx.state.game = { id: 'chairs', nonce: Math.random().toString(36).slice(2, 7), round: 0, step: 'intro', alive: ids, ids, out: [], result: null };
+  const twists = pickTwists('chairs', TWISTS, ids.length + 4).map((t) => t.id);
+  ctx.state.game = { id: 'chairs', nonce: Math.random().toString(36).slice(2, 7), round: 0, step: 'intro', alive: ids, ids, out: [], result: null, _twists: twists };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
 }
@@ -66,7 +99,7 @@ let pending = {}; // id → vreme reakcije (ms) u ovoj pauzi
 
 function hostBeat(ctx, on) {
   if (ctx.online) return; // online: muzika svira na telefonima
-  if (on) startBeat(() => musicOn({ phase: 'game', ...ctx.state })); else stopBeat();
+  if (on) startBeat(() => musicOf({ phase: 'game', ...ctx.state })); else stopBeat();
 }
 
 function nextRound(ctx) {
@@ -74,42 +107,69 @@ function nextRound(ctx) {
   g.alive = g.alive.filter((id) => ctx.player(id)?.connected);
   if (g.alive.length <= 1) return end(ctx);
   g.round += 1;
-  g.chairs = g.alive.length - 1;
+  let twist = g._twists[g.round - 1] ?? 'classic';
+  if (twist === 'twoless' && g.alive.length < 4) twist = 'classic';
+  g.twist = twist;
+  g.chairs = g.alive.length - (twist === 'twoless' ? 2 : 1);
   g.result = null;
   g.fakes = 0;
+  g.tune = randStep(0, TUNES.length - 1);
+  g.tempo = twist === 'fast' ? randStep(110, 140, 5) : randStep(150, 240, 5);
+  // Lažne pauze ove runde: koliko i kakve (redom).
+  g._fakes = twist === 'tease' ? Array.from({ length: randStep(2, 4) }, () => 'tease')
+    : Array.from({ length: randStep(0, 3) }, () => randPick(twist === 'silent' ? ['pause', 'tease'] : ['pause', 'pause', 'slow', 'tease']));
   music(ctx);
+  return undefined;
 }
 
 function music(ctx) {
   const g = ctx.state.game;
   g.step = 'music';
+  g.fake = null;
   g.seq = (g.seq ?? 0) + 1;
   pending = {};
   hostBeat(ctx, true);
   ctx.broadcast();
-  const fake = g.fakes < 2 && Math.random() < FAKE_CHANCE;
+  const fake = g._fakes[g.fakes];
   const seq = g.seq;
-  ctx.after(rand(...MUSIC), () => (fake ? fakeStop(ctx, seq) : realStop(ctx, seq)));
+  const len = g.twist === 'fast' ? randStep(2000, 6000, 100) : randStep(3000, 12000, 100);
+  ctx.after(fake ? Math.min(len, randStep(1800, 6000, 100)) : len, () => (fake ? fakeStop(ctx, seq, fake) : realStop(ctx, seq)));
 }
 
-function fakeStop(ctx, seq) {
+function fakeStop(ctx, seq, kind) {
   const g = ctx.state.game;
   if (g.seq !== seq || g.step !== 'music') return;
   g.fakes += 1;
   g.step = 'fake';
-  hostBeat(ctx, false);
+  g.fake = kind;
+  if (kind === 'pause') hostBeat(ctx, false); else hostBeat(ctx, true);
   ctx.broadcast();
-  ctx.after(FAKE_MS, () => { if (g.seq === seq && g.step === 'fake') music(ctx); });
+  ctx.after(randStep(800, 2000, 100), () => { if (g.seq === seq && g.step === 'fake') music(ctx); });
 }
 
 function realStop(ctx, seq) {
   const g = ctx.state.game;
   if (g.seq !== seq || g.step !== 'music') return;
+  // TV: muzika staje ~0,7 s posle (telefoni već pozelene i sami odsviraju znak). Online: odmah.
+  if (ctx.online) hostBeat(ctx, false); else lingerUntil = performance.now() + TV_LATE * ctx.speed;
+  if (g.twist === 'freeze') {
+    // ❄️ Prvo „ne diraj“ (tap = ispadaš), pa tek onda SEDI!
+    g.step = 'freeze';
+    g.seq += 1;
+    ctx.broadcast();
+    const freezeSeq = g.seq;
+    ctx.after(randStep(1200, 2400, 100), () => sit(ctx, freezeSeq));
+    return;
+  }
+  sit(ctx, g.seq);
+}
+
+function sit(ctx, seq) {
+  const g = ctx.state.game;
+  if (g.seq !== seq || !['music', 'freeze'].includes(g.step)) return;
   g.step = 'sit';
   g.seq += 1;
   pending = {};
-  // TV: muzika staje ~0,7 s posle (telefoni već pozelene i sami odsviraju znak). Online: odmah.
-  if (ctx.online) hostBeat(ctx, false); else lingerUntil = performance.now() + TV_LATE * ctx.speed;
   ctx.sound('go', { tvLate: true });
   ctx.broadcast();
   const sitSeq = g.seq;
@@ -119,8 +179,8 @@ function realStop(ctx, seq) {
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
   if (!g || payload?.nonce !== g.nonce || !g.alive.includes(from)) return;
-  // Tapnuo dok muzika svira ili na lažnu pauzu — ispada odmah.
-  if (type === 'early' && (g.step === 'music' || g.step === 'fake') && payload.seq === g.seq) {
+  // Tapnuo dok muzika svira, na lažnu pauzu ili na „zamrzni“ — ispada odmah.
+  if (type === 'early' && ['music', 'fake', 'freeze'].includes(g.step) && payload.seq === g.seq) {
     knockOut(ctx, from, 'early');
     return;
   }
@@ -139,7 +199,7 @@ function knockOut(ctx, id, why) {
   ctx.sound('out');
   // Ostao samo jedan (ili niko) — kraj.
   if (g.alive.length <= 1) { hostBeat(ctx, false); ctx.clearTimers(); return end(ctx); }
-  g.chairs = Math.min(g.chairs, g.alive.length - 1);
+  g.chairs = Math.max(1, Math.min(g.chairs, g.alive.length - 1));
   ctx.broadcast();
   return undefined;
 }
@@ -178,8 +238,8 @@ function end(ctx) {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L('Slušaj muziku i gledaj ekran — lažne pauze su zamka 😈', 'Listen to the music and watch the screen — fake pauses are a trap 😈'));
-  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}</div>`;
+  if (g.step === 'intro') return intro(meta, L('Svaka runda druga pesma i tempo · lažne pauze su zamka 😈 · pazi na preokrete 🌀', 'A new tune and tempo every round · fake pauses are a trap 😈 · watch for twists 🌀'));
+  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}</div>${twistBadge(twistOf(g), g.step === 'music' && !g.fakes)}`;
   const chip = (id, extra = '') => `<li class="player-chip ${extra}"><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span></li>`;
   const outList = g.out.length ? `<p class="muted chairs-out">${L('Ispali', 'Out')}: ${g.out.map((o) => `${P(players, o.id)?.avatar ?? ''} ${esc(P(players, o.id)?.name ?? '')}${o.why === 'early' ? ' 🙊' : ''}`).join(' · ')}</p>` : '';
 
@@ -198,10 +258,10 @@ export function renderHost(ctx) {
   if (g.step === 'result') {
     const r = g.result;
     return `
-      <section class="talk-live chairs-live">${label}
+      <section class="talk-live chairs-live" data-twist="${g.twist}">${label}
         <div class="chairs-row">${chairs}</div>
         ${r.losers.length
-          ? `<h1 class="chairs-verdict">${r.losers.map((id) => `${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}`).join(', ')} ${L('ostaje bez stolice!', 'has no chair!')}</h1>`
+          ? `<h1 class="chairs-verdict">${r.losers.map((id) => `${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}`).join(', ')} ${r.losers.length > 1 ? L('ostaju bez stolice!', 'have no chair!') : L('ostaje bez stolice!', 'has no chair!')}</h1>`
           : `<h1 class="chairs-verdict">${L('Niko nije seo — ponovo! 😴', 'Nobody sat — again! 😴')}</h1>`}
         <ul class="player-row">${r.chairs.map((id) => chip(id, 'cashed')).join('')}</ul>
         <p class="muted">${r.chairs.map((id) => `${esc(P(players, id)?.name ?? '')} ${(r.times[id] / 1000).toFixed(2).replace('.', L(',', '.'))} s`).join(' · ')}</p>
@@ -210,10 +270,15 @@ export function renderHost(ctx) {
   }
 
   const sit = g.step === 'sit';
+  const cue = sit ? L('SEDI! 🪑', 'SIT! 🪑')
+    : g.step === 'freeze' ? L('❄️ NE DIRAJ…', '❄️ DON’T TOUCH…')
+      : g.step === 'fake' ? (g.fake === 'tease' ? L('SEDI? 🟡', 'SIT? 🟡') : g.fake === 'slow' ? L('🐌 Muzika… uspori…', '🐌 The music… slows…') : '🤫 …')
+        : g.twist === 'silent' ? L('🔇 Tiha muzika… 💃', '🔇 Silent music… 💃') : L('🎵 Muzika svira… 💃', '🎵 Music playing… 💃');
+  // ❄️ i SEDI! na TV-u kasne (telefon je prvi), lažne pauze ne kasne.
   return `
-    <section class="talk-live chairs-live ${g.step}">${label}
+    <section class="talk-live chairs-live ${g.step} ${g.fake ?? ''}" data-twist="${g.twist}">${label}
       <div class="chairs-row">${chairs}</div>
-      <h1 class="chairs-cue ${sit ? 'tv-late' : ''}" data-key="cue-${g.step}">${sit ? L('SEDI! 🪑', 'SIT! 🪑') : g.step === 'fake' ? '🤫 …' : L('🎵 Muzika svira… 💃', '🎵 Music playing… 💃')}</h1>
+      <h1 class="chairs-cue ${sit || g.step === 'freeze' ? 'tv-late' : ''}" data-key="cue-${g.step}-${g.fake ?? ''}-${g.seq}">${cue}</h1>
       <ul class="player-row">${g.alive.map((id) => chip(id, 'dancing')).join('')}</ul>
       <p class="muted">${L(`${g.alive.length} igrača · ${g.chairs} ${g.chairs === 1 ? 'stolica' : 'stolice'}`, `${g.alive.length} players · ${g.chairs} ${g.chairs === 1 ? 'chair' : 'chairs'}`)}</p>
       ${outList}
@@ -228,10 +293,11 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   // Online: muzika svira na svakom telefonu.
-  if (pc.state.online && g.step === 'music') startBeat(() => musicOn(pc.state)); else stopBeat();
+  if (pc.state.online && musicOf(pc.state)) startBeat(() => musicOf(pc.state)); else stopBeat();
   if (g.step === 'intro') return introPhone(meta, L('Ceo ekran je dugme. Čekaj zeleno!', 'The whole screen is the button. Wait for green!'));
 
   const playing = g.alive.includes(id);
+  const tw = twistOf(g);
   if (g.step === 'winner') {
     const me = g.winner === id;
     return `<section class="tap-zone result"><div class="huge">${me ? '👑' : '🪑'}</div><h2>${me ? L('Poslednja stolica je tvoja!', 'The last chair is yours!') : L('Kraj!', 'Game over!')}</h2>${me ? `<p class="pts-big">+${WIN_BONUS}</p>` : ''}</section>`;
@@ -257,20 +323,25 @@ export function renderPlayer(pc) {
   }
 
   const key = `${g.nonce}:${g.seq}`;
+  const need = g.twist === 'double' ? 2 : 1;
   if (g.step === 'sit') {
-    if (local.sitKey !== key) { local.sitKey = key; local.sitAt = performance.now(); local.sat = false; navigator.vibrate?.(60); }
+    if (local.sitKey !== key) { local.sitKey = key; local.sitAt = performance.now(); local.sat = false; local.taps = 0; navigator.vibrate?.(60); }
     phoneCue(pc, `sit:${key}`, 'go'); // sa TV-om: znak svira sam telefon, kad pozeleni
     if (local.sat) return `<section class="tap-zone done ok"><div class="huge">🪑</div><h2>${L('Sedi! Čekamo ostale…', 'Seated! Waiting for the others…')}</h2></section>`;
-    return `<section class="tap-zone chairs-phone sit"><div class="tap-word">${L('SEDI!', 'SIT!')}</div><p>${L('TAPNI!', 'TAP!')}</p></section>`;
+    return `<section class="tap-zone chairs-phone sit" data-need="${need - (local.taps ?? 0)}"><div class="tap-word">${L('SEDI!', 'SIT!')}</div><p>${need > 1 ? (local.taps ? L('JOŠ JEDNOM!', 'ONCE MORE!') : L('TAP-TAP!', 'TAP-TAP!')) : L('TAPNI!', 'TAP!')}</p></section>`;
   }
-  // Muzika ili lažna pauza: ne diraj! (Lažna pauza vibrira isto kao prava — vibracija ne sme da oda.)
-  if (g.step === 'fake' && local.fakeKey !== key) { local.fakeKey = key; navigator.vibrate?.(60); }
+  // Muzika, lažna pauza ili „zamrzni“: ne diraj! (Lažna pauza vibrira isto kao prava — vibracija ne sme da oda.)
+  if ((g.step === 'fake' || g.step === 'freeze') && local.fakeKey !== key) { local.fakeKey = key; navigator.vibrate?.(60); }
+  const look = g.step === 'freeze' ? { e: '❄️', t: L('ZAMRZNI! Ne diraj…', "FREEZE! Don't touch…") }
+    : g.step === 'fake' ? (g.fake === 'tease' ? { e: '🟡', t: L('SEDI? …nije zeleno!', 'SIT? …not green!') } : g.fake === 'slow' ? { e: '🐌', t: L('Muzika usporava… ne diraj!', "The music slows… don't touch!") } : { e: '🤫', t: L('Psst… ne diraj!', "Shh… don't touch!") })
+      : { e: '💃', t: L('Pleši… i ne diraj ekran!', "Dance… and don't touch the screen!") };
   return `
-    <section class="tap-zone chairs-phone ${g.step}">
+    <section class="tap-zone chairs-phone ${g.step} ${g.fake ?? ''}">
       <div class="round-label">${L('Runda', 'Round')} ${g.round} · ${g.chairs} 🪑</div>
-      <div class="huge dance">${g.step === 'fake' ? '🤫' : '💃'}</div>
-      <h2>${g.step === 'fake' ? L('Psst… ne diraj!', "Shh… don't touch!") : L('Pleši… i ne diraj ekran!', "Dance… and don't touch the screen!")}</h2>
-      <p class="muted">${L('Kad pozeleni SEDI! — tapni', 'When it turns green SIT! — tap')}</p>
+      ${twistBadge(tw)}
+      <div class="huge dance">${look.e}</div>
+      <h2>${look.t}</h2>
+      <p class="muted">${g.twist === 'freeze' ? L('Kad muzika stane: čekaj plavo, pa ZELENO — tapni', 'When the music stops: wait out the blue, then GREEN — tap') : L('Kad pozeleni SEDI! — tapni', 'When it turns green SIT! — tap')}</p>
     </section>`;
 }
 
@@ -280,11 +351,14 @@ export function playerTap(pc) {
   if (!g || !g.alive?.includes(pc.id)) return;
   if (g.step === 'sit') {
     if (local.sat || local.sitKey !== `${g.nonce}:${g.seq}`) return;
-    local.sat = true;
+    local.taps = (local.taps ?? 0) + 1;
     navigator.vibrate?.(30);
-    pc.send('sit', { nonce: g.nonce, seq: g.seq, rt: Math.round(performance.now() - local.sitAt) });
+    if (local.taps >= (g.twist === 'double' ? 2 : 1)) {
+      local.sat = true;
+      pc.send('sit', { nonce: g.nonce, seq: g.seq, rt: Math.round(performance.now() - local.sitAt) });
+    }
     pc.render();
-  } else if (g.step === 'music' || g.step === 'fake') {
+  } else if (['music', 'fake', 'freeze'].includes(g.step)) {
     navigator.vibrate?.(300);
     pc.send('early', { nonce: g.nonce, seq: g.seq });
   }

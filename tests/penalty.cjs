@@ -1,10 +1,16 @@
 // Proba Penala: troje igrača, svako uvek bira istu stranu (Đorđe levo, Mika sredina, Žika levo).
 // Proveravamo svaki penal: gol = strane se razlikuju, strelac/golman +2, navijač koji pogodi +1.
-//   node tests/penalty.cjs [http://localhost:4180] [folder-za-slike]
+// Preokreti: treći argument (npr. „wind,nomid,six,wide“) se nameće redom po penalima; bez njega ?twist=off.
+// Kad omiljene strane nema (bez sredine, šest polja), bot uzme prvo dugme.
+//   node tests/penalty.cjs [http://localhost:4180] [folder-za-slike|-] [preokreti]
 const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
-const SHOTS = process.argv[3] || null;
+const SHOTS = process.argv[3] && process.argv[3] !== '-' ? process.argv[3] : null;
+const TWIST = process.argv[4] || 'off';
+const SIDES = { six: ['tl', 'tm', 'tr', 'bl', 'bm', 'br'], nomid: ['left', 'right'] };
+const sidesOf = (twist) => SIDES[twist] ?? ['left', 'mid', 'right'];
+const pickOf = (name, twist) => (sidesOf(twist).includes(SIDE[name]) ? SIDE[name] : sidesOf(twist)[0]);
 const FLAG = '&local';
 const SIDE = { 'Đorđe': 'left', Mika: 'mid', 'Žika': 'left' }; // Đorđe i Žika isto → ima i odbrana i pogodaka navijača
 
@@ -15,7 +21,7 @@ const SIDE = { 'Đorđe': 'left', Mika: 'mid', 'Žika': 'left' }; // Đorđe i �
   const host = await context.newPage();
   await host.setViewportSize({ width: 1280, height: 720 });
   host.on('pageerror', (e) => errors.push(`host: ${e.message}`));
-  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.3`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.3&twist=${TWIST}`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
   // Slušamo stanje glavnog ekrana (rezultat svakog penala).
   const tap = await context.newPage();
@@ -25,7 +31,7 @@ const SIDE = { 'Đorđe': 'left', Mika: 'mid', 'Žika': 'left' }; // Đorđe i �
     const ch = new BroadcastChannel(`ludnica:${room}`);
     ch.onmessage = (e) => {
       const g = e.data?.type === 'state' && e.data.payload.game;
-      if (g?.id === 'penalty' && g.step === 'reveal') window.reveals[g.round] = { shooter: g.shooter, keeper: g.keeper, result: g.result, rounds: g.rounds };
+      if (g?.id === 'penalty' && g.step === 'reveal') window.reveals[g.round] = { shooter: g.shooter, keeper: g.keeper, result: g.result, rounds: g.rounds, twist: g.twist, wind: g.wind };
       if (e.data?.type === 'state') window.players = e.data.payload.players;
     };
   }, code);
@@ -50,7 +56,7 @@ const SIDE = { 'Đorđe': 'left', Mika: 'mid', 'Žika': 'left' }; // Đorđe i �
   const play = async ({ name, page }) => {
     while (!done) {
       try {
-        const btn = page.locator(`.pen-btn[data-v=${SIDE[name]}]`);
+        const btn = (await page.locator(`.pen-btn[data-v=${SIDE[name]}]`).count()) ? page.locator(`.pen-btn[data-v=${SIDE[name]}]`) : page.locator('.pen-btn').first();
         if (await btn.count()) {
           if (SHOTS) {
             const role = (await page.locator('.pen-phone').getAttribute('class')).match(/role-(\w+)/)[1];
@@ -89,12 +95,19 @@ const SIDE = { 'Đorđe': 'left', Mika: 'mid', 'Žika': 'left' }; // Đorđe i �
   for (const [n, r] of Object.entries(reveals)) {
     const s = name(r.shooter); const k = name(r.keeper);
     shooters[s] = (shooters[s] ?? 0) + 1;
-    const goal = SIDE[s] !== SIDE[k];
-    if (r.result.goal !== goal) errors.push(`penal ${n}: pogrešan ishod`);
+    const tw = r.twist;
+    const pick = (p) => pickOf(p, tw);
+    for (const p of Object.keys(SIDE)) if (r.result.picks[players.find((x) => x.name === p).id] !== pick(p)) errors.push(`penal ${n}: ${p} nije izabrao ${pick(p)}`);
+    // Vetar: šut skreće jedno polje (ne preko ivice). Široki golman: bira stranu koju ostavlja praznu.
+    const cols = ['left', 'mid', 'right'];
+    const shot = tw === 'wind' ? cols[Math.max(0, Math.min(2, cols.indexOf(pick(s)) + r.wind))] : pick(s);
+    const goal = tw === 'wide' ? shot === pick(k) : shot !== pick(k);
+    const [gp, sp] = tw === 'six' ? [2, 3] : tw === 'wide' ? [3, 1] : [2, 2];
+    if (r.result.goal !== goal || r.result.shot !== shot) errors.push(`penal ${n}: pogrešan ishod (${tw})`);
     if (s === k) errors.push(`penal ${n}: isti strelac i golman`);
-    if (goal) expected[s] += 2; else expected[k] += 2;
-    for (const p of Object.keys(SIDE)) if (p !== s && p !== k && SIDE[p] === SIDE[s]) expected[p] += 1;
-    console.log(`  ${n}. ${s} (${SIDE[s]}) → ${k} (${SIDE[k]}): ${r.result.goal ? 'GOL' : 'odbrana'}`);
+    if (goal) expected[s] += gp; else expected[k] += sp;
+    for (const p of Object.keys(SIDE)) if (p !== s && p !== k && pick(p) === shot) expected[p] += 1;
+    console.log(`  ${n}. [${tw}${tw === 'wind' ? ` ${r.wind > 0 ? '→' : '←'}` : ''}] ${s} (${pick(s)}${shot !== pick(s) ? `→${shot}` : ''}) → ${k} (${pick(k)}): ${r.result.goal ? 'GOL' : 'odbrana'}`);
   }
   if (Object.values(shooters).some((c) => c !== 2)) errors.push(`svako treba da šutira 2 puta: ${JSON.stringify(shooters)}`);
   const got = Object.fromEntries(players.map((p) => [p.name, p.score]));

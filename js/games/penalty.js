@@ -4,9 +4,11 @@
 // Gol: strelac +2. Odbrana: golman +2. Ko od ostalih pogodi stranu šuta: +1.
 // Pre otkrivanja: zalet i pištaljka (~1 s napetosti). TV pamti kuda je ko šutirao i skakao,
 // pa se strelac i golman mogu „čitati“.
+// Raznolikost: vreme za izbor je nasumično, a penali imaju preokrete: 🌬️ vetar (šut skreće),
+// ↔️ bez sredine, 📡 golman vidi navijače, 🎯 šest polja, 🧤 široki golman, 🧠 bez istorije, ⚡ brzi penal.
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone, startTimer, stopTimer, timerHost, timerPhone } from './common.js';
+import { P, intro, introPhone, pickTwists, randPick, randStep, reactBar, startTimer, stopTimer, timerHost, timerPhone, twistBadge } from './common.js';
 
 export const meta = {
   id: 'penalty',
@@ -14,18 +16,38 @@ export const meta = {
   emoji: '⚽',
   get rules() {
     return L(
-      'Jedan šutira, drugi brani — svako tajno bira <b>levo, sredinu ili desno</b>. Gol: strelac <b>+2</b>. Odbrana: golman <b>+2</b>. Ostali pogađaju kuda ide šut: pogodak <b>+1</b>.',
-      'One shoots, one saves — both secretly pick <b>left, middle or right</b>. Goal: shooter <b>+2</b>. Save: keeper <b>+2</b>. Everyone else guesses where the shot goes: right guess <b>+1</b>.',
+      'Jedan šutira, drugi brani — svako tajno bira <b>levo, sredinu ili desno</b>. Gol: strelac <b>+2</b>. Odbrana: golman <b>+2</b>. Ostali pogađaju kuda ide šut: pogodak <b>+1</b>. Penali imaju i preokrete 🌀.',
+      'One shoots, one saves — both secretly pick <b>left, middle or right</b>. Goal: shooter <b>+2</b>. Save: keeper <b>+2</b>. Everyone else guesses where the shot goes: right guess <b>+1</b>. Penalties come with twists too 🌀.',
     );
   },
 };
 
-const PICK_MS = 10000;
 const RUNUP_MS = 1200; // zalet + pištaljka pre otkrivanja
-const SIDES = ['left', 'mid', 'right'];
-const sideLabel = (side) => ({ left: L('Levo', 'Left'), mid: L('Sredina', 'Middle'), right: L('Desno', 'Right') })[side];
-const ARROW = { left: '⬅️', mid: '⬆️', right: '➡️' };
-const randomSide = () => SIDES[Math.floor(Math.random() * SIDES.length)];
+const SIDES3 = ['left', 'mid', 'right'];
+const SIX = ['tl', 'tm', 'tr', 'bl', 'bm', 'br'];
+const sideLabel = (side) => ({
+  left: L('Levo', 'Left'), mid: L('Sredina', 'Middle'), right: L('Desno', 'Right'),
+  tl: L('Gore levo', 'Top left'), tm: L('Gore', 'Top'), tr: L('Gore desno', 'Top right'),
+  bl: L('Dole levo', 'Low left'), bm: L('Dole', 'Low'), br: L('Dole desno', 'Low right'),
+})[side];
+const ARROW = { left: '⬅️', mid: '⬆️', right: '➡️', tl: '↖️', tm: '⬆️', tr: '↗️', bl: '↙️', bm: '⬇️', br: '↘️' };
+const COLUMN = { left: 'left', mid: 'mid', right: 'right', tl: 'left', tm: 'mid', tr: 'right', bl: 'left', bm: 'mid', br: 'right' };
+
+export const TWISTS = [
+  { id: 'classic', weight: 3, emoji: '⚽', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'wind', emoji: '🌬️', get name() { return L('Vetar', 'Wind'); }, get hint() { return L('Šut skreće jedno polje niz vetar (smer piše na tabli)', 'The shot drifts one spot with the wind (direction on the board)'); } },
+  { id: 'nomid', emoji: '↔️', get name() { return L('Bez sredine', 'No middle'); }, get hint() { return L('Samo levo ili desno', 'Only left or right'); } },
+  { id: 'keeperknows', emoji: '📡', get name() { return L('Golman zna', 'Keeper knows'); }, get hint() { return L('Golman uživo vidi kako navijači pogađaju', 'The keeper sees the fans’ guesses live'); } },
+  { id: 'six', emoji: '🎯', get name() { return L('Šest polja', 'Six spots'); }, get hint() { return L('Gore ili dole, levo-sredina-desno · odbrana +3', 'High or low, left-middle-right · a save pays +3'); } },
+  { id: 'wide', emoji: '🧤', get name() { return L('Široki golman', 'Giant keeper'); }, get hint() { return L('Golman pokriva DVE strane (bira koju ostavlja) · gol +3, odbrana +1', 'The keeper covers TWO sides (picks which to leave) · goal +3, save +1'); } },
+  { id: 'amnesia', emoji: '🧠', get name() { return L('Bez istorije', 'Amnesia'); }, get hint() { return L('Ne vidi se kuda je ko ranije šutirao', 'Nobody sees where people shot before'); } },
+  { id: 'fast', emoji: '⚡', get name() { return L('Brzi penal', 'Quick kick'); }, get hint() { return L('Samo 4 sekunde za odluku!', 'Only 4 seconds to decide!'); } },
+];
+const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
+export const sidesFor = (twist) => (twist === 'six' ? SIX : twist === 'nomid' ? ['left', 'right'] : SIDES3);
+// Bodovi: [gol, odbrana] po preokretu.
+const PAYS = { six: [2, 3], wide: [3, 1] };
+export const paysFor = (twist) => PAYS[twist] ?? [2, 2];
 
 export function start(ctx) {
   const order = shuffle(ctx.activePlayers().map((p) => p.id));
@@ -40,8 +62,11 @@ export function start(ctx) {
       kicks.push([order[i], order[j]]);
     }
   }
+  // „Golman zna“ ima smisla samo kad ima navijača.
+  const pool = TWISTS.filter((t) => t.id !== 'keeperknows' || n >= 3);
+  const twists = pickTwists('penalty', pool, kicks.length).map((t) => t.id);
   // shots/dives: istorija (kuda je ko šutirao / skakao), da se strelac i golman mogu čitati.
-  ctx.state.game = { id: 'penalty', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: kicks.length, kicks, step: 'intro', goals: {}, shots: {}, dives: {} };
+  ctx.state.game = { id: 'penalty', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: kicks.length, kicks, step: 'intro', goals: {}, shots: {}, dives: {}, _twists: twists };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
 }
@@ -54,21 +79,37 @@ function nextRound(ctx) {
   // Ako je neko otišao — uskoči neko drugi.
   if (!active.includes(shooter)) shooter = active.find((id) => id !== keeper) ?? shooter;
   if (!active.includes(keeper) || keeper === shooter) keeper = active.find((id) => id !== shooter) ?? keeper;
+  const twist = g._twists[g.round - 1] ?? 'classic';
   // _picks: izbori su tajna glavnog ekrana do otkrivanja.
-  Object.assign(g, { step: 'pick', shooter, keeper, ids: active, picked: {}, _picks: {}, result: null });
-  startTimer(ctx, g, PICK_MS);
+  Object.assign(g, { step: 'pick', shooter, keeper, ids: active, picked: {}, _picks: {}, result: null, twist, sides: sidesFor(twist), wind: twist === 'wind' ? randPick([-1, 1]) : 0 });
+  const ms = twist === 'fast' ? 4000 : randStep(8000, 11000, 500);
+  startTimer(ctx, g, ms);
   ctx.sound('go');
   ctx.broadcast();
-  ctx.after(PICK_MS, () => runUp(ctx, g.round));
+  const round = g.round;
+  ctx.after(ms, () => runUp(ctx, round));
+}
+
+// 📡 Golman zna: tajno (samo golmanu) šaljemo kako su navijači dosad pogađali.
+function fanCounts(g) {
+  const fans = g.ids.filter((id) => id !== g.shooter && id !== g.keeper);
+  return { counts: Object.fromEntries(g.sides.map((s) => [s, fans.filter((id) => g._picks[id] === s).length])), fans: fans.length };
+}
+function tellKeeper(ctx) {
+  const g = ctx.state.game;
+  if (g.twist === 'keeperknows') ctx.sendTo(g.keeper, 'fans', { nonce: g.nonce, round: g.round, ...fanCounts(g) });
 }
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'kick' || !g || g.step !== 'pick' || payload.nonce !== g.nonce || payload.round !== g.round) return;
-  if (!g.ids.includes(from) || g.picked[from] || !SIDES.includes(payload.side)) return;
+  if (!g || g.step !== 'pick' || payload.nonce !== g.nonce || payload.round !== g.round) return;
+  if (type === 'need-fans') { if (from === g.keeper) tellKeeper(ctx); return; }
+  if (type !== 'kick') return;
+  if (!g.ids.includes(from) || g.picked[from] || !g.sides.includes(payload.side)) return;
   g._picks[from] = payload.side;
   g.picked[from] = true;
   ctx.sound('pass');
+  if (from !== g.keeper && from !== g.shooter) tellKeeper(ctx);
   if (g.ids.every((id) => g.picked[id] || !ctx.player(id)?.connected)) runUp(ctx, g.round);
   else ctx.broadcast();
 }
@@ -88,17 +129,27 @@ function runUp(ctx, round) {
   ctx.after(RUNUP_MS, () => reveal(ctx, round));
 }
 
+// Ishod jednog penala (čista funkcija — koriste je i probe).
+export function kickOutcome(twist, aim, dive, wind = 0) {
+  let shot = aim;
+  if (twist === 'wind') shot = SIDES3[Math.max(0, Math.min(2, SIDES3.indexOf(aim) + wind))];
+  // 🧤 Široki golman: `dive` je strana koju ostavlja PRAZNU.
+  const goal = twist === 'wide' ? shot === dive : shot !== dive;
+  return { shot, goal };
+}
+
 function reveal(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round || g.step !== 'runup') return;
   const secret = g._picks;
-  // Ko ne izabere: strelac šutira nasumično, golman ostaje na sredini.
-  const shot = secret[g.shooter] ?? randomSide();
-  const dive = secret[g.keeper] ?? 'mid';
-  const goal = shot !== dive;
+  // Ko ne izabere: strelac šutira nasumično, golman ostaje na sredini (široki golman: ostavlja nasumično).
+  const aim = secret[g.shooter] ?? randPick(g.sides);
+  const dive = secret[g.keeper] ?? (g.twist === 'wide' ? randPick(g.sides) : g.twist === 'six' ? 'tm' : g.twist === 'nomid' ? randPick(g.sides) : 'mid');
+  const { shot, goal } = kickOutcome(g.twist, aim, dive, g.wind);
+  const [goalPts, savePts] = paysFor(g.twist);
   const gained = {};
-  if (goal) gained[g.shooter] = 2;
-  else gained[g.keeper] = 2;
+  if (goal) gained[g.shooter] = goalPts;
+  else gained[g.keeper] = savePts;
   const guessers = [];
   for (const id of g.ids) {
     if (id === g.shooter || id === g.keeper || !secret[id]) continue;
@@ -110,8 +161,8 @@ function reveal(ctx, round) {
   }
   if (goal) g.goals[g.shooter] = (g.goals[g.shooter] ?? 0) + 1;
   (g.shots[g.shooter] ??= []).push(shot);
-  (g.dives[g.keeper] ??= []).push(dive);
-  g.result = { shot, dive, goal, gained, guessers, picks: { ...secret }, lateShot: !secret[g.shooter], lateDive: !secret[g.keeper] };
+  if (g.twist !== 'wide') (g.dives[g.keeper] ??= []).push(dive);
+  g.result = { aim, shot, dive, goal, gained, guessers, picks: { ...secret }, lateShot: !secret[g.shooter], lateDive: !secret[g.keeper] };
   g.step = 'reveal';
   ctx.sound(goal ? 'cash' : 'out');
   ctx.broadcast();
@@ -120,18 +171,27 @@ function reveal(ctx, round) {
 
 // --- glavni ekran -----------------------------------------------------------
 
-function goalHtml(r, runup = false) {
+function goalHtml(g, r, runup = false) {
+  const low = (s) => (s?.[0] === 'b' ? 'low' : '');
+  // 🧤 Široki golman: dve rukavice na pokrivenim stranama.
+  const keeper = r && g.twist === 'wide'
+    ? SIDES3.filter((s) => s !== r.dive).map((s) => `<span class="pen-keeper dive-${s}">🧤</span>`).join('')
+    : `<span class="pen-keeper ${r ? `dive-${COLUMN[r.dive]} ${low(r.dive)}` : ''}">🧤</span>`;
   return `
-    <div class="pen-goal ${r ? (r.goal ? 'scored' : 'saved') : ''} ${runup ? 'runup' : ''}" data-key="${r ? `${r.shot}-${r.dive}` : runup ? 'runup' : 'idle'}">
+    <div class="pen-goal ${r ? (r.goal ? 'scored' : 'saved') : ''} ${runup ? 'runup' : ''} ${g.twist === 'wide' ? 'wide' : ''}" data-key="${r ? `${r.shot}-${r.dive}` : runup ? 'runup' : 'idle'}">
       <div class="pen-net"></div>
-      <span class="pen-keeper ${r ? `dive-${r.dive}` : ''}">🧤</span>
-      <span class="pen-ball ${r ? `shot-${r.shot}` : ''}">⚽</span>
+      ${g.twist === 'six' ? '<div class="pen-bar"></div>' : ''}
+      ${keeper}
+      <span class="pen-ball ${r ? `shot-${COLUMN[r.shot]} ${low(r.shot)}` : ''}">⚽</span>
     </div>`;
 }
+
+const windTag = (g) => (g.twist === 'wind' ? `<p class="pen-wind">🌬️ ${g.wind > 0 ? L('Vetar duva → udesno', 'Wind blows → to the right') : L('Vetar duva ← ulevo', 'Wind blows ← to the left')}</p>` : '');
 
 // Istorija: kuda je strelac dosad šutirao i kuda je golman skakao (strelice).
 const trail = (list) => (list?.length ? list.map((s) => ARROW[s]).join(' ') : '—');
 function historyHtml(g, players) {
+  if (g.twist === 'amnesia') return '';
   const shooter = P(players, g.shooter);
   const keeper = P(players, g.keeper);
   if (!g.shots?.[g.shooter]?.length && !g.dives?.[g.keeper]?.length) return '';
@@ -145,10 +205,10 @@ function historyHtml(g, players) {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} penala · svako šutira i svako brani · ostali pogađaju`, `${g.rounds} penalties · everyone shoots, everyone saves · the rest guess`));
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} penala · svako šutira i svako brani · ostali pogađaju · skoro svaki penal ima preokret 🌀`, `${g.rounds} penalties · everyone shoots, everyone saves · the rest guess · most kicks have a twist 🌀`));
   const shooter = P(players, g.shooter);
   const keeper = P(players, g.keeper);
-  const label = `<div class="round-label">${L(`Penal ${g.round}/${g.rounds}`, `Penalty ${g.round}/${g.rounds}`)}</div>`;
+  const label = `<div class="round-label">${L(`Penal ${g.round}/${g.rounds}`, `Penalty ${g.round}/${g.rounds}`)}</div>${twistBadge(twistOf(g), g.step === 'pick')}`;
   const duel = `
     <div class="pen-duel">
       <span>⚽ ${shooter?.avatar ?? ''} <b>${esc(shooter?.name ?? '?')}</b></span>
@@ -158,9 +218,10 @@ export function renderHost(ctx) {
   if (g.step === 'pick') {
     const voters = g.ids.filter((id) => id !== g.shooter && id !== g.keeper);
     return `
-      <section class="talk-live pen-live">${label}
+      <section class="talk-live pen-live" data-twist="${g.twist}">${label}
         ${duel}
-        ${goalHtml(null)}
+        ${windTag(g)}
+        ${goalHtml(g, null)}
         ${historyHtml(g, players)}
         ${timerHost(g)}
         <p class="muted">${L('Biraju na telefonu…', 'Picking on their phones…')} ${g.picked[g.shooter] ? '⚽✅' : '⚽🤔'} ${g.picked[g.keeper] ? '🧤✅' : '🧤🤔'}${voters.length ? ` · ${L('navijači', 'fans')} ${voters.filter((id) => g.picked[id]).length}/${voters.length}` : ''}</p>
@@ -168,25 +229,33 @@ export function renderHost(ctx) {
   }
   if (g.step === 'runup') {
     return `
-      <section class="talk-live pen-live">${label}
+      <section class="talk-live pen-live" data-twist="${g.twist}">${label}
         ${duel}
-        ${goalHtml(null, true)}
+        ${goalHtml(g, null, true)}
         <h1 class="pen-runup">${L('Zalet…', 'Run-up…')} <span class="pen-runner">${shooter?.avatar ?? '🏃'}</span></h1>
       </section>`;
   }
   const r = g.result;
   const who = r.goal ? shooter : keeper;
+  const drift = g.twist === 'wind' && r.aim !== r.shot ? ` (${L('ciljao/la', 'aimed')} ${ARROW[r.aim]} 🌬️)` : '';
+  const diveText = g.twist === 'wide' ? `${L('ostavio/la prazno', 'left open')}: <b>${ARROW[r.dive]} ${sideLabel(r.dive)}</b>` : `${L('golman', 'keeper')}: <b>${ARROW[r.dive]} ${sideLabel(r.dive)}</b>`;
   return `
-    <section class="talk-live pen-live">${label}
+    <section class="talk-live pen-live" data-twist="${g.twist}">${label}
       ${duel}
-      ${goalHtml(r)}
+      ${goalHtml(g, r)}
       <h1 class="pen-verdict ${r.goal ? 'goal' : 'save'}">${r.goal ? L('GOOOL! ⚽', 'GOAL! ⚽') : L('ODBRANA! 🧤', 'SAVED! 🧤')}</h1>
-      <p class="rules">${L('Šut', 'Shot')}: <b>${ARROW[r.shot]} ${sideLabel(r.shot)}</b>${r.lateShot ? ' (🎲)' : ''} · ${L('golman', 'keeper')}: <b>${ARROW[r.dive]} ${sideLabel(r.dive)}</b>${r.lateDive ? ` (${L('stajao', 'stood still')})` : ''} · ${who?.avatar ?? ''} ${esc(who?.name ?? '')} <span class="pts plus">+2</span></p>
+      <p class="rules">${L('Šut', 'Shot')}: <b>${ARROW[r.shot]} ${sideLabel(r.shot)}</b>${drift}${r.lateShot ? ' (🎲)' : ''} · ${diveText}${r.lateDive ? ` (${L('nije birao/la', 'no pick')})` : ''} · ${who?.avatar ?? ''} ${esc(who?.name ?? '')} <span class="pts plus">+${r.gained[r.goal ? g.shooter : g.keeper]}</span></p>
       ${r.guessers.length ? `<p class="muted">${L('Pogodili šut', 'Called it')}: ${r.guessers.map((id) => `${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}`).join(', ')} <span class="pts plus">+1</span></p>` : ''}
     </section>`;
 }
 
 // --- telefon -----------------------------------------------------------------
+
+export function onPrivate(pc, type, payload) {
+  if (type !== 'fans') return;
+  pc.local.fans = { key: `${payload.nonce}:${payload.round}`, counts: payload.counts, total: payload.fans };
+  if (pc.state?.game?.id === 'penalty') pc.render();
+}
 
 export function renderPlayer(pc) {
   const g = pc.state.game;
@@ -196,31 +265,45 @@ export function renderPlayer(pc) {
   const key = `${g.nonce}:${g.round}`;
   const shooter = P(players, g.shooter);
   const role = id === g.shooter ? 'shoot' : id === g.keeper ? 'keep' : 'guess';
+  const tw = twistOf(g);
 
   if (g.step === 'pick') {
-    if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledećeg penala', 'You’re in from the next penalty')}</h2></section>`;
+    if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledećeg penala', 'You’re in from the next penalty')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
+    // 📡 Golman zna: tajni pregled pogađanja navijača (ako fali — traži ga).
+    const fans = local.fans?.key === key ? local.fans : null;
+    if (role === 'keep' && g.twist === 'keeperknows' && !fans && performance.now() - (local.askedAt ?? -1e9) > 2000) {
+      local.askedAt = performance.now();
+      pc.send('need-fans', { nonce: g.nonce, round: g.round });
+    }
+    const fanLine = role === 'keep' && g.twist === 'keeperknows'
+      ? `<p class="pen-fans">📡 ${L('Navijači misle', 'Fans think')}: ${fans ? g.sides.map((s) => `${ARROW[s]} <b>${fans.counts[s] ?? 0}</b>`).join(' · ') : '…'}</p>` : '';
     if (g.picked?.[id] || local.kickKey === key) {
       return `
         <section class="tap-zone intro">
           <div class="huge">${ARROW[local.side] ?? '✅'}</div>
-          <h2>${role === 'shoot' ? L('Šutiraš', 'Shooting') : role === 'keep' ? L('Skačeš', 'Diving') : L('Misliš', 'Your guess')}: ${sideLabel(local.side) ?? '…'}</h2>
+          <h2>${role === 'shoot' ? L('Šutiraš', 'Shooting') : role === 'keep' ? (g.twist === 'wide' ? L('Ostavljaš prazno', 'Leaving open') : L('Skačeš', 'Diving')) : L('Misliš', 'Your guess')}: ${sideLabel(local.side) ?? '…'}</h2>
           <p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>
           ${timerPhone(g, local)}
         </section>`;
     }
     const title = role === 'shoot' ? L('⚽ Ti šutiraš! Gde?', '⚽ You’re shooting! Where?')
-      : role === 'keep' ? L(`🧤 Ti braniš! Gde skačeš?`, `🧤 You’re in goal! Which way?`)
+      : role === 'keep' ? (g.twist === 'wide' ? L('🧤 Ti braniš — koju stranu ostavljaš PRAZNU?', '🧤 You’re in goal — which side do you leave OPEN?') : L('🧤 Ti braniš! Gde skačeš?', '🧤 You’re in goal! Which way?'))
         : L(`Gde će šutirati ${shooter?.avatar ?? ''} ${esc(shooter?.name ?? '?')}?`, `Where will ${shooter?.avatar ?? ''} ${esc(shooter?.name ?? '?')} shoot?`);
+    const hist = g.twist === 'amnesia' ? ''
+      : role !== 'shoot' && g.shots?.[g.shooter]?.length ? `<p class="small">${L('Dosad je šutirao/la', 'Shot so far')}: <b>${trail(g.shots[g.shooter])}</b></p>`
+        : role === 'shoot' && g.dives?.[g.keeper]?.length ? `<p class="small">${L('Golman je dosad skakao', 'The keeper dived')}: <b>${trail(g.dives[g.keeper])}</b></p>` : '';
     return `
-      <section class="tap-zone pen-phone role-${role}">
+      <section class="tap-zone pen-phone role-${role}" data-twist="${g.twist}">
         <div class="round-label">${L(`Penal ${g.round}/${g.rounds}`, `Penalty ${g.round}/${g.rounds}`)}</div>
+        ${twistBadge(tw)}
         <h2>${title}</h2>
-        ${role === 'keep' ? `<p class="muted small">${L(`Šutira ${shooter?.avatar ?? ''} ${esc(shooter?.name ?? '')} · strane gledano kao na tabli`, `${shooter?.avatar ?? ''} ${esc(shooter?.name ?? '')} is shooting · sides as seen on the board`)}</p>` : role === 'guess' ? `<p class="muted small">${L('Pogodiš stranu šuta: +1', 'Guess the shot’s side: +1')}</p>` : `<p class="muted small">${L('Strane gledano kao na tabli', 'Sides as seen on the board')}</p>`}
-        ${role !== 'shoot' && g.shots?.[g.shooter]?.length ? `<p class="small">${L('Dosad je šutirao/la', 'Shot so far')}: <b>${trail(g.shots[g.shooter])}</b></p>` : ''}
-        ${role === 'shoot' && g.dives?.[g.keeper]?.length ? `<p class="small">${L('Golman je dosad skakao', 'The keeper dived')}: <b>${trail(g.dives[g.keeper])}</b></p>` : ''}
+        ${role === 'keep' ? `<p class="muted small">${L(`Šutira ${shooter?.avatar ?? ''} ${esc(shooter?.name ?? '')} · strane gledano kao na tabli`, `${shooter?.avatar ?? ''} ${esc(shooter?.name ?? '')} is shooting · sides as seen on the board`)}</p>` : role === 'guess' ? `<p class="muted small">${L('Pogodiš gde završi šut: +1', 'Guess where the shot ends up: +1')}</p>` : `<p class="muted small">${L('Strane gledano kao na tabli', 'Sides as seen on the board')}</p>`}
+        ${windTag(g)}
+        ${fanLine}
+        ${hist}
         ${timerPhone(g, local)}
-        <div class="pen-buttons">
-          ${SIDES.map((s) => `<button class="pen-btn" data-g="kick" data-v="${s}"><span>${ARROW[s]}</span>${sideLabel(s)}</button>`).join('')}
+        <div class="pen-buttons n${g.sides.length}">
+          ${g.sides.map((s) => `<button class="pen-btn" data-g="kick" data-v="${s}"><span>${ARROW[s]}</span>${sideLabel(s)}</button>`).join('')}
         </div>
       </section>`;
   }
@@ -238,7 +321,7 @@ export function renderPlayer(pc) {
     <section class="tap-zone result">
       <div class="huge">${r.goal ? '⚽' : '🧤'}</div>
       <h2>${line}</h2>
-      <p class="muted">${L('Šut', 'Shot')} ${ARROW[r.shot]} ${sideLabel(r.shot)} · ${L('golman', 'keeper')} ${ARROW[r.dive]} ${sideLabel(r.dive)}</p>
+      <p class="muted">${L('Šut', 'Shot')} ${ARROW[r.shot]} ${sideLabel(r.shot)} · ${g.twist === 'wide' ? L('prazno', 'open') : L('golman', 'keeper')} ${ARROW[r.dive]} ${sideLabel(r.dive)}</p>
       <p class="pts-big">+${pts}</p>
     </section>`;
 }

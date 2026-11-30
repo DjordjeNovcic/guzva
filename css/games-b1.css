@@ -39,6 +39,44 @@
 .player .tap-zone.sab-phone-reveal .pts-big { animation: none; }
 @keyframes sab-gone { to { visibility: hidden; opacity: 0; } }
 
+/* Zadaci: pitanje (TV i telefon) i različite vrste prikaza. */
+.sab-q { margin: 2px 0 6px; font-size: clamp(22px, calc(2.6 * var(--vw1, 1vw)), 36px); font-weight: 900; }
+.sab-q .muted { font-size: .7em; font-weight: 700; }
+.sab-task { min-height: clamp(150px, calc(26 * var(--dvh1, 1dvh)), 280px); display: grid; place-items: center; width: 100%; }
+.sab-arrow { display: grid; justify-items: center; line-height: 1; animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.sab-arrow .arr { font-size: clamp(110px, calc(13 * var(--vw1, 1vw)), 190px); font-weight: 900; color: var(--text, #fff); -webkit-text-stroke: 3px #111118; }
+.sab-arrow .dir-right { transform: rotate(0deg); }
+.sab-arrow .dir-down { transform: rotate(90deg); }
+.sab-arrow .dir-left { transform: rotate(180deg); }
+.sab-arrow .dir-up { transform: rotate(-90deg); }
+.sab-arrow b { font-size: clamp(26px, calc(3 * var(--vw1, 1vw)), 44px); font-weight: 900; margin-top: 4px; }
+.sab-field { position: relative; width: min(760px, 88%); height: clamp(150px, calc(25 * var(--dvh1, 1dvh)), 260px); background: #fffdf7; border: 4px solid var(--edge, #111); border-radius: 18px; box-shadow: 5px 5px 0 var(--drop, #0008); animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.sab-field i { position: absolute; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); font-style: normal; }
+.sab-field .dot { width: clamp(26px, calc(3.2 * var(--vw1, 1vw)), 44px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #111118; box-shadow: none; }
+.sab-field .emo { font-size: clamp(32px, calc(4 * var(--vw1, 1vw)), 56px); line-height: 1; }
+.sab-odd { display: grid; grid-template-columns: repeat(var(--cols, 4), auto); gap: 6px 18px; font-size: clamp(44px, calc(5.4 * var(--vw1, 1vw)), 80px); line-height: 1.1; padding: 10px 20px; background: #fffdf7; border: 4px solid var(--edge, #111); border-radius: 18px; box-shadow: 5px 5px 0 var(--drop, #0008); animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.sab-math { color: var(--accent); -webkit-text-stroke: 0; }
+.sab-cards { display: flex; gap: clamp(10px, calc(1.6 * var(--vw1, 1vw)), 24px); align-items: center; justify-content: center; animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.sab-cards span { display: grid; place-items: center; width: clamp(110px, calc(13 * var(--vw1, 1vw)), 190px); aspect-ratio: 1; border-radius: 20px; border: 4px solid #111118; box-shadow: 5px 5px 0 #111118; color: #fff; font-weight: 900; font-size: calc(var(--s, 1) * clamp(44px, calc(5.6 * var(--vw1, 1vw)), 84px)); -webkit-text-stroke: 2px #111118; }
+.sab-clue { min-height: 56px; font-size: 26px; font-weight: 900; color: #111118; background: #ffe600; padding: 10px 24px; border-radius: 18px; border: 4px solid #111118; box-shadow: 5px 5px 0 #111118; animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.player-chip.cleared { border-color: #ffe600; background: #4a4410; }
+.sab-reveal .sab-who { display: inline-block; margin: 0 8px; }
+.sab-reveal .sab-who.is-caught { text-decoration: line-through 6px var(--good); }
+.sab-verdict.none .sab-unmask { font-size: clamp(56px, calc(7 * var(--vw1, 1vw)), 96px); }
+/* Telefon: pitanje i dugmad za brojeve / strelice / sličice. */
+.sab-q-phone { margin: 0; font-weight: 900; font-size: 19px; color: #ffe600; }
+.color-btn.opt-btn { display: grid; place-items: center; background: #fffdf7; color: #111118; font: 900 44px var(--font); border: 3px solid #111118; }
+.color-btn.opt-btn.emoji { font-size: 54px; }
+.color-btn.opt-btn.arrow { font-size: 56px; }
+.color-btn { position: relative; }
+.color-btn .honey-left { position: absolute; right: 6px; bottom: 4px; font: 900 16px var(--font); font-style: normal; color: #111118; background: #ffd24d; border-radius: 10px; padding: 0 6px; }
+.fx-honey .color-grid { filter: sepia(.6) saturate(1.4); }
+.fx-fog .color-grid { animation: sab-fog 1.4s ease-in-out infinite alternate; }
+@keyframes sab-fog { from { opacity: .06; filter: blur(10px); } to { opacity: .4; filter: blur(5px); } }
+.fog-overlay { position: fixed; inset: 0; display: grid; place-items: center; font-size: 140px; pointer-events: none; opacity: .5; background: radial-gradient(#ffffff55, #c9d4e0aa); animation: fade-in .3s; }
+.fx-swap .color-grid { animation: jitter .3s infinite; }
+.throw-target.nobody { border-style: dashed; }
+
 /* ---------- 🔤 Najduža reč ---------- */
 /* Poslednjih 10 s: tajmer pocrveni i pulsira (TV i telefon). */
 .words-live.hurry .word-timer, .words-phone.hurry .word-timer { animation: words-hurry .5s ease-in-out infinite alternate; border-color: #e01b1b; }
@@ -50,6 +88,17 @@
 .words-result .longest { animation: rise .4s ease-out var(--d, 0ms) backwards; }
 .player .tap-zone.words-phone-result > :not(.react-bar) { animation-delay: calc(var(--t, 0ms) + var(--late, 0ms)); }
 .player .tap-zone.words-phone-result .pts-big { animation-delay: calc(var(--t, 0ms) + var(--late, 0ms) + 300ms); }
+
+/* Preokreti: zlatno slovo, slova koja tek stižu (kapaljka), svako svoja slova. */
+.letter-row.many { gap: 8px; }
+.letter-row.many .tile { width: 64px; height: 74px; font-size: 40px; }
+.letter-row .tile.gold, .phone-tiles .tile.gold { background: #ffe600; box-shadow: 0 5px 0 #b38f00, 0 0 0 3px #111118; position: relative; }
+.letter-row .tile.gold::after, .phone-tiles .tile.gold::after { content: '★'; position: absolute; top: -2px; right: 4px; font-size: .38em; color: #b3001b; }
+.letter-row .tile.ghost, .phone-tiles .tile.ghost { background: transparent; color: #fff8; border: 3px dashed #fff6; box-shadow: none; display: grid; place-items: center; }
+.phone-tiles .tile.ghost { aspect-ratio: 1; border-radius: 12px; font: 900 24px var(--font); }
+.own-note { font-size: 30px; font-weight: 900; margin: 14px 0 22px; padding: 12px 24px; background: #fff3d6; color: #2a1d00; border-radius: 16px; border: 4px solid var(--edge, #111); box-shadow: 5px 5px 0 var(--drop, #0008); }
+.own-letters { display: block; font-size: .72em; letter-spacing: 2px; opacity: .8; font-weight: 700; }
+.words-phone .twist-badge { margin: 0 auto 2px; }
 
 /* ---------- 🎨 Nacrtaj! ---------- */
 /* Online tabla bez crteža (crtež je veliki na telefonu): samo ko crta, pomoć i pokušaji. */
@@ -70,3 +119,28 @@
 .imp-sent { font-weight: 800; font-size: 20px; animation: soft-pop .5s var(--ft, 0ms) backwards; }
 .sab-panel h2 { text-shadow: none; color: #111118; }
 .sab-panel h2 { -webkit-text-stroke: 0; }
+
+/* Težina reči i preokreti crtanja. */
+.draw-tier { display: inline-block; font-weight: 900; color: #111118; background: #fff3d6; border: 3px solid #111118; border-radius: 10px; padding: 2px 10px; box-shadow: 3px 3px 0 #111118; }
+.draw-side .draw-tier { font-size: 20px; margin: 2px 0 6px; }
+.draw-tier.tier-medium { background: #ffd24d; }
+.draw-tier.tier-hard { background: #ff4f8b; color: #fff; }
+.guess-phone .draw-tier, .draw-phone .draw-tier { font-size: 14px; padding: 0 6px; box-shadow: none; border-width: 2px; }
+.draw-cap { margin: 0; font-size: 20px; font-weight: 800; }
+.drawing.tw-upside > :not(rect) { transform: rotate(180deg); transform-origin: 500px 500px; }
+.drawing.tw-flash > :not(rect) { animation: draw-flash 3s steps(1, end) infinite; }
+@keyframes draw-flash { 0% { opacity: 1; } 35% { opacity: 0; } }
+.draw-phone .canvas-wrap { position: relative; display: grid; place-items: center; }
+.draw-phone .blind-note { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); pointer-events: none; padding: 4px 12px; border-radius: 12px; background: #111118cc; color: #fff; font-weight: 800; font-size: 15px; white-space: nowrap; }
+.draw-phone .strokes-left { font-weight: 900; font-size: 18px; color: #ffe600; align-self: center; }
+
+/* Uljez: preokreti (dva uljeza, uljez zna, nema uljeza). */
+.imp-reveal .imp-who { display: inline-block; margin: 0 8px; }
+.imp-reveal.no-imp .sab-unmask { font-size: clamp(56px, calc(7 * var(--vw1, 1vw)), 96px); }
+.secret-word.imp-knows { color: var(--hot); }
+.imp-clue { margin: 0; font-size: 18px; }
+.imp-clue b { color: #ffe600; }
+.talk-live .twist-badge, .talk-phone .twist-badge, .guess-phone .twist-badge, .draw-phone .twist-badge { margin: 0 auto 4px; }
+/* Saboter: tri ponuđena odgovora staju u jedan red. */
+.color-grid.opts-3 { grid-template-columns: repeat(3, 1fr); }
+.color-grid.opts-3 .color-btn.opt-btn.emoji { font-size: 44px; }

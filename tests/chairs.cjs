@@ -2,11 +2,14 @@
 // različitom brzinom (Đorđe najbrži, Mika srednji, Ana najsporija).
 // Očekivano: Ana ispada prva na stolicama, pa Mika; Đorđe pobeđuje.
 // Poeni: +1 za svaku rundu na stolici, pobednik još +3 → Đorđe 5, Mika 1, Ana 0, Žika 0.
-//   node tests/chairs.cjs [http://localhost:4180]
+// Preokreti: drugi argument (npr. „freeze,double“) se nameće redom po rundama; bez njega ?twist=off.
+// ✌️ Dupli tap: bot tapne onoliko puta koliko ekran traži (data-need).
+//   node tests/chairs.cjs [http://localhost:4180] [preokreti]
 const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
 const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
+const TWIST = process.argv[3] || 'off';
 const DELAY = { 'Đorđe': 80, Mika: 450, Ana: 1000, 'Žika': 0 };
 
 (async () => {
@@ -15,7 +18,7 @@ const DELAY = { 'Đorđe': 80, Mika: 450, Ana: 1000, 'Žika': 0 };
   const errors = [];
   const host = await context.newPage();
   host.on('pageerror', (e) => errors.push(`host: ${e.message}`));
-  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.6`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.6&twist=${TWIST}`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
   const bots = [];
   for (const [i, name] of Object.keys(DELAY).entries()) {
@@ -49,7 +52,8 @@ const DELAY = { 'Đorđe': 80, Mika: 450, Ana: 1000, 'Žika': 0 };
           const key = await page.locator('.round-label').count(); // novi ekran
           if (lastSit !== key + (await sit.innerText())) {
             await page.waitForTimeout(DELAY[name]);
-            await sit.click().catch(() => {});
+            const need = Number(await sit.getAttribute('data-need').catch(() => 1)) || 1;
+            for (let k = 0; k < need; k++) await page.locator('.chairs-phone.sit').click({ timeout: 1000 }).catch(() => {});
             lastSit = key + 'sat';
           }
         } else lastSit = null;

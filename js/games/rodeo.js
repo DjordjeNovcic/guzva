@@ -20,7 +20,8 @@ export const meta = {
 };
 
 const KINDS = ['left', 'right', 'shake', 'still', 'flip'];
-const MAX_ROUNDS = 14;
+const MAX_ROUNDS = 10; // najviše komandi u jednoj rundi
+const HEATS = 3;       // koliko rundi (u svakoj svi ponovo jašu)
 const WIN_BONUS = 3;
 const windowFor = (round) => Math.max(1300, 3300 - round * 170);
 const STILL_MS = 2200;
@@ -32,7 +33,7 @@ const ICON = { left: '⬅️', right: '➡️', shake: '📳', still: '🧊', fl
 
 export function start(ctx) {
   const ids = ctx.activePlayers().map((p) => p.id);
-  ctx.state.game = { id: 'rodeo', nonce: Math.random().toString(36).slice(2, 7), round: 0, step: 'intro', ids, alive: ids, out: [], speed: ctx.speed };
+  ctx.state.game = { id: 'rodeo', nonce: Math.random().toString(36).slice(2, 7), round: 0, heat: 1, heats: HEATS, n: 0, step: 'intro', ids, alive: ids, out: [], speed: ctx.speed };
   ctx.broadcast();
   ctx.after(6000, () => command(ctx));
 }
@@ -40,11 +41,12 @@ export function start(ctx) {
 function command(ctx) {
   const g = ctx.state.game;
   g.alive = g.alive.filter((id) => ctx.player(id)?.connected);
-  if (g.alive.length <= 1 || g.round >= MAX_ROUNDS) return end(ctx);
-  g.round += 1;
+  if (g.alive.length <= 1 || g.n >= MAX_ROUNDS) return end(ctx);
+  g.round += 1; // redni broj komande u celoj igri (ključ za telefone)
+  g.n += 1;     // redni broj komande u ovoj rundi
   const options = KINDS.filter((k) => k !== g.cmd?.kind);
   const kind = options[Math.floor(Math.random() * options.length)];
-  const ms = kind === 'still' ? STILL_MS : windowFor(g.round);
+  const ms = kind === 'still' ? STILL_MS : windowFor(g.n);
   g.cmd = { kind, ms, seq: g.round };
   g.done = {};
   g.fell = null;
@@ -91,7 +93,18 @@ function end(ctx) {
   g.step = 'winner';
   ctx.sound('end');
   ctx.broadcast();
-  ctx.after(4500, () => ctx.finish());
+  ctx.after(4000, () => {
+    if (g.heat >= g.heats) return ctx.finish();
+    // Sledeća runda: svi ponovo na bika.
+    g.heat += 1;
+    g.n = 0;
+    g.ids = ctx.activePlayers().map((p) => p.id);
+    g.alive = [...g.ids];
+    g.out = [];
+    g.winner = null;
+    g.cmd = null;
+    return command(ctx);
+  });
 }
 
 export function renderHost(ctx) {
@@ -104,13 +117,14 @@ export function renderHost(ctx) {
     const w = P(players, g.winner);
     return `
       <section class="talk-live rodeo-live">
+        <div class="round-label">${L('Runda', 'Round')} ${g.heat}/${g.heats}</div>
         <div class="huge">${w ? '🏆🐂' : '🐂'}</div>
         <h1>${w ? `${w.avatar} ${esc(w.name)} ${L('je ukrotio/la bika!', 'tamed the bull!')}` : L(`Izdržali ste svih ${MAX_ROUNDS} komandi!`, `You survived all ${MAX_ROUNDS} commands!`)}</h1>
         ${w ? `<p class="rules"><span class="pts plus">+${WIN_BONUS}</span> ${L('bonus za pobedu', 'winner bonus')}</p>` : ''}
         ${row}
       </section>`;
   }
-  const head = `<div class="round-label">${L('Komanda', 'Command')} ${g.round}</div>`;
+  const head = `<div class="round-label">${L('Runda', 'Round')} ${g.heat}/${g.heats} · ${L('komanda', 'command')} ${g.n}</div>`;
   if (g.step === 'result') {
     return `
       <section class="talk-live rodeo-live result">${head}
@@ -199,7 +213,8 @@ export function renderPlayer(pc) {
   }
   if (g.step === 'winner') {
     const me = g.winner === id;
-    return `<section class="tap-zone result"><div class="huge">${me ? '🏆' : '🐂'}</div><h2>${me ? L('Ukrotio/la si bika!', 'You tamed the bull!') : L('Kraj!', 'Game over!')}</h2>${me ? `<p class="pts-big">+${WIN_BONUS}</p>` : ''}</section>`;
+    const more = g.heat < g.heats;
+    return `<section class="tap-zone result"><div class="huge">${me ? '🏆' : '🐂'}</div><h2>${me ? L('Ukrotio/la si bika!', 'You tamed the bull!') : more ? L('Kraj runde — svi ponovo na bika!', 'Round over — everyone back on the bull!') : L('Kraj!', 'Game over!')}</h2>${me ? `<p class="pts-big">+${WIN_BONUS}</p>` : ''}</section>`;
   }
   if (!g.alive.includes(id)) {
     return `<section class="tap-zone done out"><div class="huge">💫</div><h2>${g.ids.includes(id) ? L('Pao/la si sa bika!', 'You fell off the bull!') : L('Igraš od sledeće igre', "You're in from the next game")}</h2><p class="muted">${L('Gledaj ko će izdržati…', 'Watch who hangs on…')}</p></section>`;

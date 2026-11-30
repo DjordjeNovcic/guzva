@@ -126,30 +126,63 @@ export function renderHost(ctx) {
 // --- telefon ----------------------------------------------------------------
 let cur = null;
 let wired = false;
+let loop = null;
+
+// Prerano: tek ozbiljan trzaj (da te ne kazni drhtanje ruke). Ulov: dovoljno je i glatko
+// podizanje „štapa“ — malo ubrzanje ILI promena nagiba telefona za ~20°.
+const EARLY_PEAK = 10;
+const CATCH_PEAK = 4;
+const CATCH_TILT = 3.4; // m/s² promene gravitacije po osama ≈ 20°
+
+function early(pc) {
+  const g = pc.state.game; const { local } = pc;
+  local.actedKey = `${g.nonce}:${g.round}`; local.lost = true;
+  navigator.vibrate?.(250);
+  pc.send('early', { nonce: g.nonce, round: g.round });
+  pc.render();
+}
+function pull(pc) {
+  const g = pc.state.game; const { local } = pc;
+  local.actedKey = `${g.nonce}:${g.round}`; local.pulled = true;
+  navigator.vibrate?.(40);
+  pc.send('catch', { nonce: g.nonce, round: g.round, rt: Math.round(performance.now() - local.biteAt) });
+  pc.render();
+}
+
 function wire() {
   if (wired) return;
   wired = true;
+  // Zamena bez senzora (tap) stiže kao „jerk“.
   onMotion((kind) => {
-    if (kind !== 'jerk' || !cur) return;
-    const pc = cur;
-    const g = pc.state?.game;
+    if (kind !== 'jerk' || !cur || motion.ok) return;
+    const pc = cur; const g = pc.state?.game;
     if (!g || g.id !== 'fishing' || !g.ids?.includes(pc.id)) return;
-    const { local } = pc;
-    const key = `${g.nonce}:${g.round}`;
-    if (local.actedKey === key) return;
-    // Prvih pola sekunde runde se ne računa (dok se telefon smiri u ruci).
-    if (g.step === 'wait' && performance.now() - (local.roundAt ?? 0) > 600) {
-      local.actedKey = key; local.lost = true;
-      navigator.vibrate?.(250);
-      pc.send('early', { nonce: g.nonce, round: g.round });
-      pc.render();
-    } else if (g.step === 'bite' && local.biteAt) {
-      local.actedKey = key; local.pulled = true;
-      navigator.vibrate?.(40);
-      pc.send('catch', { nonce: g.nonce, round: g.round, rt: Math.round(performance.now() - local.biteAt) });
-      pc.render();
-    }
+    if (pc.local.actedKey === `${g.nonce}:${g.round}`) return;
+    if (g.step === 'wait' && performance.now() - (pc.local.roundAt ?? 0) > 600) early(pc);
+    else if (g.step === 'bite' && pc.local.biteAt) pull(pc);
   });
+}
+
+function startLoop() {
+  if (loop) return;
+  loop = setInterval(() => {
+    const pc = cur; const g = pc?.state?.game;
+    if (!g || g.id !== 'fishing' || !['wait', 'bite'].includes(g.step) || !g.ids?.includes(pc.id)) { clearInterval(loop); loop = null; return; }
+    if (!motion.ok) return;
+    const { local } = pc;
+    const peak = motion.peak; motion.peak = 0;
+    if (local.actedKey === `${g.nonce}:${g.round}`) return;
+    const now = performance.now();
+    if (g.step === 'wait') {
+      // Prvih 0,8 s runde se ne računa (dok se telefon smiri u ruci).
+      if (now - (local.roundAt ?? 0) > 800 && peak > EARLY_PEAK) early(pc);
+      return;
+    }
+    if (!local.biteAt) return;
+    local.base ??= [motion.gx, motion.gy, motion.gz];
+    const tilt = motion.gravOk ? Math.hypot(motion.gx - local.base[0], motion.gy - local.base[1], motion.gz - local.base[2]) : 0;
+    if (peak > CATCH_PEAK || tilt > CATCH_TILT) pull(pc);
+  }, 30);
 }
 
 export function renderPlayer(pc) {
@@ -164,7 +197,7 @@ export function renderPlayer(pc) {
   }
   if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', "You're in from the next round")}</h2></section>`;
   const key = `${g.nonce}:${g.round}`;
-  if (local.key !== key) { local.key = key; local.lost = false; local.pulled = false; local.biteAt = 0; local.roundAt = performance.now(); }
+  if (local.key !== key) { local.key = key; local.lost = false; local.pulled = false; local.biteAt = 0; local.base = null; local.roundAt = performance.now(); motion.peak = 0; }
   if (g.step === 'result') {
     const pts = g.result.gained[id] ?? 0;
     const place = g.result.order.findIndex((c) => c.id === id);
@@ -177,22 +210,32 @@ export function renderPlayer(pc) {
   }
   if (g.lost?.[id] || local.lost) return `<section class="tap-zone done out"><div class="huge">🪝❌</div><h2>${L('Prerano! Ostao/la si bez mamca', 'Too early! You lost your bait')}</h2><p class="pts-big">−1</p></section>`;
   if (g.step === 'bite') {
-    if (!local.biteAt) { local.biteAt = performance.now(); navigator.vibrate?.([200, 60, 200]); }
+    if (!local.biteAt) { local.biteAt = performance.now(); local.base = motion.gravOk ? [motion.gx, motion.gy, motion.gz] : null; motion.peak = 0; navigator.vibrate?.([200, 60, 200]); }
+    startLoop();
     if (local.pulled) return `<section class="tap-zone done ok"><div class="huge">🎣</div><h2>${L('Vučeš…', 'Reeling in…')}</h2></section>`;
-    return `<section class="tap-zone fish-phone bite"><div class="tap-word">${L('VUCI!', 'PULL!')}</div><p>${motion.ok ? L('Trgni telefon naviše!', 'Jerk your phone up!') : L('TAPNI!', 'TAP!')}</p></section>`;
+    return `<section class="tap-zone fish-phone bite"><div class="tap-word">${L('VUCI!', 'PULL!')}</div><p>${motion.ok ? L('Podigni telefon — ili tapni!', 'Lift your phone — or tap!') : L('TAPNI!', 'TAP!')}</p></section>`;
   }
+  startLoop();
   return `
     <section class="tap-zone fish-phone wait">
       <div class="round-label">${L('Riba', 'Fish')} ${g.round}/${g.rounds}</div>
       <div class="fish-pond phone"><span class="fish-float" data-seq="${g.nib}" style="animation-name:${g.nib ? `fish-nib${g.nib % 2}` : 'fish-bob'}">🔴</span></div>
       <h2>${L('Ššš… mirno…', 'Shh… hold still…')}</h2>
       <p class="muted">${motion.ok ? L('Ne mrdaj dok ne piše VUCI!', "Don't move until it says PULL!") : L('Ne diraj ekran dok ne piše VUCI!', "Don't touch the screen until it says PULL!")}</p>
+      ${permButton()}
     </section>`;
 }
 
-export function playerTap(pc) {
+export function playerTap(pc, event) {
   const g = pc.state.game;
-  if ((g?.step === 'wait' || g?.step === 'bite') && !motion.ok) { cur = pc; fakeShake(20); }
+  if (event?.target?.closest?.('[data-motion]')) return;
+  cur = pc;
+  // Na VUCI! tap važi uvek (i kad senzor radi) — rezerva ako telefon ne oseti pokret.
+  if (g?.step === 'bite' && motion.ok) {
+    if (pc.local.biteAt && pc.local.actedKey !== `${g.nonce}:${g.round}`) pull(pc);
+    return;
+  }
+  if ((g?.step === 'wait' || g?.step === 'bite') && !motion.ok) fakeShake(20);
 }
 
 export function playerRelease(pc, event) { handlePerm(pc, event); }

@@ -11,6 +11,7 @@ export const motion = {
   needsPermission: false, // iPhone: mora dugme „Uključi senzore“
   granted: false,
   mag: 0,               // trenutna jačina pokreta (m/s², bez gravitacije)
+  peak: 0,
   lastMoveAt: 0,        // kad je poslednji put bilo primetnog pokreta
   beta: 0,
   gamma: 0,
@@ -59,6 +60,7 @@ export function listenMotion() {
     motion.ok = true;
     const mag = Math.hypot(x, y, z);
     motion.mag = mag;
+    if (mag > motion.peak) motion.peak = mag; // najjači pokret od poslednjeg čitanja (igra ga sama vraća na 0)
     const now = performance.now();
     if (mag > MOVE) motion.lastMoveAt = now;
     if (mag > SHAKE && !above && now - lastShake > GAP) {

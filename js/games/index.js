@@ -20,12 +20,15 @@ import * as stopper from './stopper.js';
 import * as rps from './rps.js';
 import * as mole from './mole.js';
 import * as straws from './straws.js';
-import * as higher from './higher.js';
 import * as penalty from './penalty.js';
 import * as chairs from './chairs.js';
 import * as squirt from './squirt.js';
+import * as fizz from './fizz.js';
+import * as rodeo from './rodeo.js';
+import * as fishing from './fishing.js';
+import * as potato from './potato.js';
 
-export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage, words, liar, sheep, draw, closest, who, imposter, memory, maze, stopper, rps, mole, straws, higher, penalty, chairs, squirt };
-export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage', 'words', 'liar', 'sheep', 'draw', 'closest', 'who', 'imposter', 'memory', 'maze', 'stopper', 'rps', 'mole', 'straws', 'higher', 'penalty', 'chairs', 'squirt'];
+export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage, words, liar, sheep, draw, closest, who, imposter, memory, maze, stopper, rps, mole, straws, penalty, chairs, squirt, fizz, rodeo, fishing, potato };
+export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage', 'words', 'liar', 'sheep', 'draw', 'closest', 'who', 'imposter', 'memory', 'maze', 'stopper', 'rps', 'mole', 'straws', 'penalty', 'chairs', 'squirt', 'fizz', 'rodeo', 'fishing', 'potato'];
 
 export const metaOf = (id) => GAMES[id]?.meta ?? { id, name: id, emoji: '🎲', rules: '' };

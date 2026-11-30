@@ -1,0 +1,235 @@
+// 🤠 Rodeo
+// Telefon je bik! Tabla izvikuje komande — NAGNI LEVO, NAGNI DESNO, PROTRESI, MIRUJ, NAOPAKO —
+// i svaka sledeća daje manje vremena. Ko ne stigne (ili se mrdne na MIRUJ), pada sa bika.
+// Komande proverava sam telefon (senzori); bez senzora ima dugmad.
+import { esc } from '../ui.js';
+import { L } from '../i18n.js';
+import { P, intro, introPhone } from './common.js';
+import { fakeShake, handlePerm, listenMotion, motion, onMotion, permButton, sensorNote } from './motion.js';
+
+export const meta = {
+  id: 'rodeo',
+  emoji: '🤠',
+  get name() { return L('Rodeo', 'Rodeo'); },
+  get rules() {
+    return L(
+      'Telefon je bik! Radi šta tabla kaže: <b>nagni levo/desno</b>, <b>protresi</b>, <b>okreni naopako</b> ili <b>MIRUJ</b>. Vremena je sve manje. Ko ne stigne — <b>pada</b>. Svaka izdržana komanda <b>+1</b>, poslednji na biku <b>+3</b>.',
+      'Your phone is the bull! Do what the board says: <b>tilt left/right</b>, <b>shake</b>, <b>flip it over</b> or <b>FREEZE</b>. You get less and less time. Too slow — you <b>fall off</b>. <b>+1</b> for every command you survive, last rider <b>+3</b>.',
+    );
+  },
+};
+
+const KINDS = ['left', 'right', 'shake', 'still', 'flip'];
+const MAX_ROUNDS = 14;
+const WIN_BONUS = 3;
+const windowFor = (round) => Math.max(1300, 3300 - round * 170);
+const STILL_MS = 2200;
+const label = (k) => ({
+  left: L('NAGNI LEVO', 'TILT LEFT'), right: L('NAGNI DESNO', 'TILT RIGHT'), shake: L('PROTRESI!', 'SHAKE!'),
+  still: L('MIRUJ!', 'FREEZE!'), flip: L('NAOPAKO!', 'FLIP IT!'),
+}[k]);
+const ICON = { left: '⬅️', right: '➡️', shake: '📳', still: '🧊', flip: '🙃' };
+
+export function start(ctx) {
+  const ids = ctx.activePlayers().map((p) => p.id);
+  ctx.state.game = { id: 'rodeo', nonce: Math.random().toString(36).slice(2, 7), round: 0, step: 'intro', ids, alive: ids, out: [], speed: ctx.speed };
+  ctx.broadcast();
+  ctx.after(6000, () => command(ctx));
+}
+
+function command(ctx) {
+  const g = ctx.state.game;
+  g.alive = g.alive.filter((id) => ctx.player(id)?.connected);
+  if (g.alive.length <= 1 || g.round >= MAX_ROUNDS) return end(ctx);
+  g.round += 1;
+  const options = KINDS.filter((k) => k !== g.cmd?.kind);
+  const kind = options[Math.floor(Math.random() * options.length)];
+  const ms = kind === 'still' ? STILL_MS : windowFor(g.round);
+  g.cmd = { kind, ms, seq: g.round };
+  g.done = {};
+  g.fell = null;
+  g.step = 'cmd';
+  ctx.sound('go');
+  ctx.broadcast();
+  const seq = g.round;
+  ctx.after(ms + 450, () => settle(ctx, seq));
+  return undefined;
+}
+
+export function onMessage(ctx, from, type, payload) {
+  const g = ctx.state.game;
+  if (type !== 'rodeo' || !g || g.step !== 'cmd' || payload.nonce !== g.nonce || payload.seq !== g.cmd.seq || !g.alive.includes(from) || from in g.done) return;
+  g.done[from] = !!payload.ok;
+  ctx.sound(payload.ok ? 'pass' : 'out');
+  // Svi su se izjasnili (osim kod MIRUJ, gde se čeka do kraja) — ne čekamo istek.
+  if (g.cmd.kind !== 'still' && g.alive.every((id) => id in g.done)) settle(ctx, g.cmd.seq);
+  else ctx.broadcast();
+}
+
+function settle(ctx, seq) {
+  const g = ctx.state.game;
+  if (g.step !== 'cmd' || g.cmd.seq !== seq) return;
+  ctx.clearTimers();
+  const ok = g.alive.filter((id) => g.done[id] === true);
+  // Ako su svi pali na istoj komandi — niko ne ispada (bik je bio prejak 😄).
+  const fell = ok.length ? g.alive.filter((id) => !ok.includes(id)) : [];
+  for (const id of ok) { const p = ctx.player(id); if (p) p.score += 1; }
+  g.alive = g.alive.filter((id) => !fell.includes(id));
+  g.out = [...g.out, ...fell];
+  g.fell = fell;
+  g.allFell = !ok.length;
+  g.step = 'result';
+  if (fell.length) ctx.sound('out');
+  ctx.broadcast();
+  ctx.after(fell.length || g.allFell ? 2200 : 900, () => command(ctx));
+}
+
+function end(ctx) {
+  const g = ctx.state.game;
+  g.winner = g.alive.length === 1 ? g.alive[0] : null;
+  if (g.winner) { const p = ctx.player(g.winner); if (p) p.score += WIN_BONUS; }
+  g.step = 'winner';
+  ctx.sound('end');
+  ctx.broadcast();
+  ctx.after(4500, () => ctx.finish());
+}
+
+export function renderHost(ctx) {
+  const g = ctx.state.game;
+  const players = ctx.state.players;
+  if (g.step === 'intro') return intro(meta, L('Stani, drži telefon ispred sebe — i drži se! 🐂', 'Stand up, hold your phone in front of you — and hang on! 🐂'));
+  const chip = (id) => `<li class="player-chip ${g.alive.includes(id) ? (g.done?.[id] === true ? 'cashed' : '') : 'away'}"><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.alive.includes(id) ? (g.done?.[id] === true ? '✅' : '🤠') : '💫'}</span></li>`;
+  const row = `<ul class="player-row">${g.ids.map(chip).join('')}</ul>`;
+  if (g.step === 'winner') {
+    const w = P(players, g.winner);
+    return `
+      <section class="talk-live rodeo-live">
+        <div class="huge">${w ? '🏆🐂' : '🐂'}</div>
+        <h1>${w ? `${w.avatar} ${esc(w.name)} ${L('je ukrotio/la bika!', 'tamed the bull!')}` : L(`Izdržali ste svih ${MAX_ROUNDS} komandi!`, `You survived all ${MAX_ROUNDS} commands!`)}</h1>
+        ${w ? `<p class="rules"><span class="pts plus">+${WIN_BONUS}</span> ${L('bonus za pobedu', 'winner bonus')}</p>` : ''}
+        ${row}
+      </section>`;
+  }
+  const head = `<div class="round-label">${L('Komanda', 'Command')} ${g.round}</div>`;
+  if (g.step === 'result') {
+    return `
+      <section class="talk-live rodeo-live result">${head}
+        <h1 class="rodeo-cmd">${g.fell.length ? `💫 ${g.fell.map((id) => esc(P(players, id)?.name ?? '')).join(', ')} ${L('pada!', 'falls off!')}` : g.allFell ? L('Svi ste pali — niko ne ispada 😅', 'Everyone fell — nobody is out 😅') : L('Svi se drže! 👏', 'Everyone hangs on! 👏')}</h1>
+        ${row}
+      </section>`;
+  }
+  return `
+    <section class="talk-live rodeo-live cmd">${head}
+      <div class="huge rodeo-icon" data-seq="${g.cmd.seq}">${ICON[g.cmd.kind]}</div>
+      <h1 class="rodeo-cmd" data-seq="${g.cmd.seq}">${label(g.cmd.kind)}</h1>
+      <div class="countdown" data-seq="${g.cmd.seq}"><div style="animation-duration:${g.cmd.ms * g.speed}ms"></div></div>
+      ${row}
+    </section>`;
+}
+
+// --- telefon ----------------------------------------------------------------
+let cur = null;
+let wired = false;
+let loop = null;
+
+function wire() {
+  if (wired) return;
+  wired = true;
+  onMotion((kind) => {
+    if (kind !== 'shake' || !cur) return;
+    const { local } = cur;
+    local.shakes = (local.shakes ?? 0) + 1;
+  });
+}
+
+function answer(pc, ok) {
+  const g = pc.state.game;
+  const { local } = pc;
+  if (local.sentSeq === g.cmd.seq) return;
+  local.sentSeq = g.cmd.seq;
+  local.sentOk = ok;
+  navigator.vibrate?.(ok ? 30 : 300);
+  pc.send('rodeo', { nonce: g.nonce, seq: g.cmd.seq, ok });
+  pc.render();
+}
+
+function startLoop() {
+  if (loop) return;
+  loop = setInterval(() => {
+    const pc = cur;
+    const g = pc?.state?.game;
+    if (!g || g.id !== 'rodeo' || g.step !== 'cmd' || !g.alive.includes(pc.id)) { clearInterval(loop); loop = null; return; }
+    const { local } = pc;
+    if (local.sentSeq === g.cmd.seq) return;
+    const t = performance.now() - local.cmdAt;
+    const ms = g.cmd.ms * (g.speed || 1);
+    const k = g.cmd.kind;
+    if (k === 'still') {
+      // Prvih 450 ms je „kočenje“; posle toga svaki pokret = pad. Na kraju prozora — uspeh.
+      if (motion.ok && t > 450 && motion.lastMoveAt > local.cmdAt + 450) return answer(pc, false);
+      if (t >= ms - 150) return answer(pc, true);
+      return undefined;
+    }
+    if (!motion.ok) return undefined; // bez senzora: dugmad
+    if (k === 'left' && motion.gamma < -28) return answer(pc, true);
+    if (k === 'right' && motion.gamma > 28) return answer(pc, true);
+    if (k === 'shake' && (local.shakes ?? 0) >= 3) return answer(pc, true);
+    if (k === 'flip' && Math.abs(motion.beta) > 135) return answer(pc, true);
+    return undefined;
+  }, 50);
+}
+
+export function renderPlayer(pc) {
+  listenMotion();
+  wire();
+  cur = pc;
+  const g = pc.state.game;
+  const { local, id } = pc;
+  if (g.step === 'intro') {
+    return introPhone(meta, L('Drži telefon ispred sebe, ekran ka tebi.', 'Hold your phone in front of you, screen facing you.'))
+      .replace('</section>', `${permButton()}${sensorNote().replace(L('tapkaj po ekranu umesto mućkanja', 'tap the screen instead of shaking'), L('dobijaš dugmad umesto pokreta', 'you get buttons instead of moves'))}</section>`);
+  }
+  if (g.step === 'winner') {
+    const me = g.winner === id;
+    return `<section class="tap-zone result"><div class="huge">${me ? '🏆' : '🐂'}</div><h2>${me ? L('Ukrotio/la si bika!', 'You tamed the bull!') : L('Kraj!', 'Game over!')}</h2>${me ? `<p class="pts-big">+${WIN_BONUS}</p>` : ''}</section>`;
+  }
+  if (!g.alive.includes(id)) {
+    return `<section class="tap-zone done out"><div class="huge">💫</div><h2>${g.ids.includes(id) ? L('Pao/la si sa bika!', 'You fell off the bull!') : L('Igraš od sledeće igre', "You're in from the next game")}</h2><p class="muted">${L('Gledaj ko će izdržati…', 'Watch who hangs on…')}</p></section>`;
+  }
+  if (g.step === 'result') {
+    return `<section class="tap-zone done ok"><div class="huge">🤠</div><h2>${g.allFell ? L('Svi ste pali — ideš dalje!', 'Everyone fell — you stay in!') : L('Držiš se!', 'Hanging on!')}</h2></section>`;
+  }
+  // nova komanda
+  if (local.seq !== g.cmd.seq || local.key !== g.nonce) {
+    local.seq = g.cmd.seq; local.key = g.nonce;
+    local.cmdAt = performance.now(); local.shakes = 0;
+    navigator.vibrate?.(40);
+  }
+  startLoop();
+  if (local.sentSeq === g.cmd.seq) {
+    return `<section class="tap-zone done ${local.sentOk ? 'ok' : 'out'}"><div class="huge">${local.sentOk ? '✅' : '💫'}</div><h2>${local.sentOk ? L('Bravo!', 'Nice!') : L('Uh!', 'Ouch!')}</h2></section>`;
+  }
+  const buttons = motion.ok ? '' : `
+    <div class="rodeo-buttons">
+      ${KINDS.filter((k) => k !== 'still').map((k) => `<button class="rodeo-btn" data-g="rodeo" data-v="${k}">${ICON[k]}</button>`).join('')}
+    </div>`;
+  return `
+    <section class="tap-zone rodeo-phone cmd-${g.cmd.kind}">
+      <div class="huge">${ICON[g.cmd.kind]}</div>
+      <div class="tap-word rodeo-word">${label(g.cmd.kind)}</div>
+      ${buttons}
+    </section>`;
+}
+
+export function playerTap(pc, event) {
+  const g = pc.state.game;
+  if (g?.step !== 'cmd' || !g.alive.includes(pc.id) || motion.ok) return;
+  const btn = event?.target?.closest?.('[data-g="rodeo"]');
+  if (!btn) return;
+  cur = pc;
+  if (g.cmd.kind === 'still') { fakeShake(); return answer(pc, false); } // dirnuo na MIRUJ
+  answer(pc, btn.dataset.v === g.cmd.kind);
+  return undefined;
+}
+
+export function playerRelease(pc, event) { handlePerm(pc, event); }

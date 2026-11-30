@@ -1786,3 +1786,59 @@ body.player.online:not(.board-hidden)::before { content: ""; position: fixed; to
 :root { --plus: #5dffb0; --minus: #ffd0d0; }
 .result-row, .totals, .score-chip, .player-chip, .rest li, .next-up, .lobby-box { --plus: #0aa85c; --minus: #e01b1b; }
 .pts.plus, .gain { color: var(--plus); } .pts.minus { color: var(--minus); }
+
+/* ---------- 🍾 Šampanjac ---------- */
+.fizz-row { display: flex; gap: 22px; justify-content: center; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.fizz-bottle { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 96px; position: relative; }
+.fizz-glass { position: relative; width: 70px; height: 190px; border: 5px solid var(--edge, #111); border-radius: 14px 14px 20px 20px; background: #fff; overflow: hidden; box-shadow: 5px 5px 0 var(--drop, #111); display: flex; align-items: flex-end; justify-content: center; }
+.fizz-glass i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#fff36b, #ffb300); transition: height .15s; }
+.fizz-glass span { position: relative; font-size: 34px; margin-bottom: 6px; }
+.fizz-glass.big { width: 110px; height: 230px; } .fizz-glass.big span { font-size: 52px; }
+.fizz-cork { height: 34px; font-size: 30px; }
+.fizz-bottle.popped .fizz-cork { animation: cork .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes cork { from { transform: translateY(40px) scale(.4); } }
+.fizz-live.shake .fizz-glass { animation: fizz-wobble .25s linear infinite; }
+@keyframes fizz-wobble { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+.fizz-phone { background: #0b1a52; gap: 8px; }
+
+/* ---------- 🥔 Vruć krompir ---------- */
+.potato-row { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+.potato-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 110px; }
+.potato-cell.dead { opacity: .55; }
+.potato-emoji { font-size: 64px; line-height: 1; filter: drop-shadow(0 0 calc(var(--h, 0) * 26px) #ff3d00) saturate(calc(1 + var(--h, 0) * 2)); transform: scale(calc(1 + var(--h, 0) * .25)); transition: transform .2s; }
+.potato-bar { width: 110px; height: 14px; border: 3px solid var(--edge, #111); border-radius: 8px; background: #fff; overflow: hidden; }
+.potato-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffe600, #ff2d2d); transition: width .12s; }
+.potato-bar.big { width: min(300px, 80vw); height: 22px; }
+.potato-phone { background: #3a0d06; gap: 8px; }
+
+/* ---------- 🎣 Pecanje ---------- */
+.fish-pond { position: relative; width: 420px; max-width: 80%; height: 150px; margin: 10px auto; border: 5px solid var(--edge, #111); border-radius: 16px; background: linear-gradient(#8fd0ff 0 38%, #1b6fd1 38%); box-shadow: 6px 6px 0 var(--drop, #111); overflow: hidden; }
+.fish-pond.phone { width: min(300px, 82vw); height: 190px; }
+.fish-float { position: absolute; left: 50%; top: 38%; font-size: 34px; transform: translate(-50%, -60%); animation: fish-bob 2.2s ease-in-out infinite; }
+.fish-float.under { top: 62%; animation: none; font-size: 44px; }
+@keyframes fish-bob { 50% { transform: translate(-50%, -48%); } }
+@keyframes fish-nib0 { 0%, 100% { transform: translate(-50%, -60%); } 20% { transform: translate(-50%, -28%); } 40% { transform: translate(-50%, -62%); } 55% { transform: translate(-50%, -40%); } }
+@keyframes fish-nib1 { 0%, 100% { transform: translate(-50%, -60%); } 25% { transform: translate(-50%, -30%); } 50% { transform: translate(-50%, -58%); } }
+.fish-live.bite .fish-cue { color: var(--accent); animation: chairs-pop .3s cubic-bezier(.2, 1.6, .4, 1); }
+.fish-phone.wait { background: #0b2a66; }
+.fish-phone.bite { background: #d01818; }
+.fish-phone.bite .tap-word { color: #fff; }
+
+/* ---------- 🤠 Rodeo ---------- */
+.rodeo-cmd { font-size: clamp(44px, 8vw, 96px); margin: 4px 0 10px; }
+.rodeo-live.cmd .rodeo-cmd, .rodeo-live.cmd .rodeo-icon { animation: chairs-pop .3s cubic-bezier(.2, 1.6, .4, 1); }
+.rodeo-live .countdown { width: min(600px, 80%); margin: 0 auto 14px; }
+.rodeo-phone { background: #5a2a06; gap: 6px; }
+.rodeo-phone.cmd-still { background: #0b3a6a; }
+.rodeo-phone.cmd-shake { background: #7a1a1a; }
+.rodeo-phone.cmd-flip { background: #3a1a6a; }
+.rodeo-word { font-size: clamp(40px, 13vw, 84px); color: #fff; line-height: 1; }
+.rodeo-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 420px; margin-top: 14px; }
+.rodeo-btn { font-size: 34px; padding: 14px 0; border-radius: 14px; border: 4px solid var(--edge, #111); background: #fff; box-shadow: 4px 4px 0 var(--drop, #111); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .fizz-live.shake .fizz-glass, .fish-float { animation: none; } }
+.maze-center { padding: 8px 16px; font-size: 14px; margin-top: 4px; }
+.fizz-live > h1, .potato-live > h1, .fish-live > h1 { font-size: clamp(38px, 6vw, 80px); margin: 6px 0 10px; }
+.host .fizz-glass { width: 96px; height: 240px; } .host .fizz-glass span { font-size: 46px; }
+.host .fizz-bottle b, .host .potato-cell b { font-size: 22px; }
+.host .potato-emoji { font-size: 110px; } .host .potato-bar { width: 170px; height: 20px; }
+body.board-body .fizz-glass { height: 170px; } body.board-body .potato-emoji { font-size: 80px; }

@@ -468,8 +468,8 @@ export function renderPlayer(pc) {
         ${inner}
         ${fx === 'freeze' ? `<div class="freeze-overlay">🧊<br>${L('Zamrznut/a si!', 'You\'re frozen!')}</div>` : ''}
         <p class="fx-note">${fx ? `${POWERS[fx].emoji} ${L('Neko te sabotira!', 'Someone\'s sabotaging you!')}` : '&nbsp;'}</p>
-        ${panelOpen(local) ? renderPanel(pc, sab) : ''}
-      </section>`;
+      </section>
+      ${panelOpen(local) ? renderPanel(pc, sab) : ''}`;
   }
 
   if (g.step === 'vote') {

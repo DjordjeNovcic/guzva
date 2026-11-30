@@ -70,7 +70,10 @@ export function tooTrue(lie, truths) {
     if (!b) return false;
     if (a === b || sameAnswer(a, b)) return true;
     if (/\d/.test(b)) return numsOf(a) === numsOf(b); // „3“ = „tri“ = „tri srca“; „38 minuta“ ≠ „oko 40 minuta“
-    return (b.length >= 4 && hasWords(a, b)) || (a.length >= 4 && hasWords(b, a));
+    // isti koren („kolibri“ / „kolibrija“), ili jedno sadrži drugo („piletina iz kfc“ ⊃ „kfc“)
+    const [s, l] = a.length < b.length ? [a, b] : [b, a];
+    if (s.length >= 5 && l.startsWith(s) && l.length - s.length <= 3) return true;
+    return hasWords(a, b) || (a.length >= 4 && hasWords(b, a));
   });
 }
 

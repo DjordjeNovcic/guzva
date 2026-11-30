@@ -12,8 +12,8 @@
 .sab-phone .fx-note { min-height: 1.4em; }
 /* Moći / „nisi saboter“: iskoče preko ekrana posle dugog pritiska. */
 .sab-panel {
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30;
-  width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
+  position: fixed; inset: 16px; margin: auto; z-index: 30;
+  width: min(380px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); overflow: auto;
   display: grid; justify-items: center; gap: 8px; padding: 16px;
   --text: #111118; --muted: #50556b; color: #111118;
   background: #fff; border: 4px solid var(--edge, #111); border-radius: 22px; box-shadow: 6px 6px 0 var(--drop, #0008);
@@ -69,3 +69,4 @@
 .imp-reveal .results { margin-top: 8px; }
 .imp-sent { font-weight: 800; font-size: 20px; animation: soft-pop .5s var(--ft, 0ms) backwards; }
 .sab-panel h2 { text-shadow: none; color: #111118; }
+.sab-panel h2 { -webkit-text-stroke: 0; }

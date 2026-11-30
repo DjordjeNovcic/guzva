@@ -723,6 +723,13 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       }
     } catch { /* nije podržano */ }
   };
+  // TV sa kauča: ekran je napravljen za 1280×720 — na većem ekranu (1080p, 4K) sve se srazmerno uveća.
+  const fitTv = () => {
+    const z = Math.max(1, Math.min(innerWidth / 1280, innerHeight / 720, 2.4));
+    document.documentElement.style.setProperty('--tvz', z.toFixed(3));
+  };
+  if (!online) { fitTv(); window.addEventListener('resize', fitTv); }
+
   if (!online) {
     keepAwake();
     document.addEventListener('visibilitychange', keepAwake);

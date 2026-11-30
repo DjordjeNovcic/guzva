@@ -74,13 +74,13 @@ function drawCard(state, myId) {
     x.fillStyle = color === '#ff2d2d' ? '#fff' : ink;
     x.fillText(String(place), cx, base - h / 2 + 40);
     x.font = font(400, 120);
-    x.fillText(p.avatar, cx, base - h - 70);
+    x.fillText(p.avatar, cx, base - h - 100);
     x.font = font(800, 44);
     x.fillStyle = '#fff';
     x.fillText(trim(x, p.name, 280), cx, base - h - 14);
     x.font = font(700, 34);
     x.fillStyle = '#ffe600';
-    x.fillText(`${p.total ?? 0} ${L('bod.', 'pts')}`, cx, base - h - 210);
+    x.fillText(`${p.total ?? 0} ${L('bod.', 'pts')}`, cx, base - h - 240);
   }
   // Ostali, i ko je napravio sliku.
   const rest = ranked.slice(3, 8);

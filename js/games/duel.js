@@ -6,9 +6,11 @@
 // Telefon meri nagib uzdužne ose telefona (deviceorientation beta, ili gravitacija iz motion.js):
 // u futroli = vrh telefona jasno ka podu (≤ −50°), izvučen = otprilike vodoravno ili više (≥ −10°).
 // U dvoboj ulaze samo telefoni sa senzorima; ako ih nema bar dva, igra se preskače.
+// Svaki dvoboj je drugačiji: broj, reči, boje i ZVUCI lažnjaka i dužina čekanja su nasumični,
+// a preokreti menjaju pravila (brzo izvlačenje, dugo čekanje, trostruki dvoboj, kapisle, velika opklada, pucaj u nebo).
 import { esc, shuffle } from '../ui.js';
 import { L, byLang } from '../i18n.js';
-import { phoneCue, reactBar } from './common.js';
+import { phoneCue, pickTwists, randPick, reactBar, twistBadge } from './common.js';
 import { handlePerm, motion, permButton } from './motion.js';
 import { signalStack } from './reflex.js';
 
@@ -22,35 +24,41 @@ export const meta = {
   },
 };
 
+// 🌀 Preokreti (prvi je klasika). `min` = najmanje revolveraša sa senzorom.
+const POOL = [
+  { id: 'classic', weight: 2, emoji: '🤠', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'quick', emoji: '⚡', get name() { return L('Brzo izvlačenje', 'Quick draw'); }, get hint() { return L('Bez lažnjaka — PUC! stiže za tren', 'No fakes — BANG! comes in a blink'); } },
+  { id: 'long', emoji: '🌵', get name() { return L('Dugo čekanje', 'Long standoff'); }, get hint() { return L('Dugo, dugo… i mnogo lažnjaka', 'A long, long wait… and lots of fakes'); } },
+  { id: 'triple', min: 3, emoji: '🔫🔫🔫', get name() { return L('Trostruki dvoboj', 'Three-way duel'); }, get hint() { return L('Troje odjednom: najbrži +3, drugi +1', 'Three at once: fastest +3, second +1'); } },
+  { id: 'cap', emoji: '🧨', get name() { return L('Kapisle', 'Cap gun'); }, get hint() { return L('Mnogo škljocanja — pravi PUC! je samo duboki pucanj', 'Lots of clicking — only the deep BANG! is real'); } },
+  { id: 'jackpot', emoji: '💰', get name() { return L('Velika opklada', 'Big bet'); }, get hint() { return L('Tačna opklada vredi +2', 'A right bet is worth +2'); } },
+  { id: 'high', emoji: '☝️', get name() { return L('Pucaj u nebo', 'Shoot the sky'); }, get hint() { return L('Na PUC! podigni telefon VISOKO — vrh ka plafonu', 'On BANG! raise your phone HIGH — top to the ceiling'); } },
+];
+const twistOf = (g) => POOL.find((t) => t.id === g.twist) ?? POOL[0];
+
 const WIN = 3;
+const SECOND = 1; // trostruki dvoboj: drugi najbrži
 const BET = 1;
+const BIG_BET = 2;
 const goWord = () => L('PUC!', 'BANG!');
 const GO = () => ({ word: goWord(), color: 'red' });
-const FAKES = () => byLang({
-  sr: [
-    // Lažnjaci su namerno sasvim druge reči — ništa što liči na „PUC“.
-    { word: 'ČEKAJ…', color: 'orange' },
-    { word: 'PIVO!', color: 'blue' },
-    { word: 'MAČKA!', color: 'purple' },
-    { word: 'NE JOŠ!', color: 'pink' },
-    { word: 'BURAZ!', color: 'yellow' },
-  ],
-  en: [
-    { word: 'WAIT…', color: 'orange' },
-    { word: 'BEER!', color: 'blue' },
-    { word: 'DUCK!', color: 'purple' },
-    { word: 'NOT YET!', color: 'pink' },
-    { word: 'PIZZA!', color: 'yellow' },
-  ],
+// Lažnjaci su namerno sasvim druge reči — ništa što liči na „PUC“. Boja i zvuk se biraju nasumično.
+const FAKE_WORDS = () => byLang({
+  sr: ['ČEKAJ…', 'PIVO!', 'MAČKA!', 'NE JOŠ!', 'BURAZ!', 'KAFA!', 'PAZI…', 'MIRNO!', 'KONJ!', 'PRAŠINA', 'ŠERIF!', 'KAKTUS!', 'SALUN!', 'ZLATO!', 'TIŠINA…', 'VETAR', 'ORAO!', 'KOBRA!', 'ŠEŠIR!', 'MAMA!', 'PICA!', 'ČIZME!', 'BRKOVI!', 'JOŠ MALO…', 'DIŠI…', 'SAD? NE!', 'UŽINA!', 'BANANA!', 'KOKA!', 'SENO!', 'MUVA!', 'HM…'],
+  en: ['WAIT…', 'BEER!', 'DUCK!', 'NOT YET!', 'PIZZA!', 'COFFEE!', 'STEADY…', 'FREEZE!', 'HORSE!', 'DUST', 'SHERIFF!', 'CACTUS!', 'SALOON!', 'GOLD!', 'SILENCE…', 'WIND', 'EAGLE!', 'COBRA!', 'HAT!', 'MOM!', 'BOOTS!', 'MUSTACHE!', 'ALMOST…', 'BREATHE…', 'NOW? NO!', 'SNACK!', 'BANANA!', 'CHICKEN!', 'HAY!', 'FLY!', 'HMM…', 'TACO!'],
 });
+const FAKE_COLORS = ['orange', 'blue', 'purple', 'pink', 'yellow', 'cyan', 'brown', 'green'];
+const FAKE_SOUNDS = ['fake', 'tick', 'pass', 'count', 'join', 'ready', 'cash']; // nijedan ne liči na pucanj
+const fakeLook = (snd = randPick(FAKE_SOUNDS)) => ({ word: randPick(FAKE_WORDS()), color: randPick(FAKE_COLORS), snd });
 // Nagib uzdužne ose telefona (vrh telefona) u odnosu na vodoravno, u stepenima.
 const HOLSTER_BELOW = -50; // jasno ka podu
 const DRAWN_ABOVE = -10;   // otprilike vodoravno (ili više)
+const SKY_ABOVE = 35;      // „Pucaj u nebo“: vrh telefona jasno ka plafonu
 const VIBRATE = 120;       // ista vibracija za lažni i pravi znak
 const SKIP_MS = 5000;
 
 const rand = (min, max) => min + Math.random() * (max - min);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const randInt = (min, max) => Math.floor(rand(min, max + 1));
 
 // ---------------------------------------------------------------------------
 // Glavni ekran
@@ -81,6 +89,9 @@ export function start(ctx) {
     draws: {},
     bets: {},
     result: null,
+    twist: 'classic',
+    drawAbove: DRAWN_ABOVE,
+    _twists: pickTwists('duel', POOL, 12).map((t) => t.id),
     _sensors: {},
   };
   ctx.broadcast();
@@ -88,13 +99,15 @@ export function start(ctx) {
 }
 
 // Biramo one koji su najmanje puta igrali, i ne isti par dvaput zaredom.
-function choosePair(g, active) {
+function choosePair(g, active, size = 2) {
   for (const id of active) g.count[id] ??= 0;
   const order = shuffle(active).sort((x, y) => g.count[x] - g.count[y]);
+  if (size >= 3) return order.slice(0, 3);
   const [a] = order;
   const b = order.slice(1).find((id) => !(g.last.includes(a) && g.last.includes(id))) ?? order[1];
   return [a, b];
 }
+export const duelists = (g) => g.duel?.ids ?? [];
 
 function nextDuel(ctx) {
   const g = ctx.state.game;
@@ -106,10 +119,13 @@ function nextDuel(ctx) {
   }
   if (g.n === 0) g.total = duelsFor(active.length);
   g.n += 1;
-  const [a, b] = choosePair(g, active);
-  g.duel = { a, b };
+  g.twist = g._twists[g.n - 1] ?? 'classic';
+  if (g.twist === 'triple' && active.length < 3) g.twist = 'classic';
+  g.drawAbove = g.twist === 'high' ? SKY_ABOVE : DRAWN_ABOVE;
+  const ids = choosePair(g, active, g.twist === 'triple' ? 3 : 2);
+  g.duel = { ids, a: ids[0], b: ids[1] };
   g.ids = ctx.activePlayers().map((p) => p.id);
-  g.ready = { [a]: false, [b]: false };
+  g.ready = Object.fromEntries(ids.map((id) => [id, false]));
   g.draws = {};
   g.bets = {};
   g.signal = null;
@@ -135,22 +151,31 @@ function maybeStandoff(ctx, force = false) {
   const g = ctx.state.game;
   if (g.step !== 'pair') return;
   const waited = (performance.now() - g.pairAt) / ctx.speed >= 2000;
-  if (!force && !(waited && g.ready[g.duel.a] && g.ready[g.duel.b])) return;
+  if (!force && !(waited && duelists(g).every((id) => g.ready[id]))) return;
   ctx.clearTimers();
   g.step = 'standoff';
   setSignal(ctx, 'wait');
 
+  // Plan čekanja: broj lažnjaka, njihova dužina i razmaci su nasumični (i zavise od preokreta).
   let t = 0;
-  // Kraće čekanje: najčešće nema lažnjaka ili je jedan, retko dva.
-  const roll = Math.random();
-  const fakes = Array.from({ length: roll < 0.45 ? 0 : roll < 0.9 ? 1 : 2 }, () => pick(FAKES()));
+  let fakes;
+  let gap = () => rand(800, 2000);
+  let show = () => rand(600, 1100);
+  let last = rand(700, 2800);
+  if (g.twist === 'quick') { fakes = []; last = rand(450, 1400); }
+  else if (g.twist === 'long') { fakes = Array.from({ length: randInt(2, 4) }, () => fakeLook()); gap = () => rand(1000, 2200); last = rand(1500, 3800); }
+  else if (g.twist === 'cap') { fakes = Array.from({ length: randInt(2, 4) }, () => fakeLook('tick')); gap = () => rand(500, 1400); show = () => rand(350, 700); }
+  else {
+    const roll = Math.random();
+    fakes = Array.from({ length: roll < 0.3 ? 0 : roll < 0.7 ? 1 : roll < 0.92 ? 2 : 3 }, () => fakeLook());
+  }
   for (const fake of fakes) {
-    t += rand(900, 1800);
+    t += gap();
     ctx.after(t, () => setSignal(ctx, 'fake', fake));
-    t += 900;
+    t += show();
     ctx.after(t, () => setSignal(ctx, 'wait'));
   }
-  t += rand(900, 2400);
+  t += last;
   ctx.after(t, () => {
     setSignal(ctx, 'go', GO());
     ctx.after(3000, () => resolve(ctx, g.n));
@@ -164,12 +189,14 @@ function setSignal(ctx, kind, look = {}) {
   g.signal = { kind, seq: g.seq, ...look };
   if (kind !== 'wait') {
     g.lastSig = g.signal;
-    ctx.sound(kind === 'go' ? 'bang' : 'fake', { tvLate: true });
+    ctx.sound(kind === 'go' ? 'bang' : look.snd ?? 'fake', { tvLate: true });
+    // „Kapisle“: škljoc-škljoc
+    if (kind === 'fake' && look.snd === 'tick') ctx.after(110, () => ctx.sound('tick', { tvLate: true }));
   }
   ctx.broadcast();
 }
 
-const isDuelist = (g, id) => g.duel && (g.duel.a === id || g.duel.b === id);
+const isDuelist = (g, id) => duelists(g).includes(id);
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
@@ -194,18 +221,21 @@ export function onMessage(ctx, from, type, payload) {
   }
 
   if (type === 'draw' && g.step === 'standoff' && isDuelist(g, from) && !(from in g.draws)) {
+    const still = () => duelists(g).filter((id) => !g.draws[id]?.early);
     if (payload.saw !== 'go' || g.signal?.kind !== 'go') {
       g.draws[from] = { early: payload.saw === 'fake' ? (String(payload.word || '').slice(0, 12) || L('lažnjak', 'a fake')) : 'prerano' };
       ctx.sound('out');
-      resolve(ctx, g.n);
+      // Dvoboj: odmah gotovo. Trostruki: ispada samo on — ostali i dalje čekaju PUC!
+      if (still().length <= 1 || still().every((id) => id in g.draws)) resolve(ctx, g.n);
+      else ctx.broadcast();
       return;
     }
     g.draws[from] = { ms: Math.max(0, Math.round(Number(payload.ms) || 0)) };
-    if (g.duel.a in g.draws && g.duel.b in g.draws) resolve(ctx, g.n);
+    if (still().every((id) => id in g.draws)) resolve(ctx, g.n);
     else {
       ctx.broadcast();
-      // Daj drugom delić sekunde da mu poruka stigne (telefoni mere sami, ne redosled poruka).
-      ctx.after(1200, () => resolve(ctx, g.n));
+      // Daj ostalima delić sekunde da im poruka stigne (telefoni mere sami, ne redosled poruka).
+      if (!g.graceSet) { g.graceSet = true; ctx.after(1200, () => resolve(ctx, g.n)); }
     }
   }
 }
@@ -214,30 +244,31 @@ function resolve(ctx, n) {
   const g = ctx.state.game;
   if (g.n !== n || g.step !== 'standoff') return;
   ctx.clearTimers();
-  const { a, b } = g.duel;
-  const da = g.draws[a];
-  const db = g.draws[b];
-
+  g.graceSet = false;
+  const ids = duelists(g);
+  // Ko se nije trgnuo, po brzini; ako niko nije pucao, a ostao je samo jedan „hladne glave“ — on pobeđuje.
+  const calm = ids.filter((id) => !g.draws[id]?.early);
+  const fired = calm.filter((id) => g.draws[id]?.ms != null).sort((x, y) => g.draws[x].ms - g.draws[y].ms);
   let winner = null;
   let reason = 'none';
-  if (da?.early || db?.early) {
-    winner = da?.early ? b : a;
+  if (fired.length) {
+    [winner] = fired;
+    reason = calm.length < ids.length && fired.length === 1 && calm.length === 1 ? 'early' : 'faster';
+  } else if (calm.length === 1 && ids.length > 1) {
+    [winner] = calm;
     reason = 'early';
-  } else if (da?.ms != null || db?.ms != null) {
-    const ma = da?.ms ?? Infinity;
-    const mb = db?.ms ?? Infinity;
-    winner = ma <= mb ? a : b;
-    reason = 'faster';
   }
+  const second = ids.length > 2 && fired.length > 1 ? fired[1] : null;
 
+  const betPts = g.twist === 'jackpot' ? BIG_BET : BET;
   const bettors = Object.entries(g.bets).filter(([, on]) => on === winner).map(([id]) => id);
   if (winner) ctx.player(winner).score += WIN;
-  for (const id of bettors) { const p = ctx.player(id); if (p) p.score += BET; }
-  g.count[a] += 1;
-  g.count[b] += 1;
-  g.last = [a, b];
+  if (second && ctx.player(second)) ctx.player(second).score += SECOND;
+  for (const id of bettors) { const p = ctx.player(id); if (p) p.score += betPts; }
+  for (const id of ids) g.count[id] = (g.count[id] ?? 0) + 1;
+  g.last = ids;
 
-  g.result = { winner, loser: winner ? (winner === a ? b : a) : null, reason, bettors };
+  g.result = { winner, second, loser: winner && ids.length === 2 ? ids.find((id) => id !== winner) : null, reason, bettors, betPts };
   g.step = 'result';
   g.signal = null;
   g.lastSig = null;
@@ -256,7 +287,7 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${L(`~${g.total} dvoboja · pobeda +${WIN} · tačna opklada +${BET}<br>Igra se pomeranjem telefona — na iPhone-u dozvoli senzore.`, `~${g.total} duels · win +${WIN} · right bet +${BET}<br>You play by moving your phone — on iPhone, allow motion sensors.`)}</p>
+        <p class="muted">${L(`~${g.total} dvoboja · pobeda +${WIN} · tačna opklada +${BET} · svaki dvoboj je drugačiji 🌀<br>Igra se pomeranjem telefona — na iPhone-u dozvoli senzore.`, `~${g.total} duels · win +${WIN} · right bet +${BET} · every duel is different 🌀<br>You play by moving your phone — on iPhone, allow motion sensors.`)}</p>
       </section>`;
   }
 
@@ -270,7 +301,7 @@ export function renderHost(ctx) {
       </section>`;
   }
 
-  const { a, b } = g.duel;
+  const ids = duelists(g);
   const label = `<div class="round-label">${L(`Dvoboj ${g.n}/${g.total}`, `Duel ${g.n}/${g.total}`)}</div>`;
   const betsOn = (id) => Object.values(g.bets).filter((on) => on === id).length;
 
@@ -286,8 +317,10 @@ export function renderHost(ctx) {
         : d?.ms != null ? `<span class="ready yes">${d.ms} ms</span>`
           : r.winner === id ? `<span class="ready yes">😎 ${L('hladne glave', 'cool head')}</span>` : '<span class="ready">—</span>';
       if (r.winner === id) status += '<span class="crown">🏆</span>';
+      if (r.second === id) status += `<span class="ready yes">🥈 +${SECOND}</span>`;
     }
-    const cls = g.step === 'result' ? (g.result.winner === id ? 'won' : g.result.winner ? 'lost' : '') : '';
+    if (g.step === 'standoff' && d?.early) status = `<span class="ready no">💀 ${L('ispao/la', 'out')}</span>`;
+    const cls = g.step === 'result' ? (g.result.winner === id ? 'won' : g.result.second === id ? '' : g.result.winner ? 'lost' : '') : d?.early ? 'lost' : '';
     return `
       <div class="fighter ${side} ${cls}">
         <span class="avatar">${p?.avatar ?? '❔'}</span>
@@ -310,6 +343,7 @@ export function renderHost(ctx) {
 
   let footer = '';
   if (g.step === 'pair') footer = `<p class="rules">${L('Telefon niz telo, cev ka podu 👇 · ostali: kladite se na telefonu!', 'Phone at your side, barrel to the floor 👇 · everyone else: bet on your phone!')}</p>`;
+  const betPts = g.result?.betPts ?? (g.twist === 'jackpot' ? BIG_BET : BET);
   if (g.step === 'standoff') footer = `<p class="muted">${L('Tišina… ne mrdaj… 🤫', 'Quiet… don’t move… 🤫')}</p>`;
   if (g.step === 'result') {
     const r = g.result;
@@ -318,15 +352,19 @@ export function renderHost(ctx) {
       : r.reason === 'early' ? L(`${w.avatar} ${esc(w.name)} pobeđuje — protivnik se trgnuo! 💀`, `${w.avatar} ${esc(w.name)} wins — the opponent flinched! 💀`)
         : L(`${w.avatar} ${esc(w.name)} je brži/a! 🤠`, `${w.avatar} ${esc(w.name)} is quicker on the draw! 🤠`);
     const bet = r.bettors.length
-      ? `${L('Tačne opklade', 'Winning bets')} (+${BET}): ${r.bettors.map((id) => `${P(id)?.avatar ?? ''} ${esc(P(id)?.name ?? '')}`).join(', ')}`
+      ? `${L('Tačne opklade', 'Winning bets')} (+${betPts}): ${r.bettors.map((id) => `${P(id)?.avatar ?? ''} ${esc(P(id)?.name ?? '')}`).join(', ')}`
       : (Object.keys(g.bets).length ? L('Niko nije pogodio opkladu 😅', 'Nobody called it 😅') : '');
     footer = `<h1 class="duel-line">${line}</h1>${bet ? `<p class="muted">${bet}</p>` : ''}`;
   }
 
+  const arena = ids.length > 2
+    ? `<div class="arena three">${ids.map((id, i) => fighter(id, ['left', 'mid', 'right'][i])).join('')}<div class="arena-mid">${middle}</div></div>`
+    : `<div class="arena">${fighter(ids[0], 'left')}${middle}${fighter(ids[1], 'right')}</div>`;
   return `
     <section class="duel-live">
       ${label}
-      <div class="arena">${fighter(a, 'left')}${middle}${fighter(b, 'right')}</div>
+      ${twistBadge(twistOf(g), g.step === 'pair')}
+      ${arena}
       ${footer}
     </section>`;
 }
@@ -374,8 +412,11 @@ function reportSensor(pc) {
 
 function onPitch(pc, pitch) {
   pc.local.pitch = pitch;
+  const g = pc.state?.game;
+  // „Pucaj u nebo“ traži jasno više od vodoravnog — samo za vreme dvoboja (u pripremi važi obično).
+  const drawn = g?.step === 'standoff' ? g.drawAbove ?? DRAWN_ABOVE : DRAWN_ABOVE;
   if (pitch <= HOLSTER_BELOW) setHolstered(pc, true);
-  else if (pitch >= DRAWN_ABOVE) setHolstered(pc, false);
+  else if (pitch >= drawn) setHolstered(pc, false);
 }
 
 // Promena položaja revolveraša: u futroli ↔ izvučen. Izvlačenje važi samo iz futrole
@@ -444,9 +485,11 @@ export function renderPlayer(pc) {
     local.drew = null;
     local.goSeq = null;
   }
-  const { a, b } = g.duel;
-  const me = id === a || id === b;
-  const foe = P(id === a ? b : a);
+  const ids = duelists(g);
+  const me = ids.includes(id);
+  const foes = ids.filter((x) => x !== id).map(P);
+  const foe = foes[0];
+  const tw = twistOf(g);
 
   if (g.step === 'result') {
     const r = g.result;
@@ -454,14 +497,15 @@ export function renderPlayer(pc) {
     let pts = 0;
     if (me) {
       if (r.winner === id) { big = '🏆'; line = r.reason === 'early' ? L('Pobeda — protivnik se trgnuo!', 'You win — your opponent flinched!') : L(`Brži/a si! ${g.draws[id]?.ms ?? ''} ms`, `Fastest draw! ${g.draws[id]?.ms ?? ''} ms`); pts = WIN; }
+      else if (r.second === id) { big = '🥈'; line = L(`Drugi/a! ${g.draws[id]?.ms ?? ''} ms`, `Second! ${g.draws[id]?.ms ?? ''} ms`); pts = SECOND; }
       else if (g.draws[id]?.early) { big = '💀'; line = L('Trgao/la si se prerano!', 'You flinched too early!'); }
-      else if (r.winner) { big = '⚰️'; line = L(`${esc(foe?.name ?? '')} je bio/la brži/a`, `${esc(foe?.name ?? '')} was quicker`); }
+      else if (r.winner) { big = '⚰️'; line = L(`${esc(P(r.winner)?.name ?? '')} je bio/la brži/a`, `${esc(P(r.winner)?.name ?? '')} was quicker`); }
       else { big = '🤷'; line = L('Niko nije pucao', 'Nobody fired'); }
     } else if (id in g.bets) {
       const ok = g.bets[id] === r.winner;
       big = ok ? '💰' : '💸';
       line = ok ? L('Pogodio/la si opkladu!', 'Your bet came in!') : L('Promašena opklada', 'Bet lost');
-      pts = ok ? BET : 0;
+      pts = ok ? r.betPts ?? BET : 0;
     }
     return `
       <section class="tap-zone result">
@@ -488,14 +532,15 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone intro bet-zone">
         <p class="muted">${L(`Dvoboj ${g.n}/${g.total}`, `Duel ${g.n}/${g.total}`)}</p>
+        ${twistBadge(tw)}
         <h2>${L('Ko će pobediti?', 'Who’ll win?')}</h2>
         <div class="throw-grid">
-          ${[a, b].map((pid) => `
+          ${ids.map((pid) => `
             <button class="throw-target" data-duel="bet" data-v="${pid}">
               <span class="avatar">${P(pid)?.avatar ?? '❔'}</span><span class="name">${esc(P(pid)?.name ?? '?')}</span>
             </button>`).join('')}
         </div>
-        <p class="muted small">${L(`Tačna opklada +${BET}`, `Right bet +${BET}`)}</p>
+        <p class="muted small">${L(`Tačna opklada +${g.twist === 'jackpot' ? BIG_BET : BET}`, `Right bet +${g.twist === 'jackpot' ? BIG_BET : BET}`)}</p>
       </section>`;
   }
 
@@ -516,7 +561,8 @@ export function renderPlayer(pc) {
     if (s.kind !== 'wait' && local.cueSeq !== s.seq) {
       // Telefon revolveraša SAM svira znak (TV kasni). Vibracija je ista i za lažnjak i za PUC!
       local.cueSeq = s.seq;
-      phoneCue(pc, `duel:${key}:${s.seq}`, s.kind === 'go' ? 'bang' : 'fake');
+      phoneCue(pc, `duel:${key}:${s.seq}`, s.kind === 'go' ? 'bang' : s.snd ?? 'fake');
+      if (s.kind === 'fake' && s.snd === 'tick' && !pc.state.online) setTimeout(() => phoneCue(pc, `duel:${key}:${s.seq}:2`, 'tick'), 110);
       navigator.vibrate?.(VIBRATE);
       if (s.kind === 'go') {
         local.goSeq = s.seq;
@@ -526,7 +572,7 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone duel-phone standoff signal-${s.kind} color-${s.kind === 'go' ? 'red' : s.kind === 'fake' ? s.color : 'none'}" data-duel-signal="${s.kind}">
         <div class="tap-word">${s.kind === 'wait' ? '🤫' : esc(s.word)}</div>
-        <p class="muted">${L('Podigni telefon na PUC!', 'Raise your phone on BANG!')}</p>
+        <p class="muted">${g.twist === 'high' ? L('Na PUC! — telefon VISOKO, ka plafonu ☝️', 'On BANG! — phone HIGH, to the ceiling ☝️') : L('Podigni telefon na PUC!', 'Raise your phone on BANG!')}</p>
       </section>`;
   }
 
@@ -535,10 +581,11 @@ export function renderPlayer(pc) {
   return `
     <section class="tap-zone duel-phone ${ready ? 'ready' : ''}">
       <div class="round-label">${L(`Dvoboj ${g.n}/${g.total}`, `Duel ${g.n}/${g.total}`)}</div>
-      <p class="muted">${L('Protiv', 'Versus')}: ${foe?.avatar ?? ''} <b>${esc(foe?.name ?? '?')}</b></p>
+      ${twistBadge(tw)}
+      <p class="muted">${L('Protiv', 'Versus')}: ${foes.map((f) => `${f?.avatar ?? ''} <b>${esc(f?.name ?? '?')}</b>`).join(L(' i ', ' & '))}</p>
       <div class="huge">${ready ? '🔫' : '👇'}</div>
       <h2>${ready ? L('Telefon je u futroli. Ne mrdaj…', 'Phone holstered. Don’t move…') : L('Spusti telefon niz telo, ekranom ka nozi, vrh ka podu 👇', 'Hold your phone down at your side, screen to your leg, top to the floor 👇')}</h2>
-      ${ready ? `<p class="muted">${L('Slušaj svoj telefon 👂 — na PUC! podigni ga do vodoravno', 'Listen to your phone 👂 — on BANG! raise it to level')}</p>` : sensorOk() ? '' : noSensorText()}
+      ${ready ? `<p class="muted">${g.twist === 'high' ? L('Slušaj svoj telefon 👂 — na PUC! podigni ga VISOKO, vrh ka plafonu ☝️', 'Listen to your phone 👂 — on BANG! raise it HIGH, top to the ceiling ☝️') : L('Slušaj svoj telefon 👂 — na PUC! podigni ga do vodoravno', 'Listen to your phone 👂 — on BANG! raise it to level')}</p>` : sensorOk() ? '' : noSensorText()}
     </section>`;
 }
 

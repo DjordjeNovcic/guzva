@@ -94,7 +94,7 @@ function makeCfg(round, twist) {
     cfg.center = cfg.centers[0];
   }
   if (twist === 'runaway') Object.assign(cfg, { moving: true, amp: randStep(0.14, 0.3, 0.01), wp: randStep(420, 820, 10), center: randStep(0.35, 0.65, 0.01) });
-  if (twist === 'brake') cfg.brake = randStep(250, 450, 10);
+  if (twist === 'brake') cfg.brake = randStep(180, 320, 10);
   if (twist === 'shrink') Object.assign(cfg, { width: randStep(0.22, 0.28, 0.01), shrink: randStep(0.3, 0.4, 0.01) });
   if (twist === 'mini') Object.assign(cfg, { width: randStep(0.065, 0.085, 0.005), pays: [3, 2], period: Math.max(cfg.period, 1500) });
   return cfg;
@@ -137,8 +137,10 @@ export function onMessage(ctx, from, type, payload) {
   const near = nearest(g.cfg, t);
   g.stops[from] = { t, x: markerAt(g.cfg, t), c: near.c, w: near.w, pts: scoreFor(g.cfg, t) };
   ctx.sound(g.stops[from].pts ? 'cash' : 'out');
-  if (g.ids.every((id) => id in g.stops || !ctx.player(id)?.connected)) endRound(ctx, g.round);
-  else ctx.broadcast();
+  // 🛑 Slabe kočnice: kvadratić na telefonu još klizi — rezultat tek kad i poslednji stane.
+  if (g.ids.every((id) => id in g.stops || !ctx.player(id)?.connected)) {
+    if (g.cfg.brake) { const round = g.round; ctx.broadcast(); ctx.after(g.cfg.brake + 150, () => endRound(ctx, round)); } else endRound(ctx, g.round);
+  } else ctx.broadcast();
 }
 
 function endRound(ctx, round) {

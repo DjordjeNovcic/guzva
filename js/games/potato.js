@@ -1,12 +1,15 @@
 // 🧨 Vruć krompir
 // Svako ima svoj krompir koji se greje. Hladiš ga mućkanjem telefona — ali potreban tempo
 // stalno raste. Ko uspori, krompir mu se usija i ispada. Poslednji koji mućka pobeđuje.
+// Raznolikost: početni tempo, koliko brzo raste, kad krene „ludilo“ i oblik krive (ravnomerno,
+// talasi, nagli skokovi) su nasumični, a igra često ima preokret: ❄️ hladni talasi, 🔥❄️ vruće-hladno,
+// 🥔🥔 dupli krompir, 🛑 stani-kreni, ⚡ skokovi, 🙈 naslepo.
 // Tempo meri sam telefon; bez senzora se tapka po ekranu.
 // Tempo raste bez gornje granice (posle ~30 s ga ni tapkanje ni ruka ne prate), a ako vreme
 // ipak istekne — pobeđuje najhladniji krompir.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone, reactBar } from './common.js';
+import { P, intro, introPhone, pickTwist, randPick, randStep, reactBar, twistBadge } from './common.js';
 import { fakeShake, handlePerm, listenMotion, motion, onMotion, permButton, sensorNote } from './motion.js';
 
 export const meta = {
@@ -24,21 +27,72 @@ export const meta = {
 
 const MAX_MS = 45000;
 const WIN_BONUS = 3;
-// Mućkova u sekundi: 1,5 na početku, +1 na svakih 6 s, i posle 27 s još brže (bez gornje granice).
-export const needAt = (sec) => 1.5 + sec / 6 + Math.max(0, sec - 27) ** 2 / 60;
+const READY_MS = 2600;
+const RED_GRACE = 400; // 🛑 ms posle crvenog kad mućkanje još ne greje (reakcija)
+
+export const TWISTS = [
+  { id: 'classic', weight: 2, emoji: '🥔', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'coldwave', emoji: '❄️', get name() { return L('Hladni talasi', 'Cold waves'); }, get hint() { return L('S vremena na vreme ❄️ — predah, krompir se sam hladi', 'Every now and then ❄️ — a break, the potato cools down'); } },
+  { id: 'hotcold', emoji: '🔥', get name() { return L('Vruće-hladno', 'Hot and cold'); }, get hint() { return L('Smenjuju se 🔥 (mućkaj brže) i ❄️ (lakše)', '🔥 (shake faster) and ❄️ (easier) take turns'); } },
+  { id: 'double', emoji: '🥔', get name() { return L('Dupli krompir', 'Double potato'); }, get hint() { return L('Greje se DUPLO brže kad zaostaneš', 'Heats up TWICE as fast when you fall behind'); } },
+  { id: 'redlight', emoji: '🛑', get name() { return L('Stani-kreni', 'Stop and go'); }, get hint() { return L('Na 🛑 NE mućkaj — tada tresenje greje krompir', 'On 🛑 DON’T shake — then shaking heats the potato'); } },
+  { id: 'spikes', emoji: '⚡', get name() { return L('Skokovi', 'Spikes'); }, get hint() { return L('Tempo povremeno naglo skoči na par sekundi', 'Every so often the pace jumps for a few seconds'); } },
+  { id: 'blind', emoji: '🙈', get name() { return L('Naslepo', 'Blind'); }, get hint() { return L('Ne vidiš koliki tempo treba — prati boju krompira', 'You can’t see the pace you need — watch your potato’s colour'); } },
+];
+const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
+
+// Plan tempa (mućkova u sekundi): nasumičan početak, nagib, „koleno“ posle kog kreće ludilo, i oblik.
+function makePlan(twist) {
+  const plan = {
+    start: randStep(1.2, 2, 0.1), slope: randStep(0.12, 0.2, 0.01), knee: randStep(20, 30),
+    shape: twist === 'spikes' ? 'spikes' : randPick(['steady', 'steady', 'waves', 'spikes']),
+    period: randStep(6, 10), spikes: [],
+    phases: [],
+  };
+  if (plan.shape === 'spikes') {
+    let t = randStep(4, 8);
+    while (t < 40) { plan.spikes.push(t); t += randStep(5, 9); }
+  }
+  // Faze (❄️ / 🔥 / 🛑): [od, do, vrsta] u sekundama.
+  if (twist === 'coldwave') { let t = randStep(6, 9); while (t < 45) { plan.phases.push([t, t + randStep(2, 3), 'cold']); t += randStep(7, 10); } }
+  if (twist === 'hotcold') { let t = randStep(3, 5); let hot = Math.random() < 0.5; while (t < 45) { const len = randStep(3, 5); plan.phases.push([t, t + len, hot ? 'hot' : 'cold']); hot = !hot; t += len + randStep(1, 3); } }
+  if (twist === 'redlight') { let t = randStep(4, 7); while (t < 45) { const len = randStep(2, 3); plan.phases.push([t, t + len, 'red']); t += len + randStep(4, 7); } }
+  return plan;
+}
+
+export function needAt(sec, plan) {
+  let need = plan.start + sec * plan.slope + Math.max(0, sec - plan.knee) ** 2 / 60;
+  if (plan.shape === 'waves') need += 1.1 * Math.sin((sec / plan.period) * Math.PI * 2);
+  if (plan.shape === 'spikes' && plan.spikes.some((s) => sec >= s && sec < s + 2)) need += 2.5;
+  const phase = phaseAt(sec, plan);
+  if (phase === 'hot') need += 1.5;
+  if (phase === 'cold') need = Math.max(0.5, need - 1.5);
+  return Math.max(0.8, need);
+}
+const phaseAt = (sec, plan) => plan.phases.find(([a, b]) => sec >= a && sec < b)?.[2] ?? null;
 
 let flush = null;
 
 export function start(ctx) {
-  ctx.state.game = { id: 'potato', nonce: Math.random().toString(36).slice(2, 7), step: 'intro', speed: ctx.speed };
+  const twist = pickTwist('potato', TWISTS).id;
+  ctx.state.game = { id: 'potato', nonce: Math.random().toString(36).slice(2, 7), step: 'intro', speed: ctx.speed, twist };
   ctx.broadcast();
-  ctx.after(6000, () => go(ctx));
+  ctx.after(6000, () => (twist === 'classic' ? go(ctx) : ready(ctx)));
+}
+
+function ready(ctx) {
+  const g = ctx.state.game;
+  g.step = 'ready';
+  ctx.sound('count');
+  ctx.broadcast();
+  ctx.after(READY_MS, () => go(ctx));
 }
 
 function go(ctx) {
   const g = ctx.state.game;
   const ids = ctx.activePlayers().map((p) => p.id);
-  Object.assign(g, { step: 'hot', ids, alive: ids, out: [], heat: {}, sec: 0, need: needAt(0) });
+  g._plan = makePlan(g.twist);
+  Object.assign(g, { step: 'hot', ids, alive: ids, out: [], heat: {}, sec: 0, need: needAt(0, g._plan), phase: null });
   ctx.sound('go');
   ctx.broadcast();
   tick(ctx, 0);
@@ -49,7 +103,10 @@ function tick(ctx, sec) {
   const g = ctx.state.game;
   if (g.step !== 'hot') return;
   g.sec = sec;
-  g.need = needAt(sec);
+  const phase = phaseAt(sec, g._plan);
+  if (phase !== g.phase && phase) ctx.sound(phase === 'red' ? 'fake' : phase === 'cold' ? 'pass' : 'count');
+  g.phase = phase;
+  g.need = phase === 'red' ? 0 : needAt(sec, g._plan);
   // Ko je otišao iz igre — izgoreo je.
   for (const id of g.alive) if (!ctx.player(id)?.connected) burn(ctx, id);
   if (g.step !== 'hot') return;
@@ -97,10 +154,17 @@ function end(ctx) {
   ctx.after(4500, () => ctx.finish());
 }
 
+const PHASE = () => ({ cold: L('❄️ HLADNI TALAS — predah!', '❄️ COLD WAVE — breather!'), hot: L('🔥 VRUĆE — brže!', '🔥 HOT — faster!'), red: L('🛑 STANI — ne mućkaj!', "🛑 STOP — don't shake!") });
+const fmt = (n) => n.toFixed(1).replace('.', L(',', '.'));
+
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L('Jedna runda do poslednjeg · tempo raste svake sekunde 🔥', 'One round, last one standing · the pace rises every second 🔥'));
+  if (g.step === 'intro') return intro(meta, L('Jedna runda do poslednjeg · tempo raste — svaki put drugačije 🔥', 'One round, last one standing · the pace rises — differently every time 🔥'));
+  const tw = twistOf(g);
+  if (g.step === 'ready') {
+    return `<section class="talk-live potato-live" data-twist="${g.twist}"><div class="huge">${tw.emoji}</div>${twistBadge(tw, true)}<h1>${L('Spremi se…', 'Get ready…')}</h1></section>`;
+  }
   const cell = (id) => {
     const h = g.heat?.[id] ?? 0;
     const dead = !g.alive.includes(id);
@@ -114,7 +178,7 @@ export function renderHost(ctx) {
   if (g.step === 'winner') {
     const w = P(players, g.winner);
     return `
-      <section class="talk-live potato-live">
+      <section class="talk-live potato-live" data-twist="${g.twist}">
         <div class="huge">${w ? '🏆🥔' : '🥵'}</div>
         ${g.timeUp ? `<p class="rules">⏱️ ${L('Vreme je isteklo — pobeđuje najhladniji krompir!', 'Time is up — the coolest potato wins!')}</p>` : ''}
         <h1>${w ? `${(g.winners ?? [g.winner]).map((id) => `${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}`).join(', ')} ${L('ima najhladniji krompir!', 'has the coolest potato!')}` : L('Svi su izgoreli! 🔥', 'Everyone burned! 🔥')}</h1>
@@ -123,9 +187,10 @@ export function renderHost(ctx) {
       </section>`;
   }
   return `
-    <section class="talk-live potato-live">
-      <div class="round-label">${L('Tempo', 'Pace')}: ${g.need.toFixed(1).replace('.', L(',', '.'))} ${L('mućka/s', 'shakes/s')}</div>
-      <h1>${L('MUĆKAJ — NE STAJ! 🔥', "SHAKE — DON'T STOP! 🔥")}</h1>
+    <section class="talk-live potato-live ${g.phase ?? ''}" data-twist="${g.twist}">
+      <div class="round-label">${L('Tempo', 'Pace')}: ${g.twist === 'blind' ? '❓' : g.phase === 'red' ? '🛑' : `${fmt(g.need)} ${L('mućka/s', 'shakes/s')}`}</div>
+      ${twistBadge(tw)}
+      <h1>${g.phase ? PHASE()[g.phase] : L('MUĆKAJ — NE STAJ! 🔥', "SHAKE — DON'T STOP! 🔥")}</h1>
       <div class="potato-row">${g.ids.map(cell).join('')}</div>
       <p class="muted">${L(`Još u igri: ${g.alive.length}`, `Still in: ${g.alive.length}`)}</p>
     </section>`;
@@ -156,16 +221,25 @@ function startLoop() {
     const g = pc.state.game;
     const { local } = pc;
     const now = performance.now();
+    // 🛑 Kad je telefon prvi put video crveno (za kratku reakciju).
+    if (g.phase === 'red' && local.phase !== 'red') local.redAt = now;
+    if (local.phase !== g.phase) { local.phase = g.phase; if (g.phase) navigator.vibrate?.(g.phase === 'red' ? [60, 40, 60] : 40); }
+    const fresh = stamps.filter((t) => t > (local.lastLoop ?? 0)).length;
+    local.lastLoop = now;
     while (stamps.length && now - stamps[0] > 1000) stamps.shift();
     const rate = stamps.length; // mućkova u poslednjoj sekundi
     const slow = (g.speed || 1); // probe ubrzavaju igru
-    local.heat = Math.max(0, Math.min(1, (local.heat ?? 0) + (rate >= g.need ? -0.05 : 0.034 / slow)));
+    let dh;
+    if (g.phase === 'red') dh = now - (local.redAt ?? 0) > RED_GRACE ? fresh * 0.06 - 0.02 : -0.02;
+    else if (rate >= g.need) dh = g.phase === 'cold' ? -0.08 : -0.05;
+    else dh = (0.034 / slow) * (g.twist === 'double' ? 2 : 1);
+    local.heat = Math.max(0, Math.min(1, (local.heat ?? 0) + dh));
     const bar = document.getElementById('potato-fill');
     if (bar) bar.style.width = `${Math.round(local.heat * 100)}%`;
     const face = document.getElementById('potato-me');
     if (face) face.style.setProperty('--h', local.heat);
     const r = document.getElementById('potato-rate');
-    if (r) r.textContent = `${rate} / ${Math.ceil(g.need)}`;
+    if (r) r.textContent = g.twist === 'blind' ? `${rate} / ❓` : g.phase === 'red' ? `${rate} / 🛑` : `${rate} / ${Math.ceil(g.need)}`;
     if (local.heat >= 1) {
       local.burned = true;
       navigator.vibrate?.(400);
@@ -188,7 +262,11 @@ export function renderPlayer(pc) {
     return introPhone(meta, L('Kreni lagano — biće sve brže!', 'Start easy — it only gets faster!'))
       .replace('</section>', `${permButton()}${sensorNote()}</section>`);
   }
-  if (local.key !== g.nonce) { local.key = g.nonce; local.heat = 0; local.burned = false; local.sentAt = 0; stamps.length = 0; }
+  const tw = twistOf(g);
+  if (g.step === 'ready') {
+    return `<section class="tap-zone intro"><div class="huge">${tw.emoji}</div>${twistBadge(tw, true)}<h2>${L('Spremi se…', 'Get ready…')}</h2>${permButton()}</section>`;
+  }
+  if (local.key !== g.nonce) { local.key = g.nonce; local.heat = 0; local.burned = false; local.sentAt = 0; local.phase = null; stamps.length = 0; }
   if (g.step === 'winner') {
     const me = (g.winners ?? [g.winner]).includes(id);
     return `<section class="tap-zone result"><div class="huge">${me ? '🏆' : '🥔'}</div><h2>${me ? L('Pobeda! Najhladniji krompir!', 'You win! Coolest potato!') : L('Kraj!', 'Game over!')}</h2>${me ? `<p class="pts-big">+${WIN_BONUS}</p>` : ''}</section>`;
@@ -199,12 +277,13 @@ export function renderPlayer(pc) {
   }
   startLoop();
   return `
-    <section class="tap-zone potato-phone">
-      <div class="round-label">${L('Tempo raste!', 'The pace is rising!')}</div>
+    <section class="tap-zone potato-phone ${g.phase ?? ''}" data-twist="${g.twist}">
+      <div class="round-label">${g.phase ? PHASE()[g.phase] : L('Tempo raste!', 'The pace is rising!')}</div>
+      ${twistBadge(tw)}
       <div class="huge potato-emoji" id="potato-me" style="--h:${local.heat ?? 0}">🥔</div>
-      <h2>${L('MUĆKAJ!', 'SHAKE!')}</h2>
+      <h2>${g.phase === 'red' ? L('🛑 STANI!', '🛑 STOP!') : L('MUĆKAJ!', 'SHAKE!')}</h2>
       <div class="potato-bar big"><i id="potato-fill" style="width:${Math.round((local.heat ?? 0) * 100)}%"></i></div>
-      <p class="muted">${L('Tvoj tempo / potrebno', 'Your pace / needed')}: <b id="potato-rate">0 / ${Math.ceil(g.need)}</b></p>
+      <p class="muted">${L('Tvoj tempo / potrebno', 'Your pace / needed')}: <b id="potato-rate">0 / ${g.twist === 'blind' ? '❓' : g.phase === 'red' ? '🛑' : Math.ceil(g.need)}</b></p>
       ${motion.ok ? '' : `<p class="muted small">${L('Tapkaj po ekranu!', 'Tap the screen!')}</p>`}
       ${permButton()}
     </section>`;

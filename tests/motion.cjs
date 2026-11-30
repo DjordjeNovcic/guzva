@@ -1,5 +1,7 @@
 // Probe igara sa pokretom (bez pravih senzora — telefoni koriste zamenu: tapkanje / dugmad):
-//   node tests/motion.cjs [igra] [http://localhost:4180]      igra: fizz | potato | fishing | rodeo | all
+//   node tests/motion.cjs [igra[@preokreti]] [http://localhost:4180]      igra: fizz | potato | fishing | rodeo | all
+// Bez @ igra ide sa ?twist=off (klasika); „fishing@shark,golden“ nameće preokrete redom po rundama.
+// „all“ pušta svaku igru klasično i još jednom sa preokretima (RUNS dole).
 const { chromium } = require('playwright');
 
 const GAME = process.argv[2] || 'all';
@@ -7,12 +9,12 @@ const BASE = process.argv[3] || 'http://localhost:4180';
 const FLAG = '&local';
 const NAMES = ['Đorđe', 'Mika', 'Žika'];
 
-async function setup(browser, game, speed) {
+async function setup(browser, game, speed, twist = 'off') {
   const context = await browser.newContext();
   const errors = [];
   const host = await context.newPage();
   host.on('pageerror', (e) => errors.push(`host: ${e.message}`));
-  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=${speed}`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=${speed}&twist=${twist}`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
   const tap = await context.newPage();
   await tap.goto(`${BASE}/?room=XXXX${FLAG}`);
@@ -69,11 +71,12 @@ const scenarios = {
     // Žika izgori: Đorđe +1, Mika +1. Mika izgori: Đorđe +1. Pobeda +3 → 5 / 1 / 0.
     if (!(s['Đorđe'] === 5 && s.Mika === 1 && s['Žika'] === 0)) errors.push(`potato: očekivano 5/1/0, dobijeno ${JSON.stringify(s)}`);
   },
-  // Žika tapne prerano (−1), Đorđe odmah na VUCI (+3), Mika posle 500 ms (+1). 5 rundi.
-  async fishing({ host, bots, errors, scores }) {
+  // Žika tapne prerano (−1), Đorđe odmah na VUCI, Mika posle 500 ms (pa tapka dok ne izvuče — 🦈 traži više poteza).
+  // Klasika: prvi +2, drugi +1. 🐠 zlatna: samo prvi +3 (Mika zakasni). 🎣🎣 dva ugriza: svaki put prvi +1.
+  async fishing({ host, tap, bots, errors, scores, twist }) {
     let done = false;
     const play = async ({ name, page }) => {
-      let acted = null;
+      let acted = null; let lastBite = null;
       while (!done) {
         try {
           const key = await page.evaluate(() => document.querySelector('.round-label')?.innerText ?? '');
@@ -81,8 +84,10 @@ const scenarios = {
             await page.waitForTimeout(900);
             if (await page.locator('.fish-phone.wait').count()) { await page.locator('.fish-phone').dispatchEvent('pointerdown'); acted = key; }
           }
-          if (name !== 'Žika' && (await page.locator('.fish-phone.bite').count())) {
-            if (name === 'Mika') await page.waitForTimeout(500);
+          const bite = page.locator('.fish-phone.bite');
+          if (name !== 'Žika' && (await bite.count())) {
+            const bk = `${key}:${await bite.getAttribute('data-bite')}`;
+            if (bk !== lastBite) { lastBite = bk; if (name === 'Mika') await page.waitForTimeout(500); }
             await page.locator('.fish-phone').dispatchEvent('pointerdown').catch(() => {});
           }
         } catch { /* ekran se promenio */ }
@@ -93,11 +98,16 @@ const scenarios = {
     await host.waitForSelector('.final', { timeout: 180000 });
     done = true; await Promise.all(runs);
     const s = await scores();
-    console.log('fishing poeni:', JSON.stringify(s));
-    if (!(s['Đorđe'] === 10 && s.Mika === 5 && s['Žika'] === -5)) errors.push(`fishing: očekivano 10/5/−5, dobijeno ${JSON.stringify(s)}`);
+    const list = twist === 'off' ? [] : twist.split(',');
+    const per = { golden: [3, 0], double: [2, 0] };
+    const exp = { 'Đorđe': 0, Mika: 0, 'Žika': -5 };
+    for (let r = 0; r < 5; r++) { const [d, m] = per[list[r]] ?? [2, 1]; exp['Đorđe'] += d; exp.Mika += m; }
+    console.log('fishing poeni:', JSON.stringify(s), 'očekivano:', JSON.stringify(exp));
+    if (process.env.DEBUG) console.log((await tap.evaluate(() => window.log)).map((x) => JSON.parse(x)).filter((g) => g?.step === 'result').map((g) => `${g.round}:${g.twist} ${JSON.stringify(g.result.order)} ${JSON.stringify(g.result.gained)}`).filter((v, i, a) => a.indexOf(v) === i).join('\n'));
+    for (const [n, v] of Object.entries(exp)) if (s[n] !== v) errors.push(`fishing: ${n} očekivano ${v}, dobijeno ${s[n]}`);
   },
-  // Đorđe uvek pritisne tačno dugme. Mika na prvoj komandi igre pritisne pogrešno (pada), posle igra tačno.
-  // Žika radi tačno prve tri komande, pa stane.
+  // Đorđe uvek pritisne tačno dugme (redom koje telefon traži — data-press; prazno = ne diraj ništa).
+  // Mika na prvoj komandi igre pritisne pogrešno (pada), posle igra tačno. Žika radi tačno prve tri komande, pa stane.
   async rodeo({ host, tap, bots, errors, scores }) {
     let done = false;
     const play = async ({ name, page }) => {
@@ -106,14 +116,14 @@ const scenarios = {
         try {
           const zone = page.locator('.rodeo-phone');
           if (await zone.count()) {
-            const kind = (await zone.getAttribute('class')).match(/cmd-(\w+)/)?.[1];
-            const key = `${kind}:${await tap.evaluate(() => window.game?.cmd?.seq)}`;
-            if (kind && key !== last) {
+            const key = `${await tap.evaluate(() => window.game?.cmd?.seq)}`;
+            if (key !== last) {
               last = key; n += 1;
-              if (kind === 'still') { /* niko ne dira */ } else if (name === 'Mika' && n === 1) {
-                await page.locator(`.rodeo-btn:not([data-v=${kind}])`).first().dispatchEvent('pointerdown');
-              } else if (name === 'Žika' && n > 3) { /* stoji */ } else if (name !== 'Mika' || n > 1) {
-                await page.locator(`.rodeo-btn[data-v=${kind}]`).dispatchEvent('pointerdown');
+              const press = ((await zone.getAttribute('data-press')) ?? '').split(',').filter(Boolean);
+              if (name === 'Mika' && n === 1) {
+                await page.locator(press.length ? `.rodeo-btn:not([data-v=${press[0]}])` : '.rodeo-btn').first().dispatchEvent('pointerdown');
+              } else if (name === 'Žika' && n > 3) { /* stoji */ } else {
+                for (const v of press) await page.locator(`.rodeo-btn[data-v=${v}]`).dispatchEvent('pointerdown');
               }
             }
           }
@@ -136,14 +146,18 @@ const scenarios = {
   },
 };
 
+const RUNS = ['fizz', 'fizz@leak,sprint,redlight', 'potato', 'potato@coldwave', 'fishing', 'fishing@nervous,shark,golden,double,murky', 'rodeo', 'rodeo@simon,mirror,combo'];
+
 (async () => {
   const browser = await chromium.launch();
-  const games = GAME === 'all' ? Object.keys(scenarios) : [GAME];
+  const runs = GAME === 'all' ? RUNS : [GAME];
   let failed = false;
-  for (const game of games) {
-    const ctx = await setup(browser, game, game === 'fishing' ? 0.35 : 0.5);
+  for (const run of runs) {
+    const [game, twist = 'off'] = run.split('@');
+    const ctx = await setup(browser, game, game === 'fishing' ? 0.35 : 0.5, twist);
+    ctx.twist = twist;
     try { await scenarios[game](ctx); } catch (e) { ctx.errors.push(`${game}: ${e.message.split('\n')[0]}`); }
-    if (ctx.errors.length) { failed = true; console.error(`${game} GREŠKE:`, ctx.errors); } else console.log(`${game}: OK ✅`);
+    if (ctx.errors.length) { failed = true; console.error(`${run} GREŠKE:`, ctx.errors); } else console.log(`${run}: OK ✅`);
     await ctx.context.close();
   }
   await browser.close();

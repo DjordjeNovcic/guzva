@@ -14,7 +14,8 @@ async function room(browser, game, { n = 3, speed = 0.5, twist, motion = false, 
   const errors = [];
   const watch = (page, label) => page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
   const host = await context.newPage();
-  await host.setViewportSize({ width: 1280, height: 720 });
+  // TV: 1280×720 (ili TV=1080 za 1920×1080)
+  await host.setViewportSize(process.env.TV === '1080' ? { width: 1920, height: 1080 } : { width: 1280, height: 720 });
   watch(host, 'host');
   await host.goto(`${BASE}/?host${FLAG}&autoready&only&order=${game}&speed=${speed}&twist=${twist}${extra}`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
@@ -363,7 +364,219 @@ async function chicken(browser) {
   await r.done();
 }
 
-const GAMES = { clock, reflex, bomb, chicken };
+// ---------------------------------------------------------------------------
+// 🤠 Dvoboj (3 telefona sa senzorom): trostruki dvoboj, pucaj u nebo, kapisle.
+// Na PUC! botovi podignu telefon posle 150/300/250 ms. U „Pucaj u nebo“ prvo samo do vodoravno (ne sme da važi),
+// pa posle 400 ms visoko.
+async function duel(browser) {
+  console.log('🤠 duel: triple,high,cap');
+  const r = await room(browser, 'duel', { n: 3, speed: 0.4, twist: 'triple,high,cap', motion: true });
+  const delays = [150, 300, 250];
+  let finished = false;
+  const run = async (page, delay) => {
+    let busy = false;
+    while (!finished) {
+      try {
+        if (await page.locator('.bet-zone .throw-target').count()) await page.locator('.bet-zone .throw-target').first().click();
+        else if (await page.locator('.duel-phone:not(.standoff):not(.ready)').count()) await page.evaluate(() => { window.__beta = -80; });
+        else if (!busy && (await page.locator('[data-duel-signal]').count())) {
+          busy = true;
+          await page.evaluate((delay) => new Promise((resolve) => {
+            const tick = () => {
+              const zone = document.querySelector('[data-duel-signal]');
+              if (!zone) return resolve();
+              if (zone.dataset.duelSignal !== 'go') return requestAnimationFrame(tick);
+              const high = window.__g?.twist === 'high';
+              setTimeout(() => {
+                window.__beta = 0;
+                if (high) setTimeout(() => { window.__beta = 70; resolve(); }, 400);
+                else resolve();
+              }, delay);
+            };
+            tick();
+          }), delay);
+        } else if (busy && !(await page.locator('[data-duel-signal]').count())) busy = false;
+      } catch { /* */ }
+      await page.waitForTimeout(50);
+    }
+  };
+  const bots = r.bots.map((b, i) => run(b.page, delays[i]));
+  await r.spy.evaluate(() => {
+    window.res = {}; window.capSnd = new Set(); window.maxDuelists = 0;
+    setInterval(() => {
+      const g = window.lastState?.game;
+      if (!g || g.id !== 'duel') return;
+      if (g.duel) window.maxDuelists = Math.max(window.maxDuelists, g.duel.ids.length);
+      if (g.twist === 'cap' && g.signal?.kind === 'fake') window.capSnd.add(g.signal.snd);
+      if (g.step === 'result') window.res[g.twist] = { ...g.result, draws: g.draws, names: Object.fromEntries(window.lastState.players.map((p) => [p.id, p.name])) };
+    }, 30);
+  });
+  if (SHOTS) {
+    await r.host.waitForSelector('.arena.three', { timeout: 30000 });
+    await r.host.waitForTimeout(600);
+    await shot(r.host, 'tw-duel-triple-tv');
+    await r.host.waitForSelector('.arena.three .crown', { timeout: 30000 });
+    await r.host.waitForTimeout(600);
+    await shot(r.host, 'tw-duel-triple-result');
+  }
+  await r.host.waitForSelector('.final', { timeout: 120000 });
+  finished = true;
+  await Promise.all(bots);
+  const res = await r.spy.evaluate(() => window.res);
+  const capSnd = await r.spy.evaluate(() => [...window.capSnd]);
+  const maxDuelists = await r.spy.evaluate(() => window.maxDuelists);
+  const s = await r.scores();
+  const name = (k, id) => res[k]?.names[id];
+  console.log('  poeni:', JSON.stringify(s), '| trostruki:', name('triple', res.triple?.winner), '>', name('triple', res.triple?.second), '| nebo:', JSON.stringify(res.high?.draws), '| kapisle zvuci:', capSnd.join(','));
+  check(maxDuelists === 3, 'Trostruki dvoboj: troje u dvoboju odjednom');
+  check(name('triple', res.triple?.winner) === 'Đorđe' && name('triple', res.triple?.second) === 'Žika', 'Trostruki: najbrži +3 (Đorđe), drugi +1 (Žika)');
+  const winMs = res.high?.draws?.[res.high?.winner]?.ms;
+  check(winMs >= 350, `Pucaj u nebo: vodoravno ne važi — pucanj tek kad je telefon visoko (${winMs} ms)`);
+  check(res.cap?.winner && capSnd.every((x) => x === 'tick'), 'Kapisle: lažnjaci škljocaju, dvoboj ima pobednika');
+  check(['Trostruki', 'Pucaj u nebo', 'Kapisle'].every((x) => [...r.hostBadges].some((b) => b.includes(x))), 'natpisi preokreta su se videli na TV-u');
+  check(!r.errors.length, `bez grešaka na stranicama ${r.errors.join('; ')}`);
+  await r.done();
+}
+
+// ---------------------------------------------------------------------------
+// 🗿 Statua (3 telefona sa senzorom): ples, puna čaša, zemljotres.
+// Đorđe trese telefon SAMO dok svira muzika (u plesu ne sme da prospe), Mika trese kad muzika stane (prospe),
+// Žika miruje (u 2. i 3. rundi prospe posle 9 s, da runda ne traje dugo).
+async function statue(browser) {
+  console.log('🗿 statue: dance,tight,quake');
+  const r = await room(browser, 'statue', { n: 3, speed: 0.5, twist: 'dance,tight,quake', motion: true });
+  const [dj, mika, zika] = r.bots;
+  let finished = false;
+  const loop = async (page, fn) => { while (!finished) { try { await fn(); } catch { /* */ } await page.waitForTimeout(60); } };
+  const shake = (page, on) => page.evaluate((v) => { window.__shake = v; }, on);
+  const bots = [
+    loop(dj.page, async () => shake(dj.page, (await dj.page.locator('.statue-phone.dancing').count()) > 0)),
+    loop(mika.page, async () => {
+      const g = await mika.page.evaluate(() => window.__g);
+      // Mika: u plesu trese kad muzika NE svira (posle predaha), inače miruje.
+      const freeze = g?.twist === 'dance' && g.step === 'live' && g.music === false;
+      if (freeze) await mika.page.waitForTimeout(1500);
+      const g2 = await mika.page.evaluate(() => window.__g);
+      await shake(mika.page, freeze && g2?.music === false);
+    }),
+    (async () => {
+      let done = 0;
+      while (!finished) {
+        const g = await zika.page.evaluate(() => window.__g).catch(() => null);
+        if (g?.step === 'live' && g.round >= 2 && done < g.round) {
+          done = g.round;
+          await zika.page.waitForTimeout(9000);
+          await shake(zika.page, true);
+          await zika.page.waitForTimeout(2000);
+          await shake(zika.page, false);
+        }
+        await zika.page.waitForTimeout(100);
+      }
+    })(),
+  ];
+  await r.spy.evaluate(() => {
+    window.st = { out: {}, sens: {}, maxMs: {}, cmds: {}, music: false };
+    setInterval(() => {
+      const g = window.lastState?.game;
+      if (!g || g.id !== 'statue' || g.step !== 'live') return;
+      const name = (id) => window.lastState.players.find((p) => p.id === id)?.name;
+      window.st.out[g.twist] = g.out.map(name);
+      window.st.sens[g.twist] = g.sens;
+      window.st.maxMs[g.twist] = g.maxMs;
+      if (g.music) window.st.music = true;
+      if (g.command) { window.st.cmds[g.twist] ??= {}; window.st.cmds[g.twist][g.command.seq] ??= performance.now(); }
+    }, 50);
+  });
+  if (SHOTS) {
+    await r.host.waitForSelector('.statue-live.dancing', { timeout: 60000 });
+    await r.host.waitForTimeout(500);
+    await shot(r.host, 'tw-statue-dance-tv');
+    await shot(dj.page, 'tw-statue-dance-phone');
+  }
+  await r.host.waitForSelector('.final', { timeout: 200000 });
+  finished = true;
+  await Promise.all(bots);
+  const st = await r.spy.evaluate(() => window.st);
+  const gaps = Object.values(st.cmds.quake ?? {}).sort((a, b) => a - b).map((t, i, a) => (i ? t - a[i - 1] : null)).filter(Boolean);
+  const avg = gaps.reduce((a, b) => a + b, 0) / (gaps.length || 1);
+  console.log('  ispali:', JSON.stringify(st.out), '| osetljivost:', JSON.stringify(st.sens), '| dužine:', JSON.stringify(st.maxMs), '| zemljotres razmak:', Math.round(avg), 'ms');
+  check(st.music, 'Ples: muzika je svirala');
+  check(!(st.out.dance ?? []).includes('Đorđe'), 'Ples: Đorđe trese telefon samo dok svira muzika — nije prosuo');
+  check((st.out.dance ?? []).includes('Mika'), 'Ples: Mika trese kad muzika stane — prosuo');
+  check(st.sens.tight === 1.6 && st.maxMs.tight <= 34000, 'Puna čaša: osetljivije (×1,6) i kraća runda');
+  check(gaps.length >= 2 && avg < 3500, `Zemljotres: zadaci na manje od 3,5 s (${Math.round(avg)} ms)`);
+  check(['Ples', 'Puna čaša', 'Zemljotres'].every((x) => [...r.hostBadges].some((b) => b.includes(x))), 'natpisi preokreta su se videli na TV-u');
+  check(!r.errors.length, `bez grešaka na stranicama ${r.errors.join('; ')}`);
+  await r.done();
+}
+
+// ---------------------------------------------------------------------------
+// 🪢 Konopac: izdajnik, zlatnih 5 s, sprint (4 igrača, svi jednako brzi) · svako za sebe, nokaut (3 igrača).
+const rowBot = (page, every) => page.evaluate((every) => new Promise((resolve) => {
+  let side = 'L'; let started = false; const stopAt = performance.now() + 200000;
+  const tick = () => {
+    if (performance.now() > stopAt || (started && document.querySelector('.center-card'))) return resolve();
+    const btn = document.querySelector(`.oar[data-rope="${side}"]:not([disabled])`);
+    if (btn) { started = true; btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); side = side === 'L' ? 'R' : 'L'; }
+    setTimeout(tick, every);
+  };
+  tick();
+}), every);
+async function rope(browser) {
+  console.log('🪢 rope: swap,gold5,sprint (4) · ffa,knock (3)');
+  let r = await room(browser, 'rope', { n: 4, speed: 0.5, twist: 'swap,gold5,sprint' });
+  const track = () => r.spy.evaluate(() => {
+    window.tr = { swap: null, gold: false, total: {}, res: {} };
+    setInterval(() => {
+      const g = window.lastState?.game;
+      if (!g || g.id !== 'rope') return;
+      if (g.swap) window.tr.swap = g.swap.ids.map((id) => window.lastState.players.find((p) => p.id === id)?.name);
+      if (g.gold) window.tr.gold = true;
+      if (g.total) window.tr.total[g.twist] = g.total;
+      if (g.step === 'result') window.tr.res[g.twist] = { ...g.result, taps: g.taps, pos: g.pos };
+    }, 40);
+  });
+  await track();
+  let rowing = Promise.all(r.bots.map((b) => rowBot(b.page, 160)));
+  if (SHOTS) {
+    await r.host.waitForSelector('.rope-swap', { state: 'attached', timeout: 60000 });
+    await r.host.waitForTimeout(300);
+    await shot(r.host, 'tw-rope-swap-tv');
+    for (const b of r.bots) if (await b.page.locator('.rope-swapped').count()) { await shot(b.page, 'tw-rope-swap-phone'); break; }
+  }
+  await r.host.waitForSelector('.final', { timeout: 200000 });
+  await rowing;
+  let tr = await r.spy.evaluate(() => window.tr);
+  console.log('  izdajnici:', JSON.stringify(tr.swap), '| zlatno:', tr.gold, '| dužine:', JSON.stringify(tr.total), '| natpisi:', [...r.hostBadges].join(', '));
+  check(tr.swap?.length === 2, 'Izdajnik: po jedan iz svakog tima je prešao na drugu stranu');
+  check(tr.gold, 'Zlatnih 5 s: poslednjih 5 s tapovi vuku duplo');
+  check(tr.total.sprint <= 11000 && tr.total.gold5 >= 15000, `Sprint kratak (${tr.total.sprint} ms), obična runda 15–25 s (${tr.total.gold5} ms)`);
+  check(['Izdajnik', 'Zlatnih 5', 'Sprint'].every((x) => [...r.hostBadges].some((b) => b.includes(x))), 'natpisi preokreta su se videli na TV-u');
+  check(!r.errors.length, `bez grešaka na stranicama ${r.errors.join('; ')}`);
+  await r.done();
+
+  r = await room(browser, 'rope', { n: 3, speed: 0.5, twist: 'ffa,knock' });
+  await track();
+  rowing = Promise.all(r.bots.map((b, i) => rowBot(b.page, [60, 140, 220][i])));
+  if (SHOTS) {
+    await r.host.waitForSelector('.ffa-lane .taps:not(:empty)', { timeout: 60000 });
+    await r.host.waitForTimeout(3000);
+    await shot(r.host, 'tw-rope-ffa-tv');
+    await shot(r.bots[1].page, 'tw-rope-ffa-phone');
+  }
+  await r.host.waitForSelector('.rope-live .round-label:has-text("Runda 2/")', { timeout: 120000 });
+  const afterFfa = await r.scores();
+  await r.host.waitForSelector('.final', { timeout: 200000 });
+  await rowing;
+  tr = await r.spy.evaluate(() => window.tr);
+  console.log('  svako za sebe:', JSON.stringify(afterFfa), '| nokaut:', JSON.stringify({ ko: tr.res.knock?.knockout, pos: tr.res.knock?.pos }));
+  check(afterFfa['Đorđe'] === 3 && afterFfa.Mika === 2 && afterFfa['Žika'] === 1, 'Svako za sebe: 3/2/1 po broju tapova');
+  check(tr.res.knock?.knockout && Math.abs(tr.res.knock.pos) === 50, 'Nokaut: pobeda već na pola puta (±50)');
+  check(!r.errors.length, `bez grešaka na stranicama ${r.errors.join('; ')}`);
+  await r.done();
+}
+
+const GAMES = { clock, reflex, bomb, chicken, duel, statue, rope };
 
 (async () => {
   const browser = await chromium.launch();

@@ -99,7 +99,7 @@ body.player .sym-row.slots .sym { min-width: 0; }
 .maze.tv { aspect-ratio: var(--ar, 9 / 13); }
 .maze.phone { width: min(calc(94 * var(--vw1, 1vw)), calc((calc(100 * var(--dvh1, 1dvh)) - var(--board-top, 0px) - 150px) * var(--arn, .6923))); aspect-ratio: var(--ar, 9 / 13); }
 .maze-how { font-weight: 900; color: #ffe600; margin: 0; font-size: 15px; }
-.maze-live .twist-badge { margin-left: 0; margin-right: 0; }
+.maze-live .twist-badge, .mole-live .twist-badge { width: fit-content; justify-self: center; align-self: center; }
 
 /* 🎯 Zaustavi u okviru: preokreti na TV-u */
 .stop-track.anim.shrink .stop-window { animation: stop-shrink 8s linear forwards; }
@@ -176,3 +176,46 @@ body.player .pen-wind { font-size: 17px; }
 .squirt-cyl .cham.wet2 { background: #3b82f688; border-color: #93c5fd; }
 .squirt-dir { font-weight: 900; font-size: 22px; margin: 0; }
 .squirt-phone .twist-badge { margin: 0 auto; }
+
+/* 🍾 Šampanjac: crveno-zeleno, naslepo */
+.fizz-live.red > h1 { color: #ff4d4d; }
+.fizz-phone.red { background: #6a0f0f; }
+.fizz-glass.blind i { display: none; }
+.fizz-phone .twist-badge { margin: 0 auto; }
+
+/* 🤠 Rodeo: Simon kaže, kombinacije */
+.rodeo-buttons { grid-template-columns: repeat(5, 1fr); }
+.rodeo-btn { font-size: 30px; }
+.rodeo-phone.cmd-flat { background: #0d5a4a; }
+.rodeo-phone.cmd-combo { background: #6a4a06; }
+.rodeo-phone.fake { background: #3a3a3a; }
+.rodeo-phone.fake .rodeo-word, .rodeo-live.cmd.fake .rodeo-cmd { color: #a9a9a9; }
+.rodeo-simon { display: block; font-size: .42em; letter-spacing: 1px; color: #ffe600; }
+.rodeo-simon.fake { color: #a9a9a9; font-style: italic; text-transform: none; }
+.rodeo-stage { font-size: 34px; margin: 4px 0; }
+.rodeo-stage span { opacity: .45; }
+.rodeo-stage span.now { opacity: 1; display: inline-block; animation: rps-beat .4s cubic-bezier(.2, 1.6, .4, 1); }
+.rodeo-stage span.done { opacity: 1; filter: grayscale(1); }
+.rodeo-tw { margin: 0; font-weight: 900; color: #ffe600; }
+.rodeo-live .rodeo-cmd { line-height: 1.05; }
+.rodeo-phone.cmd-combo .rodeo-word, .rodeo-phone.fake .rodeo-word { font-size: clamp(30px, calc(9 * var(--vw1, 1vw)), 56px); }
+
+/* 🎣 Pecanje: mutna voda, dugo drmanje, ajkula */
+@keyframes fish-nib2 { 0%, 100% { transform: translate(-50%, -60%) rotate(0); } 15% { transform: translate(-46%, -50%) rotate(-12deg); } 30% { transform: translate(-54%, -56%) rotate(10deg); } 45% { transform: translate(-47%, -48%) rotate(-8deg); } 60% { transform: translate(-53%, -55%) rotate(6deg); } }
+.fish-pond.murky { background: linear-gradient(#a7b39a 0 38%, #5b5a36 38%); }
+.fish-pond.murky .fish-float.under { top: 50%; font-size: 30px; opacity: .8; }
+.fish-phone.bite.murky { background: #2e2c18; }
+.fish-phone.wait.murky { background: #2e2c18; }
+.fish-pulls { font-size: 28px; font-weight: 900; margin: 0; }
+.fish-phone .twist-badge { margin: 0 auto; }
+
+/* 🥔 Vruć krompir: faze */
+.potato-phone.cold { background: #0c2f5a; }
+.potato-phone.hot { background: #6a1506; }
+.potato-phone.red { background: #4a0a0a; }
+.potato-live.cold > h1 { color: #7cc4ff; }
+.potato-live.red > h1 { color: #ff4d4d; }
+.potato-phone .round-label { white-space: normal; }
+.potato-phone .twist-badge { margin: 0 auto; }
+/* Skrivena šibica (.hidden u style.css je visibility:hidden — ovde treba da se vidi kao „poleđina“). */
+.stick.hidden { visibility: visible; }

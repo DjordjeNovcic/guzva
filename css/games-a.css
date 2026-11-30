@@ -214,3 +214,42 @@ body.host:not(.board-body) .signal.blinky::after { animation-delay: calc(.7s + v
 /* Sa natpisom preokreta balon i broj su malo manji, da sve stane na 720p TV. */
 .chicken-live .twist-badge ~ .balloon-stage { height: clamp(190px, calc(31 * var(--vh1, 1vh)), 340px); }
 .chicken-live .twist-badge ~ .crash-value { font-size: clamp(64px, calc(9.5 * var(--vw1, 1vw)), 130px); }
+
+/* 🤠 Dvoboj: trostruki dvoboj (tri revolveraša u redu, znak ispod) */
+.arena.three { grid-template-columns: repeat(3, 1fr); gap: clamp(10px, calc(2 * var(--vw1, 1vw)), 30px); margin: 16px 0 10px; }
+.arena.three .fighter { justify-self: center; padding: 12px 16px; gap: 4px; width: min(300px, 100%); }
+.arena.three .fighter .avatar { font-size: clamp(54px, calc(6.5 * var(--vw1, 1vw)), 96px); }
+.arena.three .fighter .name { font-size: 24px; }
+.arena.three .fighter.right .avatar { transform: scaleX(-1); }
+.arena.three .arena-mid { grid-column: 1 / -1; display: flex; justify-content: center; }
+.arena.three .duel-signal { font-size: clamp(44px, calc(7 * var(--vw1, 1vw)), 100px); }
+.duel-live .twist-badge { position: relative; z-index: 2; }
+
+/* 🗿 Statua: preokreti */
+.statue-tw { margin: 34px 0 4px; padding: 2px 12px; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 10px; font-weight: 900; font-size: 15px; transform: rotate(-2deg); }
+.statue-live .command.music { background: #ff4fa3; color: #fff; animation: dance-bop .52s ease-in-out infinite; }
+.statue-phone.dancing { background: #5a1046; }
+.statue-phone.dancing .phone-command { color: #fff; font-size: 30px; animation: dance-bop .52s ease-in-out infinite; }
+@keyframes dance-bop { 50% { transform: rotate(3deg) scale(1.06); } }
+.statue-phone.ready .twist-badge { margin-top: 30px; }
+
+/* 🪢 Konopac: preokreti */
+.rope-field .ko-line { position: absolute; top: 6px; bottom: 6px; width: 6px; margin-left: -3px; background: repeating-linear-gradient(180deg, #ffe600 0 10px, #111118 10px 20px); border-radius: 3px; z-index: 1; }
+.rope-field .ko-line.left { left: 25%; }
+.rope-field .ko-line.right { left: 75%; }
+.rope-field.gold { box-shadow: 0 0 0 4px #ffe600, 0 0 40px #ffd000; }
+.rope-count.gold { color: #ffd000; }
+.rope-phone.gold { box-shadow: inset 0 0 0 8px #ffe600; }
+.rope-tw { margin: 2px 0 6px; }
+.rope-swapped { background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 12px; padding: 4px 12px; font-weight: 900; }
+.rope-phone.ffa { background: #2e2410; }
+.rope-phone.ffa .oar { background: #f2a900; color: #111118; }
+.rope-live.ffa .ffa-lanes { list-style: none; padding: 0; margin: 12px auto 0; width: min(1000px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.ffa-lane { display: grid; grid-template-columns: auto minmax(90px, 160px) 1fr 70px auto; align-items: center; gap: 12px; padding: 8px 16px; background: var(--card); color: #111118; border: 3px solid #111118; border-radius: 16px; box-shadow: 4px 4px 0 #111118; font-weight: 800; font-size: 22px; }
+.ffa-lane .avatar { font-size: 34px; }
+.ffa-lane .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.ffa-track { height: 22px; border-radius: 11px; background: #11111822; overflow: hidden; }
+.ffa-track i { display: block; height: 100%; background: linear-gradient(90deg, #f2a900, #ff4fa3); border-radius: 11px; transition: width .15s linear; }
+.ffa-lane .taps { text-align: right; font-variant-numeric: tabular-nums; }
+.ffa-lane.won { background: #ffe600; }
+.rope-swap { background: #ffe600; }

@@ -6,13 +6,28 @@ import { musicMuted, musicVolume, needsTap, onSoundState, play, setMusicDucked, 
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { burstOf, count321 } from './games/common.js';
 import { renderWheelPlayer } from './wheel.js';
+import { listenMotion, motion } from './games/motion.js';
+import { shareCard } from './share.js';
 import { createVoice } from './voice.js';
 
 // creator = ovaj telefon je napravio online sobu (i vodi igru u pozadini).
 export function startPlayer(app, code, { creator = false } = {}) {
   // Id po kartici (sessionStorage), da više kartica = više igrača.
+  // Ako je kartica zatvorena pa link ponovo otvoren, vrati se pod istim imenom u istu sobu
+  // (id za tu sobu je zapamćen, a nijedna druga otvorena kartica ga trenutno ne koristi).
   let id = store.get('ludnica:id', 'session');
-  if (!id) { id = uid(); store.set('ludnica:id', id, 'session'); }
+  let reclaimed = false;
+  if (!id) {
+    const prev = store.get(`ludnica:pid:${code}`);
+    const alive = Number(store.get(`ludnica:alive:${prev}`) ?? 0);
+    if (prev && Date.now() - alive > 6000) { id = prev; reclaimed = true; }
+    else id = uid();
+    store.set('ludnica:id', id, 'session');
+  }
+  listenMotion(); // da glavni ekran zna ko ima senzor pokreta (Android odmah; iPhone posle dozvole)
+  const heartbeat = () => store.set(`ludnica:alive:${id}`, String(Date.now()));
+  heartbeat();
+  setInterval(heartbeat, 2000);
 
   const net = connect(code, id);
   const profile = {
@@ -27,6 +42,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   let hostAway = false; // domaćin je trenutno bez veze — čekamo da se vrati
   let retry = null;
   const local = {}; // stanje koje živi samo na telefonu (npr. trenutak signala)
+  const KEEP_LOCAL = ['gamesOpen', 'penaltiesOpen', 'readyKey', 'readyAt'];
   let penaltyDraft = '';
   let penaltiesAdded = 0;
   let toast = '';
@@ -57,6 +73,15 @@ export function startPlayer(app, code, { creator = false } = {}) {
         error = '';
         clearInterval(retry);
         store.set(`ludnica:joined:${code}`, '1', 'session');
+        store.set(`ludnica:pid:${code}`, id);
+      }
+      // Glavni ekran je mogao da promeni lika (isti lik ne sme dvaput u sobi).
+      if (me && me.avatar !== profile.avatar) { profile.avatar = me.avatar; store.set('ludnica:avatar', me.avatar); }
+      // Nova igra = čist „lokalni“ prostor (da nešto iz prošle igre ne pređe u sledeću).
+      const nonce = state.phase === 'game' ? state.game?.nonce : null;
+      if (nonce && local.__nonce !== nonce) {
+        for (const k of Object.keys(local)) if (!KEEP_LOCAL.includes(k)) delete local[k];
+        local.__nonce = nonce;
       }
       // Tabla tek kad si u sobi — inače bi prekrila polje za ime (Firebase odmah šalje
       // trenutno stanje sobe i onome ko tek otvara link).
@@ -107,8 +132,13 @@ export function startPlayer(app, code, { creator = false } = {}) {
     attempt();
   }
 
-  // Javljamo se glavnom ekranu da smo još tu.
-  setInterval(() => { if (joined) net.send('ping'); }, 2000);
+  // Javljamo se glavnom ekranu da smo još tu (i da li telefon ima senzor pokreta).
+  let sensorSent = null;
+  setInterval(() => {
+    if (!joined) return;
+    net.send('ping');
+    if (motion.ok !== sensorSent) { sensorSent = motion.ok; net.send('sensor', { ok: motion.ok }); }
+  }, 2000);
   window.addEventListener('pagehide', () => { if (joined) net.send('leave'); });
 
   // --- ulaz -----------------------------------------------------------------
@@ -167,6 +197,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'games') { local.gamesOpen = !local.gamesOpen; render(); }
     if (action === 'penalties') { local.penaltiesOpen = !local.penaltiesOpen; render(); }
     if (action === 'share') share();
+    if (action === 'resume') net.send('resume');
+    if (action === 'share-card') shareCard(state, id).catch(() => {});
+    if (action === 'react') { net.send('react', { e: target.dataset.e }); target.classList.remove('sent'); void target.offsetWidth; target.classList.add('sent'); }
   });
 
   // Svaki dodir „otključava“ zvuk na telefonu (browser ga inače ne pušta).
@@ -205,16 +238,24 @@ export function startPlayer(app, code, { creator = false } = {}) {
         <p>${L('Onaj ko vodi igru je izašao. Napravite novu sobu.', 'Whoever was running the game has left. Start a new room.')}</p>
         <a class="btn" href="./">${L('Početna', 'Home')}</a>
       </section>`);
-    if (hostAway && joined) return show(`
+    if (hostAway && joined) {
+      local.awaySince ??= Date.now();
+      const long = Date.now() - local.awaySince > 25000;
+      if (!long) setTimeout(() => { if (hostAway) render(); }, 26000 - (Date.now() - local.awaySince));
+      return show(`
       <section class="center-card host-away">
         <div class="huge">⏳</div>
         <h2>${L('Čekamo domaćina…', 'Waiting for the host…')}</h2>
-        <p>${L('Telefon koji vodi igru je trenutno bez veze (poziv, zaključan ekran…). Igra se nastavlja čim se vrati — ne izlazi iz sobe.', 'The phone running the game is offline right now (a call, locked screen…). The game continues as soon as it is back — stay in the room.')}</p>
+        <p>${L('Ekran koji vodi igru je trenutno bez veze (osvežavanje, poziv, zaključan ekran…). Igra se nastavlja čim se vrati — ne izlazi iz sobe.', 'The screen running the game is offline right now (reload, a call, locked screen…). The game continues as soon as it is back — stay in the room.')}</p>
+        ${long ? `<p class="muted">${L('Predugo traje? Možda je domaćin zatvorio igru.', 'Taking too long? The host may have closed the game.')}</p><a class="btn" href="./">${L('Izađi na početnu', 'Back to home')}</a>` : ''}
       </section>`);
+    }
+    local.awaySince = null;
     if (!joined) return show(renderJoin());
 
     const me = state.players.find((p) => p.id === id);
     if (state.phase === 'lobby') return show(renderLobby(me));
+    if (state.phase === 'resume') return show(renderResume());
     // Boja „eksplozije“ iza ikonice igre — samo dok se čitaju pravila.
     if (state.phase === 'game' && state.game?.step === 'intro') document.body.style.setProperty('--burst', burstOf(state.gameId));
     else document.body.style.removeProperty('--burst');
@@ -275,6 +316,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
   }
 
   function renderJoin() {
+    // Likovi koje su drugi u sobi već uzeli (soba šalje stanje i pre ulaska).
+    const taken = new Set((state?.players ?? []).filter((p) => p.id !== id).map((p) => p.avatar));
+    if (taken.has(profile.avatar)) profile.avatar = AVATARS.find((a) => !taken.has(a)) ?? profile.avatar;
     return `
       <form class="join" autocomplete="off">
         ${creator
@@ -284,7 +328,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         <input id="name" name="name" maxlength="14" value="${esc(profile.name)}" placeholder="${L('Ime', 'Name')}" ${joining ? 'disabled' : ''}>
         <p class="label">${L('Izaberi lika', 'Pick a character')}</p>
         <div class="avatar-grid">
-          ${AVATARS.map((a) => `<button type="button" class="avatar-pick ${a === profile.avatar ? 'selected' : ''}" data-action="avatar" data-value="${a}">${a}</button>`).join('')}
+          ${AVATARS.map((a) => { const busy = taken.has(a); return `<button type="button" class="avatar-pick ${a === profile.avatar ? 'selected' : ''} ${busy ? 'taken' : ''}" data-action="avatar" data-value="${a}" ${busy ? 'disabled aria-label="zauzet"' : ''}>${a}</button>`; }).join('')}
         </div>
         ${error ? `<p class="error">${esc(error)}</p>` : ''}
         <button class="btn primary big" type="submit" ${joining ? 'disabled' : ''}>${joining ? L('Ulazim…', 'Joining…') : L('Uđi u igru', 'Join the game')}</button>
@@ -323,6 +367,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
           <div class="quick-picks small-picks">
             <button class="chip-btn" data-action="pick" data-game="all">✅ ${L('Sve', 'All')}</button>
             <button class="chip-btn" data-action="pick" data-game="random5">🎲 ${L('Nasumično 5', 'Random 5')}</button>
+            <button class="chip-btn" data-action="pick" data-game="min20">⏱️ ${L('20 min', '20 min')}</button>
             <button class="chip-btn" data-action="pick" data-game="blitz">⚡ ${L('Blic', 'Quick')}</button>
             <button class="chip-btn" data-action="pick" data-game="none">${L('Ništa', 'None')}</button>
           </div>
@@ -369,6 +414,18 @@ export function startPlayer(app, code, { creator = false } = {}) {
       </section>`;
   }
 
+  function renderResume() {
+    const isVip = state.vip === id;
+    return `
+      <section class="center-card">
+        <div class="huge">🔄</div>
+        <h2>${L('Žurka se nastavlja!', 'The party continues!')}</h2>
+        <p>${L('Ekran koji vodi igru se osvežio. Bodovi za žurku su sačuvani.', 'The screen running the game reloaded. Party points are saved.')}</p>
+        ${isVip ? `<button class="btn primary big" data-action="resume">${L('Nastavi', 'Continue')} ▶</button>` : `<p class="muted">${L('👑 Prvi igrač nastavlja žurku…', '👑 The first player continues the party…')}</p>`}
+        ${state.online ? voiceBar() : ''}
+      </section>`;
+  }
+
   function renderFinal(me) {
     const isVip = state.vip === id;
     const party = state.party ?? { done: true, index: 0, queue: [] };
@@ -394,6 +451,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
           <div class="huge">${medalFor(totalPlace)}</div>
           <h2>${L(`${totalPlace}. mesto na žurci!`, `${ordinal(totalPlace)} place in the party!`)}</h2>
           <p>${L(`Ukupno: <b>${me?.total ?? 0}</b> bodova za žurku`, `Total: <b>${me?.total ?? 0}</b> party points`)}</p>
+          <button class="btn share-card-btn" data-action="share-card">📸 ${L('Podeli rezultat', 'Share the result')}</button>
           ${isVip ? `
             <button class="btn primary big" data-action="spin">🎡 ${L('Točak kazne', 'Forfeit wheel')}</button>
             <button class="btn" data-action="lobby">${L('Nova žurka', 'New party')} 🎉</button>` : `<p class="muted">${L('Gledaj tablu — sledi Točak kazne? 😈', 'Watch the board — forfeit wheel next? 😈')}</p>`}
@@ -410,6 +468,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         <div class="huge">${medalFor(place)}</div>
         <h2>${L(`${place}. mesto u ovoj igri`, `${ordinal(place)} place in this game`)}</h2>
         <p>${L(`${me?.score ?? 0} poena u igri → <b class="gain">+${me?.gain ?? 0}</b> za žurku`, `${me?.score ?? 0} points in the game → <b class="gain">+${me?.gain ?? 0}</b> party points`)}</p>
+        ${party.skipped ? `<p class="muted small">${L('Igra je preskočena — bez bodova za žurku.', 'The game was skipped — no party points.')}</p>` : party.finale ? `<p class="muted small">🏆 ${L('Finale — duplo bodova!', 'Final — double points!')}</p>` : ''}
         <p>${L(`Žurka: <b>${me?.total ?? 0}</b> (${totalPlace}. mesto)`, `Party: <b>${me?.total ?? 0}</b> (${ordinal(totalPlace)} place)`)}</p>
         ${next ? `<p class="next-phone">${L('Sledeća', 'Next')}: <b>${next.emoji} ${next.name}</b></p>` : ''}
         ${isVip ? `<button class="btn primary big" data-action="next">${L('Dalje', 'Next')} ▶</button>` : `<p class="muted">${L('Kreće za par sekundi…', 'Starting in a few seconds…')}</p>`}
@@ -432,6 +491,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
   function talkTime() {
     if (!state) return true;
     if (state.phase !== 'game') return true;
+    // Igre koje se igraju pričanjem (Uljez) — glas ostaje uključen.
+    if (GAMES[state.gameId]?.meta?.voice) return true;
     return !!(state.gate && !state.gate.open);
   }
 
@@ -503,6 +564,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const isVip = state.vip === id;
     return `
       <div class="ready-bar">
+        ${state.party?.finale ? `<p class="finale-tag">🏆 ${L('FINALE · duplo bodova', 'FINAL · double points')}</p>` : ''}
         ${mine
           ? `<p class="ready-ok" style="--since:${Math.round((local.readyAt ?? -1e6) - performance.now())}ms">${L(`✅ Spreman/na si · čekamo: ${waiting.map((p) => esc(p.name)).join(', ') || 'još sekund…'}`, `✅ You're ready · waiting for: ${waiting.map((p) => esc(p.name)).join(', ') || 'one more second…'}`)}</p>`
           : `<button class="btn primary big ready-btn" data-action="ready">${L('Spreman', 'Ready')} ✋</button>`}
@@ -556,8 +618,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     boardFrame.title = L('Tabla igre', 'Game board');
     boardFrame.setAttribute('aria-hidden', 'true');
     boardFrame.tabIndex = -1;
-    const css = new URL('css/style.css', location.href).href;
-    boardFrame.srcdoc = `<!doctype html><html lang="sr"><head><meta charset="utf-8"><link rel="stylesheet" href="${css}"></head><body class="host board-body"><main id="app"></main></body></html>`;
+    const links = ['style', 'games-a', 'games-b1', 'games-b2', 'games-c'].map((f) => `<link rel="stylesheet" href="${new URL(`css/${f}.css`, location.href).href}">`).join('');
+    boardFrame.srcdoc = `<!doctype html><html lang="sr"><head><meta charset="utf-8">${links}</head><body class="host board-body"><main id="app"></main></body></html>`;
     boardFrame.addEventListener('load', () => {
       boardReady = true;
       if (boardPending != null) updateBoard(boardPending);
@@ -641,6 +703,6 @@ export function startPlayer(app, code, { creator = false } = {}) {
   window.__ludnicaVoice = () => (voice ? { ...voice.debug(), musicVolume: musicVolume() } : null);
 
   // Ako se kartica osvežila usred igre, vrati se automatski.
-  if (store.get(`ludnica:joined:${code}`, 'session') && profile.name) join();
+  if ((store.get(`ludnica:joined:${code}`, 'session') || reclaimed) && profile.name) join();
   else render();
 }

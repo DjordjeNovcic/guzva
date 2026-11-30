@@ -1956,3 +1956,58 @@ body.board-body .count321 span { font-size: 220px; }
   .game-intro > .huge::before, .tap-zone.intro > .huge:first-child::before { animation: none; }
   .count321 span { animation-timing-function: linear; }
 }
+
+/* ---------- jezgro: navijanje, pošten znak na TV-u, otkrivanje rezultata, nastavak žurke ---------- */
+/* 📣 Emoji koje šalju igrači koji trenutno ne igraju — lete preko table. */
+.reacts { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+.react { position: absolute; left: var(--x, 50%); bottom: -80px; display: grid; justify-items: center; font-size: 64px; line-height: 1; animation: react-fly 2.8s cubic-bezier(.2, .7, .3, 1) forwards; }
+.react small { font: 800 14px/1 var(--font, system-ui); background: #111118; color: #fff; border-radius: 6px; padding: 3px 7px; margin-top: 4px; }
+@keyframes react-fly {
+  0% { transform: translateY(0) scale(.4) rotate(-10deg); opacity: 0; }
+  15% { opacity: 1; transform: translateY(-25vh) scale(1.1) rotate(6deg); }
+  80% { opacity: 1; }
+  100% { transform: translateY(-85vh) scale(1) rotate(-6deg); opacity: 0; }
+}
+body.board-body .react { font-size: 48px; }
+.react-bar { display: grid; gap: 6px; justify-items: center; margin-top: 18px; }
+.react-bar > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.react-btn { font-size: 30px; line-height: 1; width: 54px; height: 54px; border-radius: 14px; border: 3px solid #111118; background: #fff; box-shadow: 3px 3px 0 #111118; cursor: pointer; touch-action: manipulation; }
+.react-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #111118; }
+.react-btn.sent { animation: react-sent .35s ease-out; }
+@keyframes react-sent { 50% { transform: scale(1.25) rotate(-8deg); } }
+
+/* Znak za reakciju (SAD!, PUC!, SEDI!) na TV-u kasni ~0,7 s: telefon, koji meri vreme, mora da bude prvi. */
+body.host:not(.board-body) .tv-late { animation: tv-late 0s .7s backwards; }
+@keyframes tv-late { from, to { visibility: hidden; } }
+
+/* Otkrivanje rezultata red po red, od poslednjeg ka pobedniku (lista sa klasom .reveal). */
+.results.reveal > li { animation: reveal-row .5s cubic-bezier(.2, 1.5, .4, 1) backwards; animation-delay: calc(250ms + (var(--n, 1) - var(--i, 0) - 1) * 380ms); }
+.results.reveal > li:first-child { animation-name: reveal-win; animation-duration: .7s; }
+@keyframes reveal-row { from { opacity: 0; transform: translateX(-60px) rotate(-2deg); } }
+@keyframes reveal-win { 0% { opacity: 0; transform: scale(1.6) rotate(-4deg); } 60% { opacity: 1; transform: scale(.95); } }
+/* Mnogo igrača: na TV-u u dve kolone, da sve stane na ekran. */
+body.host .results.many, body.board-body .results.many { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; width: min(1180px, 100%); }
+body.host .results.many > li, body.board-body .results.many > li { margin-bottom: 8px; }
+
+/* Ulazak: zauzet lik */
+.avatar-pick.taken { opacity: .25; filter: grayscale(1); cursor: not-allowed; }
+
+/* Finale i preskočena igra */
+.finale-tag { display: inline-block; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 10px; padding: 2px 10px; font-weight: 900; transform: rotate(-2deg); margin: 0 8px 0 0; }
+.ready-bar .finale-tag { margin: 0 auto 8px; }
+.final.resume { display: grid; justify-items: center; gap: 14px; text-align: center; }
+.share-card-btn { margin: 4px auto 10px; }
+
+/* TV sa kauča: na velikom ekranu (1080p i više) sitan tekst raste, da se čita sa 3 metra. */
+@media (min-width: 1600px) and (min-height: 900px) {
+  body.host:not(.board-body) .player-chip, body.host:not(.board-body) .ready-chips, body.host:not(.board-body) .skip-tv { zoom: 1.3; }
+  body.host:not(.board-body) .round-label { zoom: 1.45; }
+  body.host:not(.board-body) .muted, body.host:not(.board-body) .hint, body.host:not(.board-body) .local-note { font-size: max(1em, 24px); }
+  body.host:not(.board-body) .ready-strip { zoom: 1.25; }
+  body.host:not(.board-body) .results:not(.many) { zoom: 1.2; }
+  body.host:not(.board-body) .rest, body.host:not(.board-body) .totals { zoom: 1.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .react { animation-duration: .01s; }
+  .results.reveal > li { animation: none; }
+}

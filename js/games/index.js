@@ -31,4 +31,20 @@ import * as potato from './potato.js';
 export const GAMES = { reflex, bomb, chicken, clock, duel, statue, rope, sabotage, words, liar, sheep, draw, closest, who, imposter, memory, maze, stopper, rps, mole, straws, penalty, chairs, squirt, fizz, rodeo, fishing, potato };
 export const GAME_ORDER = ['reflex', 'bomb', 'chicken', 'clock', 'duel', 'statue', 'rope', 'sabotage', 'words', 'liar', 'sheep', 'draw', 'closest', 'who', 'imposter', 'memory', 'maze', 'stopper', 'rps', 'mole', 'straws', 'penalty', 'chairs', 'squirt', 'fizz', 'rodeo', 'fishing', 'potato'];
 
+// Vrsta igre — žurka smenjuje vrste (da ne padnu tri igre kucanja zaredom).
+//   p = pokret (senzori) · b = brzina i pamćenje · r = rizik i blef · d = društvo i reči
+export const KIND = {
+  duel: 'p', statue: 'p', maze: 'p', fizz: 'p', rodeo: 'p', fishing: 'p', potato: 'p',
+  reflex: 'b', clock: 'b', rope: 'b', memory: 'b', stopper: 'b', mole: 'b', chairs: 'b',
+  bomb: 'r', chicken: 'r', rps: 'r', straws: 'r', penalty: 'r', squirt: 'r',
+  sabotage: 'd', words: 'd', liar: 'd', sheep: 'd', draw: 'd', closest: 'd', who: 'd', imposter: 'd',
+};
+
+// Okvirno trajanje igre u minutima sa 4 igrača (za „Žurka 20 min“).
+export const MINUTES = {
+  reflex: 0.9, bomb: 1.3, chicken: 0.8, clock: 1.7, duel: 0.9, statue: 2, rope: 1.6, sabotage: 3.3, words: 2.4, liar: 4.5,
+  sheep: 2.5, draw: 4.2, closest: 2.5, who: 1.8, imposter: 4, memory: 1.9, maze: 1.3, stopper: 0.9, rps: 0.8, mole: 1,
+  straws: 0.9, penalty: 1.6, chairs: 1, squirt: 0.9, fizz: 0.8, rodeo: 1.4, fishing: 1.1, potato: 0.8,
+};
+
 export const metaOf = (id) => GAMES[id]?.meta ?? { id, name: id, emoji: '🎲', rules: '' };

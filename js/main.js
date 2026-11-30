@@ -1,4 +1,4 @@
-import { startHost } from './host.js';
+import { SAVE_MAX_AGE, startHost } from './host.js';
 import { startPlayer } from './player.js';
 import { enableTapFx, esc, makeCode } from './ui.js';
 import { freeRoomCode } from './net.js';
@@ -55,13 +55,17 @@ async function boot() {
   if (params.has('host') || params.has('online')) {
     app.innerHTML = `<section class="home-card"><h1 class="logo">Ludnica<span>!</span></h1><p class="tagline">${L('Pravim sobu…', 'Creating a room…')}</p></section>`;
     document.body.className = 'home';
-    const code = await freeRoomCode(makeCode);
-    if (params.has('host')) {
-      startHost(app, { speed, only, autoready, order, code });
+    const online = !params.has('host');
+    const restore = savedRoom(online);
+    // „fresh“ (nova soba sa početne) važi samo jednom — osvežavanje posle toga treba da vrati istu sobu.
+    if (params.has('fresh')) { params.delete('fresh'); history.replaceState(null, '', `?${params.toString().replace(/=(?=&|$)/g, '')}`); }
+    const code = restore?.code ?? await freeRoomCode(makeCode);
+    if (!online) {
+      startHost(app, { speed, only, autoready, order, code, restore });
     } else {
       // Online soba bez TV-a: glavni ekran radi nevidljivo na ovom telefonu,
       // a ovaj telefon je ujedno i prvi igrač.
-      startHost(document.createElement('div'), { speed, online: true, only, autoready, order, code });
+      startHost(document.createElement('div'), { speed, online: true, only, autoready, order, code, restore });
       startPlayer(app, code, { creator: true });
     }
   } else if (params.get('room')) {
@@ -69,6 +73,20 @@ async function boot() {
   } else {
     renderHome(params.has('join') ? 'join' : 'start');
   }
+}
+
+// Osvežena stranica glavnog ekrana (ili iPhone koji je izbacio karticu iz memorije) nastavlja istu sobu.
+// Samo pri osvežavanju / povratku, ili ako je soba sačuvana pre manje od 2 minuta.
+function savedRoom(online) {
+  if (params.has('fresh')) return null;
+  try {
+    const saved = JSON.parse(localStorage.getItem(`ludnica:host:${online ? 'online' : 'tv'}`) ?? 'null');
+    if (!saved?.code || !/^[A-Z]{4}$/.test(saved.code)) return null;
+    const age = Date.now() - (saved.savedAt ?? 0);
+    const nav = performance.getEntriesByType?.('navigation')?.[0]?.type;
+    if (age < 2 * 60 * 1000 || ((nav === 'reload' || nav === 'back_forward') && age < SAVE_MAX_AGE)) return saved;
+  } catch { /* nema sačuvane sobe */ }
+  return null;
 }
 
 // Početna: dva velika dugmeta — „Nova igra“ i „Pridruži se“.
@@ -93,13 +111,13 @@ function renderHome(view = 'start', error = '') {
     new: `
       <p class="tagline">${L('Gde će biti tabla sa igrom?', 'Where will the game board be?')}</p>
       <div class="mode-cards">
-        <a class="mode-card ${touch ? '' : 'recommended'}" href="?host${flags}">
+        <a class="mode-card ${touch ? '' : 'recommended'}" href="?host&fresh${flags}">
           <span class="mode-emoji">📺</span>
           <b>${L('Na TV-u ili laptopu', 'On a TV or laptop')}</b>
           <span>${L('Svi ste zajedno. Ovaj ekran je tabla, a telefoni su kontroleri.', "You're all together. This screen is the board, phones are the controllers.")}</span>
           ${touch ? '' : `<span class="badge">${L('preporuka', 'recommended')}</span>`}
         </a>
-        <a class="mode-card ${touch ? 'recommended' : ''}" href="?online${flags}">
+        <a class="mode-card ${touch ? 'recommended' : ''}" href="?online&fresh${flags}">
           <span class="mode-emoji">📱</span>
           <b>${L('Samo telefoni', 'Phones only')}</b>
           <span>${L('Svako sa svog telefona — može i na daljinu, uz poziv.', 'Everyone on their own phone — even far apart, with voice chat.')}</span>

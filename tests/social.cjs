@@ -87,11 +87,15 @@ const scenarios = {
     return { 'Đorđe': 4 * 3, Mika: 4 * 1, 'Žika': 0 };
   },
 
-  async sheep({ host, bots }) {
+  // Đorđe i Mika napišu „isto“ (različit padež, ćirilica, greška u kucanju) → grupa; Žika prvo pošalje emoji (odbija se).
+  async sheep({ host, bots, errors }) {
+    const same = [['Pljeskavica', 'пљескавицу'], ['Pica', 'pica!'], ['Ćevapi', 'cevapii'], ['Burek', 'бурек']];
     for (let r = 1; r <= 4; r++) {
       await bots[0].page.waitForSelector('form[data-form=g-answer]', { timeout: 30000 });
-      await send(bots[0].page, 'g-answer', 'Pica');
-      await send(bots[1].page, 'g-answer', 'pica!');
+      await send(bots[2].page, 'g-answer', '🍕🍕');
+      await bots[2].page.waitForSelector('.error', { timeout: 5000 }).catch(() => errors.push(`runda ${r}: emoji nije odbijen`));
+      await send(bots[0].page, 'g-answer', same[r - 1][0]);
+      await send(bots[1].page, 'g-answer', same[r - 1][1]);
       await send(bots[2].page, 'g-answer', 'Sarma');
       await host.waitForSelector('.groups', { timeout: 20000 });
       if (SHOTS && r === 1) { await host.waitForTimeout(700); await host.screenshot({ path: `${SHOTS}/s-sheep.png` }); }
@@ -107,7 +111,8 @@ const scenarios = {
       const q = (await bots[0].page.locator('.talk-phone h2').innerText()).trim();
       const a = CLOSEST[q];
       await send(bots[0].page, 'g-num', a);
-      await send(bots[1].page, 'g-num', Math.round(a * 1.1) + 1);
+      // srpski zapis: tačka razdvaja hiljade („1.234“ = 1234)
+      await send(bots[1].page, 'g-num', String(Math.round(a * 1.1) + 1).replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
       await send(bots[2].page, 'g-num', a * 2 + 5);
       await host.waitForSelector('.answer-big', { timeout: 20000 });
       if (SHOTS && r === 1) { await host.waitForTimeout(700); await host.screenshot({ path: `${SHOTS}/s-closest.png` }); }
@@ -175,11 +180,13 @@ const scenarios = {
     const expected = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
     await host.evaluate(() => {
       window.__mem = {};
-      setInterval(() => {
+      // MutationObserver (a ne tajmer): tabla u pozadinskoj kartici ne sme da propusti nijedan simbol.
+      const grab = () => {
         const on = document.querySelector('.mem-flash .sym.on');
         const r = document.querySelector('.round-label')?.textContent.match(/(\d+)\//)?.[1];
         if (on && r) (window.__mem[r] ??= [])[Number(on.dataset.i)] = on.textContent.trim();
-      }, 15);
+      };
+      new MutationObserver(grab).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
     });
     const lcs = (a, b) => { const t = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0)); for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]); return t[0][0]; };
     for (let r = 1; r <= 5; r++) {

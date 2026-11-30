@@ -102,7 +102,6 @@ const QUESTIONS_SR = [
   ['Koliko puta je Britni Galivan presavila jedan list papira napola (svetski rekord)?', 12],
   ['Koliko puta je čuvara parka Roja Salivana udario grom (i preživeo)?', 7],
   ['Koliko izlazaka Sunca vide astronauti na Međunarodnoj svemirskoj stanici za 24 sata?', 16],
-  ['Koliko loptica za golf je Alan Šepard udario na Mesecu?', 2],
   ['Koliko tona boje se potroši svaki put kad se farba Ajfelov toranj?', 60],
   ['Koliko zakivaka drži Ajfelov toranj, otprilike?', 2500000],
   ['Na koliko načina može da se spoji šest običnih Lego kockica 2×4?', 915103765],
@@ -128,7 +127,6 @@ const QUESTIONS_SR = [
   ['Koliko kilometara na čas leti Međunarodna svemirska stanica, otprilike?', 28000],
   ['Koliko litara vode ima olimpijski bazen, otprilike?', 2500000],
   ['Koliko jezera ima Finska, otprilike?', 188000],
-  ['Koliko godina bi brojao do milijardu, jedan broj u sekundi (zaokruženo)?', 32],
   ['Koliko nula ima gugol?', 100],
   // --- ostala pitanja ---
   ['Koliko kostiju ima odrastao čovek?', 206],
@@ -195,7 +193,6 @@ const QUESTIONS_SR = [
   ['Koliko grama ima jedna funta?', 454],
   ['Koliko mililitara ima jedan američki galon?', 3785],
   // --- istorija ---
-  ['Koliko minuta je trajao najkraći rat u istoriji (Anglo-zanzibarski)?', 38],
   ['Koliko godina je vladala kraljica Elizabeta II?', 70],
   ['Koliko godina je imala kraljica Elizabeta II kad je umrla?', 96],
   // --- tehnologija ---
@@ -240,7 +237,6 @@ const QUESTIONS_SR = [
   ['Koliko Oskara je osvojio film Titanik?', 11],
   ['Koliko slova ima srpska azbuka?', 30],
   // --- životinje ---
-  ['Koliko srca ima hobotnica?', 3],
   ['Koliko meseci traje trudnoća slonice, otprilike?', 22],
   ['Kolika je najveća brzina geparda u km/h, otprilike?', 110],
   // --- još geografije ---
@@ -260,7 +256,6 @@ const QUESTIONS_SR = [
   ['Koliko pari rebara ima čovek?', 12],
   ['Koliko procenata ljudskog tela čini voda, otprilike?', 60],
   ['Koliko puta dnevno otkuca srce, otprilike?', 100000],
-  ['Koliko očiju ima pčela?', 5],
   ['Koliko sati dnevno spava koala, otprilike?', 20],
   ['Koliko km/h postiže sivi soko u obrušavanju, otprilike?', 320],
   // --- svemir ---
@@ -362,7 +357,6 @@ const QUESTIONS_EN = [
   ["Britney Gallivan set a record by folding a single sheet of paper in half how many times?", 12],
   ["How many times was park ranger Roy Sullivan struck by lightning (and survived)?", 7],
   ["How many own goals did a Madagascan team score in protest in a single 2002 league match?", 149],
-  ["How many golf balls did Alan Shepard hit on the Moon?", 2],
   ["Roughly how many minutes did Armstrong and Aldrin spend walking on the Moon?", 151],
   // Space, the silly side
   ["How many sunrises do astronauts on the ISS see every 24 hours?", 16],
@@ -477,7 +471,6 @@ const QUESTIONS_EN = [
   ["How many metres are in a mile (rounded)?", 1609],
   ["How many grams are in a pound (rounded)?", 454],
   ["How many millilitres are in a US gallon (rounded)?", 3785],
-  ["About how many minutes did the shortest war in history (Anglo-Zanzibar War) last?", 38],
   ["How many years did Queen Elizabeth II reign?", 70],
   ["How old was Queen Elizabeth II when she died?", 96],
   ["In what year was Google founded?", 1998],
@@ -510,7 +503,6 @@ const QUESTIONS_EN = [
   ["How many episodes of Friends are there?", 236],
   ["How many minutes long is the film Titanic (1997)?", 194],
   ["How many Oscars did the film Titanic win?", 11],
-  ["How many hearts does an octopus have?", 3],
   ["Roughly how many months does an elephant pregnancy last?", 22],
   ["Roughly what top speed can a cheetah reach, in km/h?", 110],
   ["How many time zones does Russia have?", 11],
@@ -523,7 +515,6 @@ const QUESTIONS_EN = [
   ["How many pairs of ribs does a human have?", 12],
   ["Roughly what percentage of the human body is water?", 60],
   ["Roughly how many times does a human heart beat in a day?", 100000],
-  ["How many eyes does a honeybee have?", 5],
   ["Roughly how many hours a day does a koala sleep?", 20],
   ["Roughly how fast can a peregrine falcon dive, in km/h?", 320],
   ["Roughly at what temperature in °C does water boil on the summit of Everest?", 70],
@@ -594,7 +585,10 @@ const QUESTIONS_EN = [
   ["How many digits are in a standard Visa or Mastercard card number?", 16],
 ];
 
-const fmt = (n) => fmtNum(n);
+const fmtAll = (n) => fmtNum(n);
+// Godine se pišu bez razdvajanja hiljada („1998“, a ne „1.998“).
+const isYear = (q = '') => /^In what year|^Koje godine|^U kojoj godini/i.test(q);
+const fmtIn = (g) => (isYear(g?.question) ? (n) => String(n) : fmtAll);
 
 // Broj iz onoga što je neko otkucao. Srpski: „1.500“ = 1500, „1.5“ i „1,5“ = 1,5.
 // Engleski: „1,500“ = 1500, „1.5“ i „1,5“ = 1,5. Tačka/zarez pa tačno 3 cifre = hiljade (u jeziku gde je to običaj).
@@ -706,19 +700,24 @@ function lineOf(values) {
   return { pos: (v) => 4 + ((v - lo) / (hi - lo)) * 92, lo, hi };
 }
 
-// Oznake koje su preblizu idu u drugi red (do 3 reda), da se avatari ne preklope.
+// Oznake koje su preblizu idu jedna iznad druge (kao stubić od avatara), da se ne preklope.
+// Svaka oznaka zauzima avatar + broj pored njega (≈13% širine); blizu desne ivice broj ide levo.
+const MARK_W = 13;
+const flipped = (x) => x > 85;
 function rowsFor(marks) {
-  const last = [-99, -99, -99];
+  const right = [];
   return marks.map((m) => {
-    let row = last.findIndex((x) => m.x - x >= 8);
-    if (row < 0) row = last.indexOf(Math.min(...last));
-    last[row] = m.x;
+    const [a, b] = flipped(m.x) ? [m.x - MARK_W, m.x + 2] : [m.x - 2, m.x + MARK_W];
+    let row = right.findIndex((r) => r <= a);
+    if (row < 0) row = right.length < 6 ? right.length : right.indexOf(Math.min(...right));
+    right[row] = b;
     return row;
   });
 }
 
 export function renderHost(ctx) {
   const g = ctx.state.game;
+  const fmt = fmtIn(g);
   const players = ctx.state.players;
   if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · samo brojevi · nema guglanja 😄`, `${g.rounds} questions · numbers only · no googling 😄`));
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
@@ -733,16 +732,16 @@ export function renderHost(ctx) {
   }
   const n = g.result.length;
   const line = lineOf([g.answer, ...g.result.map((r) => r.v)]);
-  const marks = g.result.map((r, i) => ({ r, i, x: line.pos(r.v) })).sort((a, b) => a.x - b.x);
+  const marks = g.result.map((r) => ({ r, x: line.pos(r.v) })).sort((a, b) => a.x - b.x);
   const rowOf = rowsFor(marks);
+  const rows = Math.max(1, ...rowOf.map((x) => x + 1));
   return `
     <section class="talk-live closest-reveal">${label}${q}
       <div class="answer-big">${L('Tačno', 'Answer')}: <b>${fmt(g.answer)}</b></div>
-      <div class="timeline num-line">
+      <div class="timeline num-line" style="--rows:${rows}">
         <div class="axis"></div>
         <div class="target-line" style="left:${line.pos(g.answer)}%"><span>🎯</span></div>
-        ${marks.map((m, k) => `<div class="mark ${m.r.place === 1 ? 'best' : ''}" style="left:${m.x}%; --row:${rowOf[k]}"><span class="avatar">${P(players, m.r.id)?.avatar ?? ''}</span><span class="t">${fmt(m.r.v)}</span></div>`).join('')}
-        ${line.hi !== line.lo ? `<span class="edge left">${fmt(line.lo)}</span><span class="edge right">${fmt(line.hi)}${line.log ? ' <small>(log)</small>' : ''}</span>` : ''}
+        ${marks.map((m, k) => `<div class="mark ${m.r.place === 1 ? 'best' : ''} ${flipped(m.x) ? 'flip' : ''}" style="left:${m.x}%; --row:${rowOf[k]}"><span class="avatar">${P(players, m.r.id)?.avatar ?? ''}</span><span class="t">${fmt(m.r.v)}</span></div>`).join('')}
       </div>
       ${n ? '' : `<p class="rules">${L('Niko nije poslao procenu 🦗', 'Nobody sent a guess 🦗')}</p>`}
       <ol ${resultsAttrs(n)}>${g.result.map((r, i) => `
@@ -757,6 +756,7 @@ export function renderHost(ctx) {
 
 export function renderPlayer(pc) {
   const g = pc.state.game;
+  const fmt = fmtIn(g);
   const { local, id } = pc;
   if (g.step === 'intro') return introPhone(meta, L('Kucaš samo broj. Ne mora tačno — samo bliže od ostalih!', 'Just type a number. It doesn’t have to be exact — just closer than everyone else!'));
   const key = `${g.nonce}:${g.round}`;

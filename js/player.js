@@ -265,7 +265,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
         document.body.className = `player in-game ${state.online ? 'online' : ''}`;
         return undefined;
       }
-      return show(html + readyBar() + phoneCount() + skipButton(), 'in-game');
+      // Igre koje se igraju pričanjem (Uljez): u online sobi dugmad za glas ostaju i tokom igre.
+      const talk = state.online && GAMES[state.gameId]?.meta?.voice && !(state.gate && !state.gate.open) ? `<div class="game-voice">${voiceBar(true)}</div>` : '';
+      return show(html + readyBar() + phoneCount() + talk + skipButton(), 'in-game');
     }
     return show(renderFinal(me));
   }

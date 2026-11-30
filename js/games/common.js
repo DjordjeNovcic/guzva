@@ -27,10 +27,18 @@ export function stopTimer(g) {
   g.left = null;
 }
 
+// Na TV-u (i na tabli u online sobi) ekran se ne crta iznova nego „morfuje“: isti element ostaje,
+// pa traka mora da ima STALAN izgled za jedno odbrojavanje (promena animation-delay bi je ubrzala),
+// a novo odbrojavanje dobija nov element (data-key), da krene ispočetka.
+const hostBars = new Map();
 export function timerHost(g) {
   if (!g.until) return '';
-  const left = Math.max(0, g.until - performance.now());
-  return bar(g.total, left);
+  const key = `${g.nonce ?? ''}:${Math.round(g.until)}`;
+  if (!hostBars.has(key)) {
+    if (hostBars.size > 50) hostBars.clear();
+    hostBars.set(key, bar(g.total, Math.max(0, g.until - performance.now()), key));
+  }
+  return hostBars.get(key);
 }
 
 export function timerPhone(g, local) {
@@ -40,8 +48,8 @@ export function timerPhone(g, local) {
   return bar(g.total, Math.max(0, g.left - (performance.now() - local.timerAt)));
 }
 
-function bar(total, left) {
-  return `<div class="word-timer"><div style="animation-duration:${total}ms; animation-delay:${-(total - left)}ms"></div></div>`;
+function bar(total, left, key = '') {
+  return `<div class="word-timer"${key ? ` data-key="t${esc(key)}"` : ''}><div style="animation-duration:${total}ms; animation-delay:${-Math.round(total - left)}ms"></div></div>`;
 }
 
 // Polje za kucanje: vrednost se čuva u local.draft, pa preživi osvežavanje ekrana.

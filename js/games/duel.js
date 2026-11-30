@@ -128,7 +128,7 @@ function skip(ctx) {
   g.sensorCount = shooters(ctx, g).length;
   ctx.sound('out');
   ctx.broadcast();
-  ctx.after(SKIP_MS, () => ctx.finish());
+  ctx.after(SKIP_MS, () => (ctx.skip ? ctx.skip() : ctx.finish()));
 }
 
 function maybeStandoff(ctx, force = false) {

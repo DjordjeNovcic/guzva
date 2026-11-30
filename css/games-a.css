@@ -4,7 +4,8 @@
    Ispod je „mrak“, preko njega poslednji znak. Na pravom TV-u znak se pojavi 0,7 s kasnije
    (.tv-late iz style.css) i isto toliko kasnije nestane (.tv-gone), da telefon uvek bude prvi. */
 .sig-stack { display: grid; place-items: center; width: 100%; }
-.sig-stack > * { grid-area: 1 / 1; }
+.sig-stack > * { grid-area: 1 / 1; position: relative; }
+.sig-stack > .sig-layer { z-index: 1; }
 .sig-layer, .sig-layer > .tv-late { display: grid; place-items: center; width: 100%; }
 body.host:not(.board-body) .tv-gone { animation: tv-gone 0s .7s forwards; }
 body.board-body .tv-gone, body:not(.host) .tv-gone { visibility: hidden; }
@@ -13,7 +14,7 @@ body.board-body .tv-gone, body:not(.host) .tv-gone { visibility: hidden; }
 body.host:not(.board-body) .tv-late > .signal, body.host:not(.board-body) .tv-late > .duel-signal { animation-delay: .7s; }
 
 /* ---------- ⚡ Refleks ---------- */
-.reflex-result .shame { margin: 4px 0 12px; font-size: clamp(22px, 2.6vw, 34px); font-weight: 800; animation: shame-in .5s var(--spring, ease-out) backwards; animation-delay: calc(250ms + var(--n, 1) * 380ms); }
+.reflex-result .shame { margin: 4px 0 12px; font-size: clamp(22px, calc(2.6 * var(--vw1, 1vw)), 34px); font-weight: 800; animation: shame-in .5s var(--spring, ease-out) backwards; animation-delay: calc(250ms + var(--n, 1) * 380ms); }
 .reflex-result .shame p { margin: 4px 0; }
 .reflex-result .fake-word { display: inline-block; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 10px; padding: 0 10px; transform: rotate(-3deg); }
 @keyframes shame-in { from { opacity: 0; transform: scale(1.4) rotate(-3deg); } }
@@ -21,7 +22,7 @@ body.host:not(.board-body) .tv-late > .signal, body.host:not(.board-body) .tv-la
 /* ---------- 🐔 Kukavica ---------- */
 /* Balon raste sam (CSS od početka runde) — radi i na tabli online sobe. */
 .chick-balloon {
-  font-size: clamp(80px, calc(10 * var(--vw1, 1vw)), 110px); line-height: 1; transform-origin: 50% 92%;
+  font-size: clamp(80px, calc(10 * var(--vw1, calc(1 * var(--vw1, 1vw)))), 110px); line-height: 1; transform-origin: 50% 92%;
   animation: chick-grow var(--grow-ms, 21000ms) linear forwards;
 }
 @keyframes chick-grow {
@@ -81,15 +82,16 @@ body.host:not(.board-body) .tv-late > .signal, body.host:not(.board-body) .tv-la
   position: fixed; left: 50%; top: 46%; z-index: 30; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 18px 40px; border: 5px solid #111118; border-radius: 26px; background: #00c2ff; color: #111118;
-  box-shadow: 10px 10px 0 #111118; font-size: clamp(26px, 3.4vw, 46px); font-weight: 900; text-align: center;
+  box-shadow: 10px 10px 0 #111118; font-size: clamp(26px, calc(3.4 * var(--vw1, 1vw)), 46px); font-weight: 900; text-align: center;
   animation: splash-in 2.2s cubic-bezier(.2, 1.4, .4, 1) forwards;
 }
 .statue-splash .drops { font-size: 1.9em; line-height: 1; animation: splash-drops .5s ease-out 2; }
 .statue-splash b { font-size: 1.15em; }
 @keyframes splash-in {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-12deg); }
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-12deg); visibility: visible; }
   14% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(3deg); }
-  22%, 78% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-2deg); }
+  22%, 78% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-2deg); visibility: visible; }
+  99% { visibility: visible; }
   100% { opacity: 0; transform: translate(-50%, -80%) scale(.85) rotate(-2deg); visibility: hidden; }
 }
 @keyframes splash-drops { 50% { transform: translateY(8px) rotate(10deg) scale(1.15); } }
@@ -110,8 +112,15 @@ body.host:not(.board-body) .tv-late > .signal, body.host:not(.board-body) .tv-la
 .rope-count {
   position: absolute; left: 50%; top: 50%; z-index: 2; transform: translate(-50%, -50%);
   font-size: 110px; font-weight: 900; color: #ffe600; -webkit-text-stroke: 4px #111118; text-shadow: 6px 6px 0 #111118;
-  animation: rope-count .9s cubic-bezier(.2, 1.5, .4, 1) both; pointer-events: none;
+  animation: rope-count .95s ease-out both; pointer-events: none;
 }
-@keyframes rope-count { 0% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; } 25% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { transform: translate(-50%, -50%) scale(.8); opacity: .25; } }
+@keyframes rope-count {
+  0% { transform: translate(-50%, -50%) scale(2.2) rotate(-8deg); opacity: 0; }
+  15% { transform: translate(-50%, -50%) scale(.92) rotate(3deg); opacity: 1; }
+  25%, 75% { transform: translate(-50%, -50%) scale(1) rotate(-2deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(.85) rotate(-2deg); opacity: 0; }
+}
+.rope-live { position: relative; }
+.rope-count.tv { top: 42%; font-size: clamp(140px, calc(16 * var(--vw1, 1vw)), 260px); -webkit-text-stroke: 6px #111118; text-shadow: 10px 10px 0 #111118; z-index: 5; }
 .rope-count.phone { position: fixed; top: 38%; font-size: 120px; animation-delay: var(--since, 0ms); z-index: 5; }
 .rope-phone .word-timer { width: 90%; }

@@ -216,7 +216,7 @@ export function renderHost(ctx) {
 
   // Traka vremena: kreće kad se pojavi (početak vučenja), ne računa se iznova pri osvežavanju.
   const timer = g.step === 'pull' ? `<div class="word-timer rope-timer" data-key="t${g.round}"><div style="animation-duration:${PULL_MS}ms"></div></div>` : '';
-  const count = g.step === 'pull' && g.count ? `<div class="rope-count" data-key="c${g.count}">${g.count}</div>` : '';
+  const count = g.step === 'pull' && g.count ? `<div class="rope-count tv" data-key="c${g.count}">${g.count}</div>` : '';
   return `
     <section class="rope-live">
       ${label}
@@ -227,8 +227,8 @@ export function renderHost(ctx) {
         <div class="rope"></div>
         <div class="knot" style="left:${knot}%"><span>🎀</span></div>
         <div class="center-mark"></div>
-        ${count}
       </div>
+      ${count}
       <div class="rope-teams">${teamColumn(ctx, g, 'red')}${teamColumn(ctx, g, 'blue')}</div>
       ${g.step === 'result' && g.result.mvp ? `<p class="muted">💪 ${L('Najjače ruke', 'Strongest arms')}: ${ctx.player(g.result.mvp)?.avatar ?? ''} ${esc(ctx.player(g.result.mvp)?.name ?? '')} (+${MVP})</p>` : ''}
     </section>`;

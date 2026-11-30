@@ -42,8 +42,8 @@ export const KIND = {
 
 // Okvirno trajanje igre u minutima sa 4 igrača (za „Žurka 20 min“).
 export const MINUTES = {
-  reflex: 0.9, bomb: 1.3, chicken: 0.8, clock: 1.7, duel: 0.9, statue: 2, rope: 1.6, sabotage: 3.3, words: 2.4, liar: 4.5,
-  sheep: 2.5, draw: 4.2, closest: 2.5, who: 1.8, imposter: 4, memory: 1.9, maze: 1.3, stopper: 0.9, rps: 0.8, mole: 1,
+  reflex: 0.9, bomb: 1.3, chicken: 0.8, clock: 1.7, duel: 0.9, statue: 2, rope: 1.6, sabotage: 3.3, words: 2, liar: 4.5,
+  sheep: 2.5, draw: 4.2, closest: 2.5, who: 1.8, imposter: 3, memory: 1.9, maze: 1.3, stopper: 0.9, rps: 0.8, mole: 1,
   straws: 0.9, penalty: 1.6, chairs: 1, squirt: 0.9, fizz: 0.8, rodeo: 1.4, fishing: 1.1, potato: 0.8,
 };
 

@@ -13,7 +13,7 @@
 /* Moći / „nisi saboter“: iskoče preko ekrana posle dugog pritiska. */
 .sab-panel {
   position: fixed; inset: 16px; margin: auto; z-index: 30;
-  width: min(380px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); overflow: auto;
+  width: min(380px, calc(calc(100 * var(--vw1, 1vw)) - 32px)); height: fit-content; max-height: calc(calc(100 * var(--dvh1, 1dvh)) - 32px); overflow: auto;
   display: grid; justify-items: center; gap: 8px; padding: 16px;
   --text: #111118; --muted: #50556b; color: #111118;
   background: #fff; border: 4px solid var(--edge, #111); border-radius: 22px; box-shadow: 6px 6px 0 var(--drop, #0008);
@@ -60,7 +60,7 @@
 .draw-note.close { color: #ffe600; font-size: 20px; animation: soft-pop .5s var(--ft, 0ms) backwards; }
 
 /* ---------- 🕵️‍♂️ Uljez ---------- */
-.imp-reveal .sab-unmask, .sab-reveal .sab-unmask { font-size: clamp(40px, calc(5.5 * var(--vw1, 1vw)), 72px); }
+.imp-reveal .sab-unmask, .sab-reveal .sab-unmask { font-size: clamp(40px, calc(5.5 * var(--vw1, calc(1 * var(--vw1, 1vw)))), 72px); }
 /* Kompaktni redovi da i 6 igrača stane na 720p uz otkrivenog. */
 .sab-reveal .result-row, .imp-reveal .result-row { padding: 6px 14px; margin-bottom: 6px; font-size: 19px; }
 .sab-reveal .result-row .avatar, .imp-reveal .result-row .avatar { font-size: 28px; }

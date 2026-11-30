@@ -40,6 +40,8 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     broadcast,
     sound,
     finish,
+    // Igra sama odustaje (npr. nema dovoljno telefona sa senzorima): kao ⏭ — bez bodova, piše „preskočeno“.
+    skip: () => skipGame(),
     sendTo: (id, type, payload) => net.send(type, payload, id),
     after(ms, fn) {
       // Dok svi ne stisnu „Spreman“, igra ne kreće: tajmeri sa uvodnog ekrana čekaju.
@@ -424,7 +426,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       }
       // Da li telefon ima senzor pokreta (igre sa pokretom preskaču one bez njega).
       case 'sensor':
-        if (player) player.sensor = payload.ok ? 'ok' : 'none';
+        if (player && typeof payload.ok === 'boolean') player.sensor = payload.ok ? 'ok' : 'none';
         return;
       case 'penalty': {
         const text = String(payload.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);

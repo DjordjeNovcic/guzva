@@ -66,11 +66,8 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
           busy = true;
           if (bot.earlyOnce) {
             bot.earlyOnce = false;
-            await p.waitForTimeout(300);
             await tilt(p, -35); // mali trzaj zglobom (−80° → −35°) se NE računa kao pucanj
-            await p.waitForTimeout(200);
-            await tilt(p, -80);
-            await p.waitForTimeout(100);
+            await p.waitForTimeout(60);
             await tilt(p, 0); // trgne se pre PUC!
           } else {
             // Precizno: u stranici čekamo PUC! pa posle `delay` ms podižemo telefon.

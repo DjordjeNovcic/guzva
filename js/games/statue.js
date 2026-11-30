@@ -94,7 +94,7 @@ function nextRound(ctx) {
     g.sensorCount = withSensor(ctx).length;
     ctx.sound('out');
     ctx.broadcast();
-    ctx.after(SKIP_MS, () => ctx.finish());
+    ctx.after(SKIP_MS, () => (ctx.skip ? ctx.skip() : ctx.finish()));
     return undefined;
   }
   g.round += 1;

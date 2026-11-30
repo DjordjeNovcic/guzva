@@ -2008,3 +2008,8 @@ body.host:not(.board-body) .stage, body.host:not(.board-body) .ready-strip, body
   .react { animation-duration: .01s; }
   .results.reveal > li { animation: none; }
 }
+
+/* Uljez i druge igre koje se igraju pričanjem: glas i tokom igre (online). */
+.game-voice { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 20; }
+.game-voice .voice-bar { margin: 0; }
+#app:has(.game-voice) .tap-zone { padding-bottom: 96px; }

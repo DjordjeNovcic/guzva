@@ -78,7 +78,7 @@ function nextRound(ctx) {
   const pair = g._pairs[(g.round - 1) % g._pairs.length];
   const [word, fake] = Math.random() < 0.5 ? pair : [...pair].reverse();
   Object.assign(g, { _imp: g.ids[Math.floor(Math.random() * g.ids.length)], _word: word, _fake: fake });
-  Object.assign(g, { step: 'talk', turn: 0, votes: {}, result: null, guess: null, imposter: null });
+  Object.assign(g, { step: 'talk', turn: 0, votes: {}, voted: {}, _votes: {}, result: null, guess: null, imposter: null });
   g.turns = g.ids.length; // jedan krug: svako po jednu asocijaciju
   stopTimer(g);
   startTurn(ctx);
@@ -113,7 +113,7 @@ function nextTurn(ctx, round, turn) {
 
 const allVoted = (ctx) => {
   const g = ctx.state.game;
-  return g.ids.every((id) => id in g.votes || !here(ctx, id));
+  return g.ids.every((id) => id in g._votes || !here(ctx, id));
 };
 
 function startVote(ctx) {
@@ -138,8 +138,10 @@ export function onMessage(ctx, from, type, payload) {
   if (!g || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids?.includes(from)) return;
   if (type === 'need-word' && g.step !== 'intro') return ctx.sendTo(from, 'word', { nonce: g.nonce, round: g.round, word: from === g._imp ? g._fake : g._word });
   if (type === 'said' && g.step === 'talk' && g.ids[g.turn] === from) nextTurn(ctx, g.round, g.turn);
-  if (type === 'vote' && g.step === 'vote' && !(from in g.votes) && g.ids.includes(payload.on) && payload.on !== from) {
-    g.votes[from] = payload.on;
+  if (type === 'vote' && g.step === 'vote' && !(from in g._votes) && g.ids.includes(payload.on) && payload.on !== from) {
+    // Za koga je ko glasao — tajna do otkrivanja (javno je samo da je glasao).
+    g._votes[from] = payload.on;
+    g.voted[from] = true;
     if (allVoted(ctx)) tally(ctx, g.round);
     else ctx.broadcast();
   }
@@ -154,6 +156,7 @@ function tally(ctx, round) {
   if (g.round !== round || g.step !== 'vote') return;
   ctx.clearTimers();
   const counts = {};
+  g.votes = { ...g._votes };
   for (const on of Object.values(g.votes)) counts[on] = (counts[on] ?? 0) + 1;
   const top = Math.max(0, ...Object.values(counts));
   const caught = top > 0 && counts[g._imp] === top && Object.values(counts).filter((c) => c === top).length === 1;
@@ -229,7 +232,7 @@ export function renderHost(ctx) {
     return `
       <section class="talk-live">${label}
         <div class="huge">🗳️</div><h1>${L('Ko je uljez?', 'Who is the imposter?')}</h1>
-        <p class="rules">${L('Glasajte na telefonu', 'Vote on your phone')} · ${Object.keys(g.votes).length}/${g.ids.length}</p>
+        <p class="rules">${L('Glasajte na telefonu', 'Vote on your phone')} · ${Object.keys(g.voted ?? {}).length}/${g.ids.length}</p>
         ${tvTimer(g, `v${g.round}`)}
       </section>`;
   }
@@ -297,7 +300,7 @@ export function renderPlayer(pc) {
       </section>`;
   }
   if (g.step === 'vote') {
-    if (g.votes?.[id] || local.voted === key) return `<section class="tap-zone intro"><div class="huge">🗳️</div><h2>${L('Glasao/la si', 'You voted')}</h2>${timerPhone(g, local)}${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
+    if (g.voted?.[id] || local.voted === key) return `<section class="tap-zone intro"><div class="huge">🗳️</div><h2>${L('Glasao/la si', 'You voted')}</h2>${timerPhone(g, local)}${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
     return `
       <section class="tap-zone talk-phone">
         <h2>${L('Ko je uljez?', 'Who is the imposter?')}</h2>

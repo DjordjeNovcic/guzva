@@ -244,7 +244,10 @@ function shameLine(ctx, g) {
       ? L(`🙈 ${who} je tapnuo/la u mraku!`, `🙈 ${who} tapped in the dark!`)
       : L(`🙈 ${who} je pao/la na <span class="fake-word">${esc(r.out)}</span>`, `🙈 ${who} fell for <span class="fake-word">${esc(r.out)}</span>`);
   });
-  return `<div class="shame" style="--n:${g.result.length}">${lines.map((l) => `<p>${l}</p>`).join('')}</div>`;
+  // Sa mnogo igrača: najviše tri reda (lažnjaci pre „preranih“), ostali samo brojem.
+  const fakesFirst = lines.map((l, i) => ({ l, early: fell[i].out === 'prerano' })).sort((x, y) => x.early - y.early).map((x) => x.l);
+  const more = fakesFirst.length - 3;
+  return `<div class="shame" style="--n:${g.result.length}">${fakesFirst.slice(0, 3).map((l) => `<p>${l}</p>`).join('')}${more > 0 ? `<p class="muted">${L(`…i još ${more} 🙈`, `…and ${more} more 🙈`)}</p>` : ''}</div>`;
 }
 
 function renderScoreboard(state) {

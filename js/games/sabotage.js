@@ -76,7 +76,9 @@ export function start(ctx) {
     task: null,
     effects: {},
     alert: null,
-    votes: {},
+    votes: {}, // javno tek na otkrivanju
+    voted: {}, // ko je glasao (ne i za koga)
+    _votes: {},
     reveal: null,
     // Tajne (samo glavni ekran): ko je saboter po rundama, sabotaže, tačni odgovori.
     _order: [],
@@ -105,7 +107,7 @@ function nextRound(ctx) {
   const [prev1, prev2] = [g._order[g.round - 2], g._order[g.round - 3]];
   const candidates = prev1 && prev1 === prev2 && g.ids.length > 1 ? g.ids.filter((id) => id !== prev1) : g.ids;
   g._order[g.round - 1] = pick(candidates);
-  Object.assign(g, { _uses: 0, _lastUse: 0, _right: {}, _answered: {}, task: null, effects: {}, alert: null, votes: {}, reveal: null, step: 'secret' });
+  Object.assign(g, { _uses: 0, _lastUse: 0, _right: {}, _answered: {}, task: null, effects: {}, alert: null, votes: {}, voted: {}, _votes: {}, reveal: null, step: 'secret' });
   ctx.broadcast();
   for (const id of g.ids) sendRole(ctx, id);
   ctx.after(6000, () => nextTask(ctx, g.round, 1));
@@ -140,6 +142,8 @@ function startVote(ctx, round) {
   g.effects = {};
   g.alert = null;
   g.votes = {};
+  g.voted = {};
+  g._votes = {};
   ctx.sound('fake');
   ctx.broadcast();
   ctx.after(VOTE_MS, () => reveal(ctx, round));
@@ -154,7 +158,7 @@ function startVote(ctx, round) {
 
 const allVoted = (ctx) => {
   const g = ctx.state.game;
-  return g.ids.every((id) => id in g.votes || !ctx.player(id)?.connected);
+  return g.ids.every((id) => id in g._votes || !ctx.player(id)?.connected);
 };
 
 let effectSeq = 0;
@@ -197,8 +201,10 @@ export function onMessage(ctx, from, type, payload) {
     return ack(true);
   }
 
-  if (type === 'vote' && g.step === 'vote' && g.ids.includes(payload.on) && payload.on !== from && !(from in g.votes)) {
-    g.votes[from] = payload.on;
+  if (type === 'vote' && g.step === 'vote' && g.ids.includes(payload.on) && payload.on !== from && !(from in g._votes)) {
+    // Za koga je ko glasao — tajna do otkrivanja (javno je samo da je glasao).
+    g._votes[from] = payload.on;
+    g.voted[from] = true;
     ctx.broadcast();
     if (allVoted(ctx)) reveal(ctx, g.round);
   }
@@ -211,6 +217,7 @@ function reveal(ctx, round) {
   const sab = saboteur(g);
 
   const tally = {};
+  g.votes = { ...g._votes };
   for (const on of Object.values(g.votes)) tally[on] = (tally[on] ?? 0) + 1;
   const top = Math.max(0, ...Object.values(tally));
   const sabVotes = tally[sab] ?? 0;
@@ -286,14 +293,14 @@ export function renderHost(ctx) {
   }
 
   if (g.step === 'vote') {
-    const voted = Object.keys(g.votes).length;
+    const voted = Object.keys(g.voted ?? {}).length;
     return `
       <section class="sab-live">
         ${label}
         <div class="huge">🗳️</div>
         <h1>${L('Ko je saboter?', 'Who\'s the saboteur?')}</h1>
         <p class="rules">${L('Glasajte na telefonu · glasalo', 'Vote on your phones · voted')}: <b>${voted}/${g.ids.length}</b></p>
-        <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${id in g.votes ? 'cashed' : ''}"><span class="avatar">${P(id)?.avatar}</span><span class="name">${esc(P(id)?.name ?? '?')}</span><span>${id in g.votes ? '✅' : '🤔'}</span></li>`).join('')}</ul>
+        <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.voted?.[id] ? 'cashed' : ''}"><span class="avatar">${P(id)?.avatar}</span><span class="name">${esc(P(id)?.name ?? '?')}</span><span>${g.voted?.[id] ? '✅' : '🤔'}</span></li>`).join('')}</ul>
       </section>`;
   }
 
@@ -473,12 +480,12 @@ export function renderPlayer(pc) {
   }
 
   if (g.step === 'vote') {
-    const mine = g.votes?.[id] ?? local.voted;
-    if (mine) {
+    const mine = local.voted;
+    if (mine || g.voted?.[id]) {
       return `
         <section class="tap-zone intro">
           <div class="huge">${P(mine)?.avatar ?? '🗳️'}</div>
-          <h2>${L('Glas', 'Vote')}: ${esc(P(mine)?.name ?? '?')}</h2>
+          <h2>${mine ? `${L('Glas', 'Vote')}: ${esc(P(mine)?.name ?? '?')}` : L('Glasao/la si', 'You voted')}</h2>
           <p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>
           ${reactBar(L('Navijaj:', 'Cheer:'))}
         </section>`;

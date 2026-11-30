@@ -421,7 +421,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
         <div class="huge">🔄</div>
         <h2>${L('Žurka se nastavlja!', 'The party continues!')}</h2>
         <p>${L('Ekran koji vodi igru se osvežio. Bodovi za žurku su sačuvani.', 'The screen running the game reloaded. Party points are saved.')}</p>
-        ${isVip ? `<button class="btn primary big" data-action="resume">${L('Nastavi', 'Continue')} ▶</button>` : `<p class="muted">${L('👑 Prvi igrač nastavlja žurku…', '👑 The first player continues the party…')}</p>`}
+        ${isVip ? (state.players.filter((p) => p.connected).length < 2
+          ? `<button class="btn primary big" disabled>${L('Čekamo igrače…', 'Waiting for players…')}</button>`
+          : `<button class="btn primary big" data-action="resume">${L('Nastavi', 'Continue')} ▶</button>`)
+          : `<p class="muted">${L('👑 Prvi igrač nastavlja žurku…', '👑 The first player continues the party…')}</p>`}
+        <p class="muted small">${state.players.map((p) => `${p.avatar} ${p.connected ? '✅' : '⏳'}`).join(' ')}</p>
         ${state.online ? voiceBar() : ''}
       </section>`;
   }
@@ -587,7 +591,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   }
 
   async function share() {
-    const text = L(`Ludnica! Uđi u moju sobu ${code} 🎉`, `Ludnica! Join my room ${code} 🎉`);
+    const text = L(`🎉 Ludnica! Zovem te na žurku — soba ${code}. Otvori link, upiši ime i uđi (ništa se ne instalira):`, `🎉 Ludnica! Join my party — room ${code}. Open the link, type your name and you're in (nothing to install):`);
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Ludnica!', text, url: link });

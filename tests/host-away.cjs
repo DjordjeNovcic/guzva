@@ -1,5 +1,6 @@
 // Proba: telefon koji vodi online sobu izgubi vezu (poziv, zaključan ekran) pa se vrati.
 // Soba ne sme da propadne: ostali vide „Čekamo domaćina…“, a kad se veza vrati igra se nastavlja.
+// Zatvorena stranica domaćina: soba čeka (osvežavanje je preuzima), a gost posle ~25 s može da izađe.
 // Ide samo preko Firebase-a (emulator): node tests/host-away.cjs [http://localhost:4180]
 const { chromium } = require('playwright');
 
@@ -46,10 +47,13 @@ const FLAG = `&${process.env.LUDNICA_NET || 'emu'}`;
   console.log('igra krenula, igrača na tabli:', players);
   if (players !== 2) errors.push(`na tabli je ${players} igrača, a treba 2`);
 
-  // Kad domaćin stvarno zatvori stranicu, soba se zatvara.
+  // Domaćin zatvori stranicu. Osvežavanje i zatvaranje izgledaju isto, pa soba čeka (osvežena stranica
+  // je preuzima); gost vidi „Čekamo domaćina…“, a posle ~25 s i dugme za izlazak.
   await creator.close();
-  await mika.waitForSelector('text=Soba je zatvorena', { timeout: 15000 }).catch(() => errors.push('posle zatvaranja stranice soba nije zatvorena'));
+  await mika.waitForSelector('.host-away', { timeout: 15000 }).catch(() => errors.push('posle zatvaranja gost ne vidi „Čekamo domaćina…“'));
   console.log('domaćin zatvorio stranicu → gost:', (await mika.locator('h2').first().innerText()));
+  await mika.waitForSelector('.host-away a.btn', { timeout: 35000 }).catch(() => errors.push('posle dugog čekanja nema dugmeta za izlazak'));
+  console.log('posle čekanja gost može da izađe ✅');
 
   await browser.close();
   await guestCtx.browser().close();

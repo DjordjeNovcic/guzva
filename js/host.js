@@ -363,7 +363,9 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           state.players.push(player);
           sound('join');
         }
-        Object.assign(player, { name, avatar, connected: true });
+        // Usred žurke se ime i lik ne menjaju (povratak posle osvežavanja ne sme da preimenuje igrača).
+        if (state.phase === 'lobby') Object.assign(player, { name, avatar });
+        player.connected = true;
         return broadcast();
       }
       case 'ping':

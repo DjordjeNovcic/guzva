@@ -20,19 +20,21 @@ export const meta = {
 };
 
 const ROUNDS = 4;
-const LION_BONUS = 3;
+const LION_BONUS = 1;
 
 // Vrednost u zavisnosti od vremena igre (ms): sporo kreće, pa sve brže.
 // 10 s ≈ 4, 15 s ≈ 9, 20 s ≈ 19 (utegnuto — ranije je nosilo i preko 100)
 // Brzina rasta: veće = balon brže raste (i brže pukne). 10 s ≈ 10, 15 s ≈ 29.
 const RATE = 0.2;
-export const valueAt = (ms) => Math.max(0, Math.floor(1.6 * (Math.exp(RATE * ms / 1000) - 1)));
-const msFor = (value) => (Math.log(value / 1.6 + 1) / RATE) * 1000;
+// Koliko balon „nosi“: runda obično donese 1–6 poena (ranije i preko 20).
+const SCALE = 0.55;
+export const valueAt = (ms) => Math.max(0, Math.floor(SCALE * (Math.exp(RATE * ms / 1000) - 1)));
+const msFor = (value) => (Math.log(value / SCALE + 1) / RATE) * 1000;
 
 // Gde balon puca: ponekad baš rano, uglavnom 3–16, retko preko 25.
 function rollBust() {
-  if (Math.random() < 0.12) return 1 + Math.floor(Math.random() * 3);
-  return Math.min(36, 3 + Math.floor(-Math.log(1 - Math.random()) * 7));
+  if (Math.random() < 0.12) return 1;
+  return Math.min(12, 2 + Math.floor(-Math.log(1 - Math.random()) * 3));
 }
 
 // Tajne glavnog ekrana.
@@ -139,7 +141,7 @@ function startHostLoop(ctx) {
     paintBalloon(value);
     if (value >= secret.lastBlip + 1) {
       secret.lastBlip = value;
-      ctx.sound('blip', { freq: 300 + Math.min(value, 30) * 45 });
+      ctx.sound('blip', { freq: 300 + Math.min(value, 12) * 110 });
     }
     requestAnimationFrame(frame);
   };
@@ -147,7 +149,7 @@ function startHostLoop(ctx) {
 }
 
 function balloonStyle(value) {
-  const grow = Math.min(value, 30) / 30;
+  const grow = Math.min(value, 12) / 12;
   return `transform: scale(${1 + grow * 1.6}); filter: hue-rotate(${-grow * 40}deg) saturate(${1 + grow});`;
 }
 
@@ -157,7 +159,7 @@ function paintBalloon(value) {
   if (number) number.textContent = value;
   if (balloon) {
     balloon.style.cssText = balloonStyle(value);
-    balloon.classList.toggle('nervous', value > 8);
+    balloon.classList.toggle('nervous', value > 4);
   }
 }
 
@@ -218,7 +220,7 @@ export function renderHost(ctx) {
   return `
     <section class="chicken-live">
       ${roundLabel}
-      <div class="balloon-stage"><div id="crash-balloon" class="balloon ${now > 8 ? 'nervous' : ''}" style="${balloonStyle(now)}">🎈</div></div>
+      <div class="balloon-stage"><div id="crash-balloon" class="balloon ${now > 4 ? 'nervous' : ''}" style="${balloonStyle(now)}">🎈</div></div>
       <div id="crash-value" class="crash-value">${now}</div>
       <p class="muted">${L('Ko je još unutra? 🤫', 'Who’s still in? 🤫')}</p>
       <ul class="player-row">${chips}</ul>

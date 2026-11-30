@@ -1842,3 +1842,4 @@ body.player.online:not(.board-hidden)::before { content: ""; position: fixed; to
 .host .fizz-bottle b, .host .potato-cell b { font-size: 22px; }
 .host .potato-emoji { font-size: 110px; } .host .potato-bar { width: 170px; height: 20px; }
 body.board-body .fizz-glass { height: 170px; } body.board-body .potato-emoji { font-size: 80px; }
+.oars.waiting .oar { opacity: .35; }

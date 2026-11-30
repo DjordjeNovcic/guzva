@@ -1,6 +1,6 @@
 // 🤠 Dvoboj
 // Dva revolveraša drže telefon spušten niz telo (cev ka podu). Na TV-u i zvukom stižu
-// signali — na pravi „PUC!“ podigni telefon što brže. Lažnjaci (PUH!, PUŽ!…) kažnjavaju
+// signali — na pravi „PUC!“ podigni telefon što brže. Lažnjaci (ČEKAJ…, PIVO!…) kažnjavaju
 // nestrpljive: ko se trgne pre vremena, gubi dvoboj. Ostali se klade ko će pobediti.
 //
 // Telefon meri nagib (deviceorientation, beta < −45° = u futroli, > −25° = izvučen).
@@ -24,18 +24,19 @@ const goWord = () => L('PUC!', 'BANG!');
 const GO = () => ({ word: goWord(), color: 'red' });
 const FAKES = () => byLang({
   sr: [
-    { word: 'PUH!', color: 'orange' },
-    { word: 'PUŽ!', color: 'blue' },
-    { word: 'PUK?', color: 'purple' },
-    { word: 'BUĆ!', color: 'pink' },
-    { word: 'PUF!', color: 'yellow' },
+    // Lažnjaci su namerno sasvim druge reči — ništa što liči na „PUC“.
+    { word: 'ČEKAJ…', color: 'orange' },
+    { word: 'PIVO!', color: 'blue' },
+    { word: 'MAČKA!', color: 'purple' },
+    { word: 'NE JOŠ!', color: 'pink' },
+    { word: 'BURAZ!', color: 'yellow' },
   ],
   en: [
-    { word: 'BONG!', color: 'orange' },
-    { word: 'BAN!', color: 'blue' },
-    { word: 'BANK?', color: 'purple' },
-    { word: 'BUNG!', color: 'pink' },
-    { word: 'BAG!', color: 'yellow' },
+    { word: 'WAIT…', color: 'orange' },
+    { word: 'BEER!', color: 'blue' },
+    { word: 'DUCK!', color: 'purple' },
+    { word: 'NOT YET!', color: 'pink' },
+    { word: 'PIZZA!', color: 'yellow' },
   ],
 });
 const HOLSTER_BELOW = -45; // stepeni
@@ -99,28 +100,30 @@ function nextDuel(ctx) {
   g.step = 'pair';
   g.pairAt = performance.now();
   ctx.broadcast();
-  ctx.after(3500, () => maybeStandoff(ctx));
-  ctx.after(25000, () => maybeStandoff(ctx, true)); // ne čekamo zauvek
+  ctx.after(2000, () => maybeStandoff(ctx));
+  ctx.after(15000, () => maybeStandoff(ctx, true)); // ne čekamo zauvek
 }
 
 function maybeStandoff(ctx, force = false) {
   const g = ctx.state.game;
   if (g.step !== 'pair') return;
-  const waited = (performance.now() - g.pairAt) / ctx.speed >= 3500;
+  const waited = (performance.now() - g.pairAt) / ctx.speed >= 2000;
   if (!force && !(waited && g.ready[g.duel.a] && g.ready[g.duel.b])) return;
   ctx.clearTimers();
   g.step = 'standoff';
   setSignal(ctx, 'wait');
 
   let t = 0;
-  const fakes = Array.from({ length: Math.floor(rand(0, 3)) }, () => pick(FAKES()));
+  // Kraće čekanje: najčešće nema lažnjaka ili je jedan, retko dva.
+  const roll = Math.random();
+  const fakes = Array.from({ length: roll < 0.45 ? 0 : roll < 0.9 ? 1 : 2 }, () => pick(FAKES()));
   for (const fake of fakes) {
-    t += rand(1400, 2600);
+    t += rand(900, 1800);
     ctx.after(t, () => { setSignal(ctx, 'fake', fake); ctx.sound('fake'); });
-    t += 800;
+    t += 700;
     ctx.after(t, () => setSignal(ctx, 'wait'));
   }
-  t += rand(1500, 3500);
+  t += rand(900, 2400);
   ctx.after(t, () => {
     setSignal(ctx, 'go', GO());
     ctx.sound('bang');
@@ -208,7 +211,7 @@ function resolve(ctx, n) {
   g.signal = null;
   ctx.sound(winner ? 'end' : 'out');
   ctx.broadcast();
-  ctx.after(6000, () => (g.n < g.total ? nextDuel(ctx) : ctx.finish()));
+  ctx.after(4500, () => (g.n < g.total ? nextDuel(ctx) : ctx.finish()));
 }
 
 export function renderHost(ctx) {

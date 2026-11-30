@@ -84,6 +84,7 @@ function pull(ctx, round) {
   ctx.after(PULL_MS / ctx.speed, () => finishRound(ctx, round));
 }
 
+const FALSE_START_MS = 1500;
 const teamOf = (g, id) => (g.teams.red.includes(id) ? 'red' : g.teams.blue.includes(id) ? 'blue' : null);
 
 export function onMessage(ctx, from, type, payload) {
@@ -238,7 +239,11 @@ export function renderPlayer(pc) {
         <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
         <div class="huge">${t.emoji}</div>
         <h2>${L(`Ti si u timu ${t.name}!`, `You’re on Team ${t.name}!`)}</h2>
-        <p>${L('Spremi oba palca 👍👍', 'Get both thumbs ready 👍👍')}</p>
+        <p>${local.early === g.round ? L('⛔ Prerano! Kasniš na startu.', '⛔ Too early! You start late.') : L('Spremi oba palca — čekaj VUCI! 👍👍', 'Thumbs ready — wait for PULL! 👍👍')}</p>
+        <div class="oars waiting">
+          <button class="oar" data-rope="L" disabled>${L('LEVO', 'LEFT')}</button>
+          <button class="oar" data-rope="R" disabled>${L('DESNO', 'RIGHT')}</button>
+        </div>
       </section>`;
   }
 
@@ -256,6 +261,20 @@ export function renderPlayer(pc) {
   }
 
   // pull
+  // Ko je tapkao pre znaka (lažni start), prvih 1,5 s ne može da vuče.
+  if (local.pullRound !== g.round) {
+    local.pullRound = g.round;
+    local.lockUntil = local.early === g.round ? performance.now() + FALSE_START_MS : 0;
+    if (local.lockUntil) setTimeout(() => pc.render(), FALSE_START_MS + 30);
+  }
+  if (local.lockUntil > performance.now()) {
+    return `
+      <section class="tap-zone rope-phone ${team} ready">
+        <div class="huge">⛔</div>
+        <h2>${L('Lažni start!', 'False start!')}</h2>
+        <p>${L('Sačekaj sekund…', 'Wait a second…')}</p>
+      </section>`;
+  }
   const mine = (g.pos * t.dir); // > 0 znači da moj tim vodi
   return `
     <section class="tap-zone rope-phone ${team}">
@@ -272,8 +291,16 @@ export function renderPlayer(pc) {
 export function playerTap(pc, event) {
   const side = event?.target?.closest?.('[data-rope]')?.dataset.rope;
   const g = pc.state.game;
-  if (!side || !g || g.step !== 'pull' || !teamOf(g, pc.id)) return;
   const { local } = pc;
+  // Tapkanje pre znaka „VUCI!“ = lažni start (kazna na početku runde).
+  if (g?.step === 'teams' && teamOf(g, pc.id) && local.early !== g.round) {
+    local.early = g.round;
+    navigator.vibrate?.(200);
+    pc.render();
+    return;
+  }
+  if (!side || !g || g.step !== 'pull' || !teamOf(g, pc.id)) return;
+  if (local.lockUntil > performance.now()) return;
   if (side === local.lastSide) {
     navigator.vibrate?.(60); // isti palac dvaput — ne računa se
     return;

@@ -2,7 +2,7 @@
 // Svi istovremeno pokreću štopericu i pokušavaju da je zaustave TAČNO na zadatom vremenu.
 // Sat se vidi samo prvih par sekundi (svake runde sve kraće), posle toga — broji u sebi.
 // U poslednjoj rundi sat na glavnom ekranu se vidi sve vreme... ali kasni 😈
-// Poeni: tačno = 10, svaka desetinka greške −1. Najbliži u rundi dobija još +3.
+// Poeni: do 0,2 s greške 3, do 0,5 s 2, do 1 s 1. Najbliži u rundi dobija još +1.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
 
@@ -13,8 +13,8 @@ export const meta = {
   blitz: true,
   get rules() {
     return L(
-      'Zaustavi štopericu <b>tačno</b> na zadatom vremenu. Sat se vidi samo na početku — posle broji u sebi. Svaka desetinka greške <b>−1</b> od 10.',
-      'Stop the stopwatch <b>exactly</b> on the target time. The clock only shows at the start — after that, count in your head. Every tenth of a second off is <b>−1</b> from 10.',
+      'Zaustavi štopericu <b>tačno</b> na zadatom vremenu. Sat se vidi samo na početku — posle broji u sebi. Greška do 0,2 s: <b>+3</b>, do 0,5 s: <b>+2</b>, do 1 s: <b>+1</b>.',
+      'Stop the stopwatch <b>exactly</b> on the target time. The clock only shows at the start — after that, count in your head. Off by up to 0.2 s: <b>+3</b>, up to 0.5 s: <b>+2</b>, up to 1 s: <b>+1</b>.',
     );
   },
 };
@@ -44,12 +44,13 @@ function makeRounds() {
   return list;
 }
 let ROUNDS = CLASSIC;
-const BEST_BONUS = 3;
+const BEST_BONUS = 1;
 const GRACE = 4000; // koliko posle cilja čekamo one koji nisu stali
 
 const dec = (s) => s.replace('.', L(',', '.')); // decimalni zarez / tačka po jeziku
 export const fmt = (ms) => `${dec((ms / 1000).toFixed(2))} s`;
-const pointsFor = (diff) => Math.max(0, 10 - Math.floor(diff / 100));
+// Do 0,2 s greške = 3, do 0,5 s = 2, do 1 s = 1 (ranije je runda nosila i 13 poena).
+const pointsFor = (diff) => (diff <= 200 ? 3 : diff <= 500 ? 2 : diff <= 1000 ? 1 : 0);
 
 let hostClock = { startedAt: 0, loop: false };
 

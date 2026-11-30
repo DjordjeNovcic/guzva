@@ -194,7 +194,7 @@ body.host:not(.board-body) .signal.blinky::after { animation-delay: calc(.7s + v
 .bomb-ring .ring-arrow { font-size: 26px; font-weight: 900; color: #ffe600; -webkit-text-stroke: 1px #111118; list-style: none; }
 .bomb-live .twist-badge { position: relative; z-index: 2; }
 .bomb-live .twist-badge ~ .bomb-big { font-size: clamp(100px, calc(16 * var(--vw1, 1vw)), 200px); }
-.bomb-live.two-bombs .bomb-big { letter-spacing: -.1em; font-size: clamp(80px, calc(11 * var(--vw1, 1vw)), 150px); }
+.bomb-live.two-bombs .bomb-big { letter-spacing: -.1em; font-size: clamp(70px, calc(9 * var(--vw1, 1vw)), 130px); line-height: 1.15; margin: 10px 0 8px; }
 .bomb-live.two-bombs .bomb-holder { font-size: clamp(26px, calc(3.6 * var(--vw1, 1vw)), 46px); margin-top: 2px; }
 @media (max-height: 700px) {
   body.player.online .order-cell { font-size: 26px; }

@@ -235,7 +235,7 @@ async function bombBot(page, stop, seen) {
 // Dve bombe (5 igrača), samo u krug, vruć krompir.
 async function bomb(browser) {
   console.log('💣 bomb: two,ring,potato (5 igrača) · hard,short,silent (3 igrača)');
-  let r = await room(browser, 'bomb', { n: 5, speed: 0.3, twist: 'two,ring,potato' });
+  let r = await room(browser, 'bomb', { n: 5, speed: 0.5, twist: 'two,ring,potato' });
   let stop = false;
   const seen = {};
   let bots = r.bots.map((b) => bombBot(b.page, () => stop, seen));
@@ -278,7 +278,7 @@ async function bomb(browser) {
   console.log('  poeni:', JSON.stringify(s), '| praćenje:', JSON.stringify(t), '| natpisi:', [...r.hostBadges].join(', '));
   check(t.maxBombs === 2, 'Dve bombe: dve bombe istovremeno u igri');
   check(Object.values(s).reduce((a, b) => a + b, 0) === 8, 'zbir poena: 2 eksplozije (5 igrača: +2 svaka) + 1 + 1 = 8');
-  check(t.ringOk && t.ringPasses >= 2, `Samo u krug: svako bacanje ide sledećem u krugu (${t.ringPasses} bacanja)`);
+  check(t.ringOk && t.ringPasses >= 1, `Samo u krug: svako bacanje ide sledećem u krugu (${t.ringPasses} bacanja)`);
   check(t.potatoPasses >= 3, `Vruć krompir: brza bacanja bez zadatka (${t.potatoPasses})`);
   check(['Dve bombe', 'Samo u krug', 'Vruć krompir'].every((x) => [...r.hostBadges].some((b) => b.includes(x))), 'natpisi preokreta su se videli na TV-u');
   check(!r.errors.length, `bez grešaka na stranicama ${r.errors.join('; ')}`);

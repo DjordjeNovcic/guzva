@@ -69,7 +69,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - Poeni: greška do 0,2 s nosi 3, do 0,5 s 2, do 1 s 1. Najbliži u rundi dobija još 🎯 +1.
   - Na kraju runde TV pokaže sve igrače na vremenskoj liniji oko cilja.
 - **🤠 Dvoboj**: dvoje drže telefon spušten niz telo. Na **PUC!** (na TV-u i zvukom) ko prvi podigne telefon, pobeđuje i dobija +3.
-  - Ko se trgne na lažni signal (PUH!, PUŽ!, PUK?…) ili pre vremena, gubi.
+  - Ko se trgne na lažni signal (ČEKAJ…, PIVO!, MAČKA!… — namerno ništa što liči na „PUC“) ili pre vremena, gubi.
   - Ostali se na telefonu klade ko će pobediti. Tačna opklada donosi +1.
   - Telefon meri nagib (`deviceorientation`). Na iPhone-u se senzori uključuju dugmetom, jer iOS traži dozvolu.
   - Uređaji bez senzora (npr. računar) ne ulaze u dvoboj, samo se klade.

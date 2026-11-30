@@ -27,7 +27,10 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 
 ## Pouzdanost
 
-- **Soba preživljava prekid veze domaćina.** Ako uređaj koji vodi igru ostane bez veze (poziv, zaključan ekran, slab signal), soba se ne briše. Ostali vide „Čekamo domaćina…", a igra se nastavlja kad se veza vrati. Soba se zatvara tek kad domaćin stvarno zatvori stranicu.
+- **Soba preživljava prekid veze domaćina.** Ako uređaj koji vodi igru ostane bez veze (poziv, zaključan ekran, slab signal), soba se ne briše. Ostali vide „Čekamo domaćina…", a igra se nastavlja kad se veza vrati.
+- **Osvežen ekran nastavlja istu žurku.** Ako se TV stranica osveži (ili iPhone izbaci karticu onoga ko je napravio online sobu), stranica preuzme istu sobu i istu šifru. Bodovi za žurku su sačuvani, a igra koja je trajala kreće ispočetka dugmetom **Nastavi ▶**. Stranica se čuva u `localStorage` (`ludnica:host:tv` / `ludnica:host:online`) i vraća se pri osvežavanju (ili u roku od 2 minuta). Sa početne („Nova igra“) uvek se pravi nova soba.
+- **Zatvorena stranica domaćina** ne briše sobu odmah (osvežavanje i zatvaranje izgledaju isto): ostali vide „Čekamo domaćina…“, a posle ~25 s i dugme za izlazak. Stara soba se briše kad isti uređaj napravi novu.
+- **Igrač se vraća i iz nove kartice.** Ako igrač zatvori karticu i ponovo otvori link usred žurke, vraća se kao isti igrač (telefon pamti svoj ID za tu sobu). Ime i lik se usred žurke ne menjaju.
 - **Traka „Nešto je zapelo"** sa dugmetom Osveži pojavi se ako se desi neočekivana greška. Osvežavanje vraća igrača u istu sobu.
 - Stara soba sa istog uređaja se briše kad se napravi nova.
 
@@ -35,13 +38,27 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 
 **Poeni u igrama su ujednačeni:** runda obično nosi 1–3 poena, a cela igra oko 10. Za poredak žurke se ionako računa mesto u igri (10/7/5…).
 
-**Kad žurka krene, soba se zaključava:** novi igrači ne mogu da uđu dok se ne pokrene nova žurka. Ko je već u igri može da se vrati (npr. posle osvežavanja stranice).
+**Kad žurka krene, soba se zaključava:** novi igrači ne mogu da uđu dok se ne pokrene nova žurka. Ko je već u igri može da se vrati (posle osvežavanja stranice ili iz nove kartice).
 
-**⏭ Preskoči igru**: prvi igrač (dugme ⏭ u ćošku telefona, uz potvrdu) ili glavni ekran može da preskoči igru koja traje. Poeni osvojeni do tada ostaju, a žurka ide dalje.
+**Svaki lik samo jednom u sobi:** ako je lik zauzet, na telefonu je posiveo, a glavni ekran dodeli slobodan.
+
+**Tajne ostaju tajne:** sve što igrači ne smeju da znaju pre otkrivanja (odgovori, tajne reči, glasovi, ko je izašao…) ostaje kod glavnog ekrana — u igri su to polja koja počinju sa `_` i nikad ne idu na telefone.
+
+**Pošten znak za reakciju:** u igrama gde se reaguje na znak (Refleks, Dvoboj, Stolice, Pecanje…) znak i zvuk prvo dobija telefon, a TV ga pokazuje ~0,7 s kasnije. Telefon meri vreme od trenutka kad je on prikazao znak, pa sporiji internet ne odlučuje.
+
+**📣 Navijanje:** ko je ispao ili čeka red, na telefonu ima emoji dugmad (👏 😂 😱 🔥 🐔 💩) — emoji sa imenom proleti preko table.
+
+**TV sa kauča:** igre su napravljene za 1280×720, a na većem ekranu (1080p, 4K) ceo ekran igre se srazmerno uveća, da se sve čita sa 3 metra.
+
+**📸 Slika rezultata:** na kraju žurke telefon nudi **Podeli rezultat** — slika postolja (Viber, WhatsApp, Instagram), napravljena na telefonu.
+
+**Sličica linka:** kad se pošalje link igre, Viber/WhatsApp/Messenger prikažu sličicu i opis (`icons/og.jpg`, pravi je `scripts/make-og.cjs`).
+
+**⏭ Preskoči igru**: prvi igrač (dugme ⏭ u ćošku telefona, uz potvrdu) ili glavni ekran može da preskoči igru koja traje. **Preskočena igra ne nosi bodove za žurku** (da niko ne preskoči igru dok vodi), a žurka ide dalje.
 
 **Spreman ✋**: pre svake igre, dok se čitaju pravila, svako stisne „Spreman“ na telefonu. Igra kreće tek kad su svi spremni, a na TV-u se vidi ko još čeka. Prvi igrač može da je pokrene i ranije („Kreni bez čekanja“). (`?autoready` preskače čekanje; koristi se u probama.)
 
-**Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **✅ Sve** / **🎲 Nasumično 5** / **⚡ Samo blic** (kratke igre), a igre idu jedna za drugom **nasumičnim redom**. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i bodovi za žurku. **Bodovi za žurku idu po mestu u igri**, a ne po poenima, jer igre imaju vrlo različite poene: 1. mesto 10, 2. mesto 7, 3. mesto 5, 4. mesto 4, pa 3, 2, 1. Nerešeno znači isto mesto i iste bodove, a ako su svi isti, niko ne dobija ništa. a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
+**Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **✅ Sve** / **🎲 Nasumično 5** (po jedna iz svake vrste + jedna) / **⏱️ Žurka 20 min** / **⚡ Samo blic** (kratke igre), a igre idu jedna za drugom **nasumičnim redom, ali tako da se vrste smenjuju** (pokret, brzina, rizik i blef, društvo i reči — da ne padnu tri igre kucanja zaredom; vrste su u `js/games/index.js`). **Poslednja igra žurke (od bar 3 igre) je 🏆 finale i nosi duple bodove**, da ima preokreta do kraja. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i bodovi za žurku. **Bodovi za žurku idu po mestu u igri**, a ne po poenima, jer igre imaju vrlo različite poene: 1. mesto 10, 2. mesto 7, 3. mesto 5, 4. mesto 4, pa 3, 2, 1. Nerešeno znači isto mesto i iste bodove, a ako su svi isti, niko ne dobija ništa. a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
 
 
 - **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
@@ -204,6 +221,8 @@ node tests/voice-relay.cjs http://localhost:4180               # Glas preko serv
 node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, čuju se uz pravila, tišina u igri, dugmad
 node tests/host-away.cjs http://localhost:4180                  # Domaćin izgubi vezu pa se vrati (treba emulator)
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
+node tests/resilience.cjs http://localhost:4180                  # Isti lik, preskakanje na pravilima, navijanje, osvežen TV, povratak igrača iz nove kartice
+node tests/online-reload.cjs http://localhost:4180               # Kreator online sobe osveži stranicu usred žurke → ista soba, „Nastavi“
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
@@ -225,7 +244,8 @@ LUDNICA_NET=emu node tests/play.cjs http://localhost:4180
 
 ```
 index.html          jedna stranica, sama prepozna da li je glavni ekran ili telefon
-js/main.js          početna stranica i usmeravanje (?host / ?online / ?room=ABCD)
+js/main.js          početna stranica i usmeravanje (?host / ?online / ?room=ABCD), nastavak sačuvane sobe
+js/share.js         📸 slika rezultata žurke za deljenje
 js/sound.js         zvučni efekti i muzika
 js/voice.js         🎙️ glas u online sobi (WebRTC)
 js/voice-relay.js   📡 glas preko servera kad direktna veza ne uspe

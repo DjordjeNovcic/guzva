@@ -19,6 +19,27 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 const app = document.getElementById('app');
+
+// Ako nešto neočekivano pukne, igrač ne sme da ostane pred zaleđenim ekranom bez objašnjenja:
+// pojavi se traka sa dugmetom „Osveži“ (osvežavanje vraća igrača u istu sobu).
+let crashShown = false;
+function showCrash() {
+  if (crashShown) return;
+  crashShown = true;
+  const bar = document.createElement('div');
+  bar.className = 'crash-bar';
+  bar.innerHTML = `<span>⚠️ ${L('Nešto je zapelo. Ako igra stoji, osveži stranicu.', 'Something went wrong. If the game is stuck, reload the page.')}</span><button class="btn" type="button">${L('Osveži', 'Reload')}</button><button class="crash-x" type="button" aria-label="${L('Zatvori', 'Close')}">✕</button>`;
+  bar.querySelector('.btn').addEventListener('click', () => location.reload());
+  bar.querySelector('.crash-x').addEventListener('click', () => bar.remove());
+  document.body.append(bar);
+}
+window.addEventListener('error', (event) => { if (event.error) showCrash(); });
+window.addEventListener('unhandledrejection', (event) => {
+  // Odbijena dozvola (mikrofon, senzori, deljenje) nije kvar.
+  const name = event.reason?.name ?? '';
+  if (['NotAllowedError', 'AbortError', 'NotFoundError'].includes(name)) return;
+  showCrash();
+});
 const params = new URLSearchParams(location.search);
 
 const speed = Number(params.get('speed')) || 1;
@@ -67,6 +88,7 @@ function renderHome(view = 'start', error = '') {
         ${isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
       <button class="link small about-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
       <a class="link small privacy-link" href="privacy.html">${L('Privatnost', 'Privacy')}</a>
+      <p class="copyright">© 2026 Ludnica! · ${L('sva prava zadržana', 'all rights reserved')}</p>
       <div class="lang-pick">${Object.entries(LANGS).map(([code, l]) => `<button class="lang-btn ${code === getLang() ? 'on' : ''}" data-lang="${code}" aria-label="${l.name}">${l.flag} ${l.name}</button>`).join('')}</div>`,
     new: `
       <p class="tagline">${L('Gde će biti tabla sa igrom?', 'Where will the game board be?')}</p>

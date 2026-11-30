@@ -82,6 +82,10 @@ function localTransport(room, selfId) {
 // Sve ide kao JSON tekst: baza inače briše prazne objekte ({}), a igre na njih računaju.
 // ---------------------------------------------------------------------------
 
+// Za probe: prekid i povratak veze glavnog ekrana.
+let debugNet = null;
+if (typeof window !== 'undefined') window.__ludnicaNet = () => debugNet;
+
 let sdk = null;
 function loadSdk() {
   sdk ??= (async () => {
@@ -102,6 +106,7 @@ function firebaseTransport(room, selfId) {
   const pending = [];
   const unsubscribers = [];
   let api = null;
+  let lastState = null; // poslednje poslato stanje (za ponovno slanje posle prekida veze)
 
   loadSdk().then(({ db, database }) => {
     const at = (path) => db.ref(database, `rooms/${room}${path ? `/${path}` : ''}`);
@@ -111,15 +116,34 @@ function firebaseTransport(room, selfId) {
     };
 
     if (selfId === 'host') {
-      // Nova soba: počisti eventualne ostatke sa istim kodom, i obriši sobu kad se glavni ekran ugasi.
+      // Prethodna soba sa ovog uređaja više ne treba — počisti je (da se baza ne puni starim sobama).
+      try {
+        const old = localStorage.getItem('ludnica:lastRoom');
+        if (old && old !== room && /^[A-Z]{4}$/.test(old)) db.remove(db.ref(database, `rooms/${old}`));
+        localStorage.setItem('ludnica:lastRoom', room);
+      } catch { /* nema veze */ }
+      // Nova soba: počisti eventualne ostatke sa istim kodom.
+      // Ako ovaj uređaj izgubi vezu (zaključan ekran, poziv, slab signal), soba se NE briše —
+      // samo se označi da je domaćin odsutan (closed: true), a igra se nastavlja kad se vrati.
       db.remove(at(''))
         .then(() => db.update(at(''), { createdAt: Date.now(), closed: false }))
         .then(() => {
-          db.onDisconnect(at('')).remove();
+          db.onDisconnect(at('closed')).set(true);
           unsubscribers.push(db.onChildAdded(at('toHost'), take));
           api = { db, at };
           pending.splice(0).forEach((fn) => fn());
+          let first = true;
+          unsubscribers.push(db.onValue(db.ref(database, '.info/connected'), (snap) => {
+            if (snap.val() !== true) return;
+            if (first) { first = false; return; }
+            // Veza se vratila: ponovo smo tu, stanje igre ide iz početka svima.
+            db.onDisconnect(at('closed')).set(true);
+            db.set(at('closed'), false);
+            if (lastState != null) db.set(at('state'), lastState);
+            deliver({ type: 'reconnected', from: 'net', payload: {} });
+          }));
         });
+      debugNet = { offline: () => db.goOffline(database), online: () => db.goOnline(database) };
       return;
     }
 
@@ -132,8 +156,13 @@ function firebaseTransport(room, selfId) {
       hadState = true;
       try { deliver({ type: 'state', from: 'host', payload: JSON.parse(snap.val()) }); } catch { /* */ }
     }));
+    // closed: true = domaćin je trenutno bez veze (odsutan); false = vratio se.
+    let away = false;
     unsubscribers.push(db.onValue(at('closed'), (snap) => {
-      if (snap.val() === true) deliver({ type: 'closed', from: 'host', payload: {} });
+      const now = snap.val() === true;
+      if (now === away) return;
+      away = now;
+      deliver({ type: now ? 'away' : 'back', from: 'host', payload: {} });
     }));
     unsubscribers.push(db.onChildAdded(at(`inbox/${selfId}`), take));
     api = { db, at };
@@ -148,9 +177,11 @@ function firebaseTransport(room, selfId) {
       } else if (to) {
         db.push(at(`inbox/${to}`), JSON.stringify({ type, payload, from: 'host', to }));
       } else if (type === 'state') {
-        db.set(at('state'), JSON.stringify(payload));
+        lastState = JSON.stringify(payload);
+        db.set(at('state'), lastState);
       } else if (type === 'closed') {
-        db.set(at('closed'), true);
+        // Glavni ekran se stvarno zatvara — soba se briše.
+        db.remove(at(''));
       }
     };
     if (api) run();

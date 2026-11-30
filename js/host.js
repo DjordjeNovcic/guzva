@@ -227,6 +227,10 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
 
   // --- poruke od telefona ---------------------------------------------------
   net.on(({ type, payload = {}, from }) => {
+    if (type === 'reconnected') { // veza glavnog ekrana se vratila — niko nije „otišao“ zbog nas
+      for (const p of state.players) lastSeen.set(p.id, Date.now());
+      return broadcast();
+    }
     lastSeen.set(from, Date.now());
     let player = ctx.player(from);
 
@@ -298,7 +302,12 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   });
 
   // Ko se nije javio 7 sekundi, smatramo da je otišao.
+  let lastCheck = Date.now();
   setInterval(() => {
+    // Ako je ovaj uređaj bio „zamrznut“ (zaključan ekran, druga aplikacija), ne krivimo igrače.
+    const frozen = Date.now() - lastCheck > 6000;
+    lastCheck = Date.now();
+    if (frozen) { for (const p of state.players) lastSeen.set(p.id, Date.now()); return; }
     let changed = false;
     for (const p of state.players) {
       if (p.connected && Date.now() - (lastSeen.get(p.id) ?? 0) > 7000) {
@@ -309,7 +318,8 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     if (changed) broadcast();
   }, 2000);
 
-  window.addEventListener('pagehide', () => net.send('closed'));
+  // Stvarno zatvaranje stranice briše sobu (zaključan ekran ili druga aplikacija to ne okidaju).
+  window.addEventListener('pagehide', (event) => { if (!event.persisted) net.send('closed'); });
 
   // --- dugmad na glavnom ekranu ---------------------------------------------
   app.addEventListener('click', (event) => {

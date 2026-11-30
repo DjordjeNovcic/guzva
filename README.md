@@ -25,6 +25,12 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - Najduža reč ima rečnik za svaki jezik: `vendor/words-sr.txt` i `vendor/words-en.txt` (269.870 engleskih reči, MIT licenca).
 - Probe (`?local`, `?emu`) su uvek na srpskom, osim uz `&lang=en`.
 
+## Pouzdanost
+
+- **Soba preživljava prekid veze domaćina.** Ako uređaj koji vodi igru ostane bez veze (poziv, zaključan ekran, slab signal), soba se ne briše. Ostali vide „Čekamo domaćina…", a igra se nastavlja kad se veza vrati. Soba se zatvara tek kad domaćin stvarno zatvori stranicu.
+- **Traka „Nešto je zapelo"** sa dugmetom Osveži pojavi se ako se desi neočekivana greška. Osvežavanje vraća igrača u istu sobu.
+- Stara soba sa istog uređaja se briše kad se napravi nova.
+
 ## Šta radi
 
 **Poeni u igrama su ujednačeni:** runda obično nosi 1–3 poena, a cela igra oko 10. Za poredak žurke se ionako računa mesto u igri (10/7/5…).
@@ -196,6 +202,7 @@ node tests/squirt.cjs http://localhost:4180                      # Vodeni pišto
 node tests/motion.cjs all http://localhost:4180                  # Šampanjac, Vruć krompir, Pecanje, Rodeo (preko zamene za senzore)
 node tests/voice-relay.cjs http://localhost:4180               # Glas preko servera (treba emulator)
 node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, čuju se uz pravila, tišina u igri, dugmad
+node tests/host-away.cjs http://localhost:4180                  # Domaćin izgubi vezu pa se vrati (treba emulator)
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 ```
 

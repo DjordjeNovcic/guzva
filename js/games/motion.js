@@ -11,14 +11,19 @@ export const motion = {
   needsPermission: false, // iPhone: mora dugme „Uključi senzore“
   granted: false,
   mag: 0,               // trenutna jačina pokreta (m/s², bez gravitacije)
+  peak: 0,
   lastMoveAt: 0,        // kad je poslednji put bilo primetnog pokreta
   beta: 0,
   gamma: 0,
   tiltOk: false,
+  // Gravitacija po osama telefona (m/s², isto na Androidu i iPhone-u): radi u svakom položaju,
+  // i kad je telefon uspravan (tada beta/gamma „polude“).
+  gx: 0, gy: 0, gz: 0, gravOk: false,
 };
+const IOS = typeof navigator !== 'undefined' && /iP(hone|ad|od)/.test(navigator.userAgent);
 
-const SHAKE = 11;   // prag za jedan „mućak“
-const JERK = 16;    // prag za trzaj
+const SHAKE = 8;    // prag za jedan „mućak“ (m/s²)
+const JERK = 13;    // prag za trzaj
 const MOVE = 2.2;   // prag „pomerio se“
 const GAP = 85;     // najmanji razmak između dva mućka (ms)
 
@@ -37,6 +42,15 @@ export function listenMotion() {
   window.addEventListener('devicemotion', (event) => {
     const a = event.acceleration;
     const g = event.accelerationIncludingGravity;
+    if (g && g.x != null) {
+      // iPhone javlja suprotan znak od Androida.
+      const k = IOS ? -1 : 1;
+      const f = motion.gravOk ? 0.7 : 0;
+      motion.gx = motion.gx * f + g.x * k * (1 - f);
+      motion.gy = motion.gy * f + g.y * k * (1 - f);
+      motion.gz = motion.gz * f + g.z * k * (1 - f);
+      motion.gravOk = true;
+    }
     let x; let y; let z;
     if (a && a.x != null) { x = a.x; y = a.y; z = a.z; } else if (g && g.x != null) {
       // Nema „čistog“ ubrzanja: gravitaciju procenimo sporim prosekom i oduzmemo je.
@@ -46,6 +60,7 @@ export function listenMotion() {
     motion.ok = true;
     const mag = Math.hypot(x, y, z);
     motion.mag = mag;
+    if (mag > motion.peak) motion.peak = mag; // najjači pokret od poslednjeg čitanja (igra ga sama vraća na 0)
     const now = performance.now();
     if (mag > MOVE) motion.lastMoveAt = now;
     if (mag > SHAKE && !above && now - lastShake > GAP) {

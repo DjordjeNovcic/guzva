@@ -96,8 +96,8 @@ const scenarios = {
     console.log('fishing poeni:', JSON.stringify(s));
     if (!(s['Đorđe'] === 15 && s.Mika === 5 && s['Žika'] === -5)) errors.push(`fishing: očekivano 15/5/−5, dobijeno ${JSON.stringify(s)}`);
   },
-  // Đorđe uvek pritisne tačno dugme. Mika na prvoj komandi pritisne pogrešno (pada).
-  // Žika radi tačno prve tri, pa stane (pada na četvrtoj koja nije MIRUJ).
+  // Đorđe uvek pritisne tačno dugme. Mika na prvoj komandi igre pritisne pogrešno (pada), posle igra tačno.
+  // Žika radi tačno prve tri komande, pa stane.
   async rodeo({ host, tap, bots, errors, scores }) {
     let done = false;
     const play = async ({ name, page }) => {
@@ -127,9 +127,11 @@ const scenarios = {
     const s = await scores();
     const g = await tap.evaluate(() => window.game);
     console.log('rodeo poeni:', JSON.stringify(s), '| komandi:', g.round, '| redosled pada:', g.out.length);
-    if (g.winner == null) errors.push('rodeo: nema pobednika');
-    if (!(s['Đorđe'] > s['Žika'] && s['Žika'] > s.Mika)) errors.push(`rodeo: očekivano Đorđe > Žika > Mika, dobijeno ${JSON.stringify(s)}`);
-    if (s['Đorđe'] !== g.round - (g.allFellRounds ?? 0) + 3 && s['Đorđe'] < 4) errors.push(`rodeo: Đorđe ima premalo poena (${s['Đorđe']})`);
+    // 3 runde: u prvoj Mika pada odmah (pogrešno dugme), Žika staje posle 3 komande, Đorđe pobeđuje (+3).
+    // U 2. i 3. rundi Đorđe i Mika rade sve tačno do kraja, Žika stoji (pada na prvoj komandi koja nije MIRUJ).
+    if (g.heat !== 3) errors.push(`rodeo: očekivane 3 runde, bilo ${g.heat}`);
+    if (!(s['Đorđe'] > s.Mika && s.Mika > s['Žika'])) errors.push(`rodeo: očekivano Đorđe > Mika > Žika, dobijeno ${JSON.stringify(s)}`);
+    if (s['Đorđe'] - s.Mika < 3) errors.push('rodeo: Đorđe nije dobio bonus za pobedu u prvoj rundi');
   },
 };
 

@@ -547,21 +547,41 @@ export function startPlayer(app, code, { creator = false } = {}) {
   }
 
   let lastBoard = null;
+  let fitLater = null; // još jednom posle animacija ulaska
   function updateBoard(html) {
     ensureBoard();
     if (!boardReady) { boardPending = html; return; }
     boardPending = null;
     const doc = boardFrame.contentDocument;
     const root = doc?.getElementById('app');
-    if (root && html != null && html !== lastBoard) { lastBoard = html; morph(root, html); fitBoard(root); }
+    if (root && html != null && html !== lastBoard) { lastBoard = html; morph(root, html); fitBoard(root); clearTimeout(fitLater); fitLater = setTimeout(() => fitBoard(root), 500); }
   }
 
   // Tabla je krupna da bi se čitala na telefonu; ako neki ekran igre ne stane po visini,
   // samo taj ekran se malo umanji (umesto da bude odsečen).
   function fitBoard(root) {
+    // Meri se stvarni sadržaj (od najvišeg do najnižeg elementa), jer sadržaj centriran u
+    // ekranu ume da „viri“ i gore i dole. Posle umanjenja raspored se ponekad opet razvuče,
+    // pa se meri i umanjuje u nekoliko koraka dok ne stane.
+    const measure = () => {
+      let top = 0; let bottom = BOARD_H;
+      const view = root.ownerDocument.defaultView;
+      root.querySelectorAll('*').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || view.getComputedStyle(el).position === 'fixed') return;
+        if (r.top < top) top = r.top;
+        if (r.bottom > bottom) bottom = r.bottom;
+      });
+      return bottom - top + 6;
+    };
+    let zoom = 1;
     root.style.zoom = '';
-    const need = root.scrollHeight;
-    if (need > BOARD_H + 2) root.style.zoom = Math.max(0.6, BOARD_H / need).toFixed(3);
+    for (let i = 0; i < 5; i++) {
+      const need = measure();
+      if (need <= BOARD_H + 1) break;
+      zoom = Math.max(0.5, zoom * (BOARD_H / need) * 0.985);
+      root.style.zoom = zoom.toFixed(3);
+    }
   }
 
   // Ekran ne sme da se ugasi usred igre (posebno kod onog ko vodi igru).

@@ -58,6 +58,14 @@ export function takeDraft(local, name) {
 
 export const P = (players, id) => players.find((p) => p.id === id);
 
+// Svaka igra ima svoju boju „eksplozije“ iza ikonice (uvek ista za istu igru).
+const BURSTS = ['#ff2d2d', '#ffe600', '#19d38a', '#ff8a00', '#b44dff', '#00c2ff', '#ff4fa3'];
+export const burstOf = (id = '') => BURSTS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % BURSTS.length];
+
+// Veliko odbrojavanje 3-2-1 pre početka igre (samo CSS; traje koliko i pauza pred start).
+export const count321 = (speed = 1, delay = '0ms') => `
+  <div class="count321" style="--step:${Math.round(800 * speed)}ms; --since:${delay}" aria-hidden="true"><span>3</span><span>2</span><span>1</span></div>`;
+
 export function intro(meta, extra) {
   return `
     <section class="game-intro">

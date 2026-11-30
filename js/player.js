@@ -4,6 +4,7 @@ import { gamesWord, L, ordinal, setLang } from './i18n.js';
 import { AVATARS, confetti, esc, joinUrl, morph, store, uid } from './ui.js';
 import { musicMuted, musicVolume, needsTap, onSoundState, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound, wake as wakeSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
+import { burstOf, count321 } from './games/common.js';
 import { renderWheelPlayer } from './wheel.js';
 import { createVoice } from './voice.js';
 
@@ -143,6 +144,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const target = event.target.closest('[data-action]');
     if (!target) return;
     const action = target.dataset.action;
+    play('tap');
     if (action === 'avatar') {
       profile.avatar = target.dataset.value;
       app.querySelectorAll('.avatar-pick').forEach((el) => el.classList.toggle('selected', el === target));
@@ -213,13 +215,16 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
     const me = state.players.find((p) => p.id === id);
     if (state.phase === 'lobby') return show(renderLobby(me));
+    // Boja „eksplozije“ iza ikonice igre — samo dok se čitaju pravila.
+    if (state.phase === 'game' && state.game?.step === 'intro') document.body.style.setProperty('--burst', burstOf(state.gameId));
+    else document.body.style.removeProperty('--burst');
     if (state.phase === 'game') {
       const html = GAMES[state.gameId].renderPlayer(pc);
       if (html === null) { // igra traži da ekran ostane kakav jeste (npr. dok se crta)
         document.body.className = `player in-game ${state.online ? 'online' : ''}`;
         return undefined;
       }
-      return show(html + readyBar() + skipButton(), 'in-game');
+      return show(html + readyBar() + phoneCount() + skipButton(), 'in-game');
     }
     return show(renderFinal(me));
   }
@@ -475,6 +480,19 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
   // --- „Spreman“ pre svake igre --------------------------------------------
   const gateKey = () => `${state.gameId}:${state.game?.nonce ?? ''}`;
+
+  // Odbrojavanje 3-2-1 na telefonu: prikazuje se samo dok traje pauza pred start
+  // (ekran se crta iznova, pa animacija nastavlja odakle je stala).
+  function phoneCount() {
+    const gate = state.gate;
+    if (!gate?.open) { local.countKey = null; return ''; }
+    const key = gateKey();
+    if (local.countKey !== key) { local.countKey = key; local.countAt = performance.now(); }
+    const speed = gate.speed ?? 1;
+    const passed = performance.now() - local.countAt;
+    if (passed > 2500 * speed) return '';
+    return count321(speed, `${-Math.round(passed)}ms`);
+  }
 
   function readyBar() {
     const gate = state.gate;

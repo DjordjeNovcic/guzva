@@ -1913,3 +1913,46 @@ body.host:not(.board-body) .player-row .player-chip .avatar { font-size: 30px; }
 .crash-x { background: none; border: 0; font-size: 18px; cursor: pointer; color: #111118; padding: 4px; }
 .host-away .huge { animation: breathe 1.6s ease-in-out infinite; }
 .copyright { font-size: 12px; opacity: .7; margin: 14px 0 0; }
+
+/* ---------- efekti: odbrojavanje, eksplozija iza ikonice igre ---------- */
+/* 3-2-1 pre početka igre: svaki broj uleti, zadrži se i nestane. Na kraju se ništa ne vidi. */
+.count321 { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; }
+.count321 span {
+  grid-area: 1 / 1; font: 900 clamp(120px, 34vw, 320px)/1 var(--font); color: var(--accent, #ffe600);
+  -webkit-text-stroke: 8px #111118; paint-order: stroke fill; text-shadow: 10px 10px 0 #111118;
+  opacity: 0; animation: count-pop var(--step, 800ms) cubic-bezier(.2, 1.5, .4, 1) both;
+}
+.count321 span:nth-child(1) { animation-delay: var(--since, 0ms); }
+.count321 span:nth-child(2) { animation-delay: calc(var(--since, 0ms) + var(--step, 800ms)); color: #fff; }
+.count321 span:nth-child(3) { animation-delay: calc(var(--since, 0ms) + var(--step, 800ms) * 2); color: #ff2d2d; }
+@keyframes count-pop {
+  0% { opacity: 0; transform: scale(2.4) rotate(-14deg); }
+  22% { opacity: 1; transform: scale(1) rotate(-5deg); }
+  78% { opacity: 1; transform: scale(.94) rotate(-5deg); }
+  100% { opacity: 0; transform: scale(.4) rotate(6deg); }
+}
+body.board-body .count321 span { font-size: 220px; }
+
+/* Stripovska eksplozija u boji igre iza ikonice na ekranu sa pravilima */
+.game-intro > .huge, .tap-zone.intro > .huge:first-child { position: relative; z-index: 0; display: inline-grid; place-items: center; }
+.game-intro > .huge::before, .tap-zone.intro > .huge:first-child::before {
+  content: ""; position: absolute; z-index: -1; width: 1.9em; height: 1.9em;
+  background: var(--burst, transparent);
+  clip-path: polygon(50% 0, 61% 18%, 80% 6%, 78% 28%, 100% 30%, 84% 48%, 98% 68%, 76% 68%, 72% 94%, 52% 80%, 34% 98%, 30% 72%, 4% 76%, 18% 54%, 0 38%, 22% 32%, 16% 8%, 40% 20%);
+  animation: burst-spin 22s linear infinite, burst-in .45s cubic-bezier(.2, 1.6, .4, 1) backwards;
+  filter: drop-shadow(5px 5px 0 #111118);
+}
+@keyframes burst-spin { to { rotate: 360deg; } }
+@keyframes burst-in { from { scale: 0; } }
+/* Telefon se pri svakoj promeni crta iznova, pa bi okretanje trzalo — tu eksplozija miruje. */
+.tap-zone.intro > .huge:first-child::before { animation: none; rotate: -8deg; }
+/* Na telefonu: eksplozija je manja i naslov ide PREKO nje, ne ispod. */
+.tap-zone.intro > .huge:first-child { margin-bottom: .3em; }
+.tap-zone.intro > .huge:first-child::before { width: 1.65em; height: 1.65em; }
+.tap-zone.intro > h2, .tap-zone.intro > p { position: relative; z-index: 1; }
+.tap-zone.intro > h2 { text-shadow: 3px 3px 0 #111118; }
+
+@media (prefers-reduced-motion: reduce) {
+  .game-intro > .huge::before, .tap-zone.intro > .huge:first-child::before { animation: none; }
+  .count321 span { animation-timing-function: linear; }
+}

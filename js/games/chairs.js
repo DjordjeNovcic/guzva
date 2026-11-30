@@ -3,10 +3,12 @@
 // jedna manje nego igrača, pa najsporiji ispada. Ponekad muzika stane LAŽNO (ekran ne pozeleni):
 // ko tada tapne — ispada odmah. Igra se dok ne ostane jedan.
 // Brzina se meri na samom telefonu (od trenutka kad je video SEDI!), da internet ne odlučuje.
+// Sa TV-om: telefon sam svira znak i pozeleni prvi; TV pokaže SEDI! i utiša muziku ~0,7 s kasnije
+// (inače bi se reagovalo na TV, a ne na telefon). Lažna pauza utiša muziku odmah, ali telefon ne pozeleni.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
 import { play } from '../sound.js';
-import { P, intro, introPhone } from './common.js';
+import { P, intro, introPhone, phoneCue, reactBar } from './common.js';
 
 export const meta = {
   id: 'chairs',
@@ -26,6 +28,7 @@ const FAKE_CHANCE = 0.35;
 const FAKE_MS = 1300;
 const SIT_MS = 3500; // koliko se čeka na sedanje
 const WIN_BONUS = 3;
+const TV_LATE = 700; // isto kao u host.js: TV kasni sa znakom
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -33,12 +36,13 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const TUNE = [72, 76, 79, 76, 77, 81, 79, 76, 72, 76, 79, 84, 83, 79, 76, 74];
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 let beat = null;
+let lingerUntil = 0; // TV: posle prave pauze muzika svira još malo (telefon mora da bude prvi)
 // `still()` kaže da li muzika još treba da svira (npr. igra preskočena usred muzike → stop).
 function startBeat(still) {
   if (beat) return;
   let i = 0;
   beat = setInterval(() => {
-    if (!still()) { stopBeat(); return; }
+    if (!still() && performance.now() >= lingerUntil) { stopBeat(); return; }
     play('blip', { freq: midi(TUNE[i % TUNE.length]) });
     if (i % 2 === 0) play('blip', { freq: midi(TUNE[i % TUNE.length] - 24) });
     i += 1;
@@ -104,8 +108,9 @@ function realStop(ctx, seq) {
   g.step = 'sit';
   g.seq += 1;
   pending = {};
-  hostBeat(ctx, false);
-  ctx.sound('go');
+  // TV: muzika staje ~0,7 s posle (telefoni već pozelene i sami odsviraju znak). Online: odmah.
+  if (ctx.online) hostBeat(ctx, false); else lingerUntil = performance.now() + TV_LATE * ctx.speed;
+  ctx.sound('go', { tvLate: true });
   ctx.broadcast();
   const sitSeq = g.seq;
   ctx.after(SIT_MS, () => settle(ctx, sitSeq));
@@ -159,6 +164,7 @@ function settle(ctx, seq) {
 
 function end(ctx) {
   const g = ctx.state.game;
+  lingerUntil = 0;
   hostBeat(ctx, false);
   const winner = g.alive.length === 1 ? g.alive[0] : null;
   if (winner) { const p = ctx.player(winner); if (p) p.score += WIN_BONUS; }
@@ -207,7 +213,7 @@ export function renderHost(ctx) {
   return `
     <section class="talk-live chairs-live ${g.step}">${label}
       <div class="chairs-row">${chairs}</div>
-      <h1 class="chairs-cue">${sit ? L('SEDI! 🪑', 'SIT! 🪑') : g.step === 'fake' ? '🤫 …' : L('🎵 Muzika svira… 💃', '🎵 Music playing… 💃')}</h1>
+      <h1 class="chairs-cue ${sit ? 'tv-late' : ''}" data-key="cue-${g.step}">${sit ? L('SEDI! 🪑', 'SIT! 🪑') : g.step === 'fake' ? '🤫 …' : L('🎵 Muzika svira… 💃', '🎵 Music playing… 💃')}</h1>
       <ul class="player-row">${g.alive.map((id) => chip(id, 'dancing')).join('')}</ul>
       <p class="muted">${L(`${g.alive.length} igrača · ${g.chairs} ${g.chairs === 1 ? 'stolica' : 'stolice'}`, `${g.alive.length} players · ${g.chairs} ${g.chairs === 1 ? 'chair' : 'chairs'}`)}</p>
       ${outList}
@@ -236,7 +242,7 @@ export function renderPlayer(pc) {
       : o.why === 'early' ? L('Tapnuo/la si pre vremena 🙊', 'You tapped too early 🙊')
         : o.why === 'asleep' ? L('Nisi seo/la na vreme 😴', "You didn't sit in time 😴")
           : L('Ostao/la si bez stolice', 'You were left without a chair');
-    return `<section class="tap-zone done out"><div class="huge">🍿</div><h2>${why}</h2><p class="muted">${L('Gledaj ko će poslednji sesti', 'Watch who gets the last chair')}</p></section>`;
+    return `<section class="tap-zone done out"><div class="huge">🍿</div><h2>${why}</h2><p class="muted">${L('Gledaj ko će poslednji sesti', 'Watch who gets the last chair')}</p>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   }
 
   if (g.step === 'result') {
@@ -253,10 +259,12 @@ export function renderPlayer(pc) {
   const key = `${g.nonce}:${g.seq}`;
   if (g.step === 'sit') {
     if (local.sitKey !== key) { local.sitKey = key; local.sitAt = performance.now(); local.sat = false; navigator.vibrate?.(60); }
+    phoneCue(pc, `sit:${key}`, 'go'); // sa TV-om: znak svira sam telefon, kad pozeleni
     if (local.sat) return `<section class="tap-zone done ok"><div class="huge">🪑</div><h2>${L('Sedi! Čekamo ostale…', 'Seated! Waiting for the others…')}</h2></section>`;
     return `<section class="tap-zone chairs-phone sit"><div class="tap-word">${L('SEDI!', 'SIT!')}</div><p>${L('TAPNI!', 'TAP!')}</p></section>`;
   }
-  // Muzika ili lažna pauza: ne diraj!
+  // Muzika ili lažna pauza: ne diraj! (Lažna pauza vibrira isto kao prava — vibracija ne sme da oda.)
+  if (g.step === 'fake' && local.fakeKey !== key) { local.fakeKey = key; navigator.vibrate?.(60); }
   return `
     <section class="tap-zone chairs-phone ${g.step}">
       <div class="round-label">${L('Runda', 'Round')} ${g.round} · ${g.chairs} 🪑</div>

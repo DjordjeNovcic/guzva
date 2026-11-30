@@ -1,10 +1,13 @@
 // 🎯 Zaustavi u okviru
 // Kvadratić leti levo-desno, a tapom ga zaustavljaš — cilj je da stane u zeleni okvir,
 // što bliže sredini. Svaka runda je brža, okvir je uži, a u poslednjim rundama se i okvir pomera.
-// Poeni: u okviru 5–10 (sredina = 10), van okvira 0.
+// Poeni: srednja trećina okvira +2, ostatak okvira +1, van okvira 0.
+// Na kraju runde TV pokaže gde je stao SVAČIJI kvadratić, na jednoj traci (okvir u sredini).
+// Traka za gledaoce (TV i tabla u online sobi) se animira samo CSS-om — kod glavnog ekrana
+// nema petlje koja bi dirala `document` (u online sobi to je ekran telefona onoga ko vodi igru).
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone } from './common.js';
+import { P, intro, introPhone, resultsAttrs, revealSound } from './common.js';
 
 export const meta = {
   id: 'stopper',
@@ -53,14 +56,10 @@ function nextRound(ctx) {
   const base = ROUNDS[g.round - 1];
   g.ids = ctx.activePlayers().map((p) => p.id);
   Object.assign(g, { step: 'run', cfg: { ...base, center: 0.2 + Math.random() * 0.6 }, stops: {}, result: null });
-  hostStart = performance.now();
   ctx.sound('go');
   ctx.broadcast();
-  startHostLoop(ctx);
   ctx.after(RUN_MS, () => endRound(ctx, g.round));
 }
-
-let hostStart = 0;
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
@@ -81,20 +80,9 @@ function endRound(ctx, round) {
     if (p) p.score += g.stops[id]?.pts ?? 0;
   }
   g.step = 'result';
-  ctx.sound('end');
+  revealSound(ctx, g.ids.length);
   ctx.broadcast();
-  ctx.after(5500, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
-}
-
-// Glavni ekran animira traku za gledaoce (vreme glavnog ekrana).
-function startHostLoop(ctx) {
-  const frame = () => {
-    const g = ctx.state.game;
-    if (!g || g.id !== 'stopper' || g.step !== 'run' || ctx.state.phase !== 'game') return;
-    paintTrack(document, g.cfg, performance.now() - hostStart);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+  ctx.after(Math.max(5500, 3000 + g.ids.length * 380), () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
 function paintTrack(doc, cfg, t) {
@@ -104,12 +92,19 @@ function paintTrack(doc, cfg, t) {
   if (win) win.style.left = `${(windowAt(cfg, t) - cfg.width / 2) * 100}%`;
 }
 
-function track(cfg, t, stops = []) {
+// Traka. Na telefonu je pomera JS (tačno vreme telefona). Na TV-u/tabli (anim) ide CSS animacija,
+// koja kreće kad se traka pojavi (data-key je nov svake runde).
+function track(cfg, t, stops = [], { anim = false, marker = true, key = '' } = {}) {
+  const pct = (v) => `${(v * 100).toFixed(2)}%`;
+  const clamp = (c) => Math.max(cfg.width / 2, Math.min(1 - cfg.width / 2, c)) - cfg.width / 2;
+  const winStyle = anim && cfg.moving
+    ? `left:${pct(clamp(cfg.center))}; --a:${pct(clamp(cfg.center - 0.22))}; --b:${pct(clamp(cfg.center + 0.22))}; animation-duration:${Math.round(Math.PI * 650)}ms; animation-delay:${-Math.round(Math.PI * 325)}ms;`
+    : `left:${pct(windowAt(cfg, t) - cfg.width / 2)};`;
   return `
-    <div class="stop-track">
-      <div class="stop-window" id="stop-window" style="left:${(windowAt(cfg, t) - cfg.width / 2) * 100}%; width:${cfg.width * 100}%"></div>
-      <div class="stop-marker" id="stop-marker" style="left:${markerAt(cfg, t) * 100}%"></div>
-      ${stops.map((s) => `<div class="stop-pin ${s.pts ? 'hit' : ''}" style="left:${s.x * 100}%"><span>${s.label}</span></div>`).join('')}
+    <div class="stop-track ${anim ? 'anim' : ''} ${anim && cfg.moving ? 'moving' : ''}" ${key ? `data-key="${key}"` : ''}>
+      <div class="stop-window" ${anim ? '' : 'id="stop-window"'} style="${winStyle} width:${pct(cfg.width)}"><i class="stop-core"></i></div>
+      ${marker ? `<div class="stop-marker" ${anim ? '' : 'id="stop-marker"'} style="left:${pct(anim ? 0 : markerAt(cfg, t))}; ${anim ? `animation-duration:${cfg.period}ms` : ''}"></div>` : ''}
+      ${stops.map((s, i) => `<div class="stop-pin ${s.pts === 2 ? 'hit core' : s.pts ? 'hit' : ''}" style="left:${pct(Math.max(0, Math.min(1, s.x)))}; --row:${i % 3}; --i:${i}"><span>${s.label}</span></div>`).join('')}
     </div>`;
 }
 
@@ -122,15 +117,18 @@ export function renderHost(ctx) {
     return `
       <section class="talk-live">${label}
         <h1>${L('Tapni da stane u okvir! 🎯', 'Tap to stop it in the box! 🎯')}</h1>
-        ${track(g.cfg, performance.now() - hostStart)}
+        ${track(g.cfg, 0, [], { anim: true, key: `r${g.round}` })}
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${id in g.stops ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${id in g.stops ? '✋' : '⏳'}</span></li>`).join('')}</ul>
       </section>`;
   }
-  // Rezultat: svako vidi gde je njegov kvadratić stao u odnosu na okvir (prikazujemo okvir u sredini).
-  const rows = g.ids.map((id) => ({ id, ...(g.stops[id] ?? { pts: 0 }) })).sort((a, b) => b.pts - a.pts);
+  // Rezultat: svi kvadratići na jednoj traci, u odnosu na okvir (okvir je u sredini — i kad se pomerao).
+  const rows = g.ids.map((id) => ({ id, ...(g.stops[id] ?? { pts: 0 }) }))
+    .sort((a, b) => b.pts - a.pts || (a.x == null) - (b.x == null) || Math.abs((a.x ?? 0) - (a.c ?? 0)) - Math.abs((b.x ?? 0) - (b.c ?? 0)));
+  const pins = rows.filter((r) => r.x != null).map((r) => ({ x: 0.5 + r.x - r.c, pts: r.pts, label: P(players, r.id)?.avatar ?? '•' }));
   return `
-    <section class="talk-live">${label}
-      <ol class="results">${rows.map((r, i) => `
+    <section class="talk-live stop-result">${label}
+      ${track({ ...g.cfg, center: 0.5, moving: false }, 0, pins.reverse(), { marker: false })}
+      <ol ${resultsAttrs(rows.length)}>${rows.map((r, i) => `
         <li class="result-row ${r.pts ? '' : 'is-out'}" style="--i:${i}">
           <span class="place">${i + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
           <span class="name">${esc(P(players, r.id)?.name ?? '')}</span>
@@ -150,7 +148,7 @@ function startPhoneLoop(pc) {
   const frame = () => {
     const g = pc.state?.game;
     if (!g || g.id !== 'stopper' || g.step !== 'run' || pc.local.stopped != null) { pc.local.loop = false; return; }
-    paintTrack(document, g.cfg, performance.now() - pc.local.startAt);
+    paintTrack(document, g.cfg, performance.now() - pc.local.startAt); // samo telefon (svoj ekran)
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -179,7 +177,7 @@ export function renderPlayer(pc) {
       <section class="tap-zone stopper-phone stopped">
         <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
         ${track(g.cfg, t)}
-        <h2>${scoreFor(g.cfg, t) ? L(`✅ ${scoreFor(g.cfg, t)} od 10`, `✅ ${scoreFor(g.cfg, t)} out of 10`) : L('❌ Promašaj', '❌ Miss')}</h2>
+        <h2>${scoreFor(g.cfg, t) === 2 ? L('🎯 U sredinu! +2', '🎯 Dead centre! +2') : scoreFor(g.cfg, t) ? L('✅ U okviru +1', '✅ In the box +1') : L('❌ Promašaj', '❌ Miss')}</h2>
         <p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>
       </section>`;
   }

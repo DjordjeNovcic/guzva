@@ -15,7 +15,7 @@ const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', 'games', f),
 const norm = (t) => String(t).toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 // Tačni odgovori iz samih fajlova igara.
-const LIAR = Object.fromEntries([...src('liar.js').matchAll(/\['(.+?)', '(.+?)'\]/g)].map((m) => [m[1], m[2]]));
+const LIAR = Object.fromEntries([...src('liar.js').matchAll(/^\s*\['(.+?)', '(.+?)'(?:, '.+?')?\],?$/gm)].map((m) => [m[1], m[2]]));
 const CLOSEST = Object.fromEntries([...src('closest.js').matchAll(/\['(.+?)', (\d+)\]/g)].map((m) => [m[1], Number(m[2])]));
 
 async function setup(game, browser) {
@@ -54,19 +54,31 @@ const podium = async (host) => Object.fromEntries((await host.locator('.podium-s
 
 const scenarios = {
   // Đorđe glasa istinu, Mika poveruje Đorđu, Žika Miki; Žika prvo pokuša da pošalje istinu (odbija se).
+  // Svi odgovori se na ekranu prikazuju isto (mala slova, bez kvačica) — tekst za klik se računa istom funkcijom.
   async liar({ host, bots, errors }) {
     for (let r = 1; r <= 4; r++) {
+      const tag = 'ABCD'[r - 1];
       await bots[0].page.waitForSelector(`form[data-form=g-lie]`, { timeout: 30000 });
       const q = (await bots[0].page.locator('.talk-phone h2').innerText()).trim();
-      await send(bots[0].page, 'g-lie', `Đorđeva laž ${r}`);
-      await send(bots[1].page, 'g-lie', `Mikina laž ${r}`);
+      if (!LIAR[q]) errors.push(`nema odgovora za: ${q}`);
       await send(bots[2].page, 'g-lie', LIAR[q]);
       await bots[2].page.waitForSelector('.error', { timeout: 5000 }).catch(() => errors.push(`runda ${r}: istina nije odbijena`));
-      await send(bots[2].page, 'g-lie', `Žikina laž ${r}`);
-      for (const [i, target] of [[0, LIAR[q]], [1, `Đorđeva laž ${r}`], [2, `Mikina laž ${r}`]]) {
+      if (/^\d+$/.test(LIAR[q])) {
+        const words = ['nula', 'jedan', 'dva', 'tri', 'četiri', 'pet', 'šest', 'sedam', 'osam', 'devet', 'deset', 'jedanaest'];
+        if (words[LIAR[q]]) {
+          await send(bots[2].page, 'g-lie', words[LIAR[q]]);
+          await bots[2].page.waitForSelector('form[data-form=g-lie]', { timeout: 3000 }).catch(() => errors.push(`runda ${r}: „${words[LIAR[q]]}“ nije odbijeno`));
+        }
+      }
+      await send(bots[0].page, 'g-lie', `Đorđeva laž ${tag}`);
+      await send(bots[1].page, 'g-lie', `Mikina izmišljotina ${tag}`);
+      await send(bots[2].page, 'g-lie', `Žikina bajka ${tag}`);
+      const shown = (t) => bots[0].page.evaluate(async (x) => (await import('/js/games/liar.js')).shown(x), t);
+      for (const [i, target] of [[0, LIAR[q]], [1, `Đorđeva laž ${tag}`], [2, `Mikina izmišljotina ${tag}`]]) {
         const p = bots[i].page;
         await p.waitForSelector('[data-g=vote]', { timeout: 20000 });
-        await p.locator('[data-g=vote]', { hasText: target }).first().click();
+        const label = await shown(target);
+        await p.locator('[data-g=vote]', { hasText: label }).first().click();
       }
       if (SHOTS && r === 1) { await host.waitForSelector('.answer-list.reveal'); await host.waitForTimeout(500); await host.screenshot({ path: `${SHOTS}/s-liar.png` }); }
       await host.waitForSelector('.answer-list.reveal', { timeout: 20000 });
@@ -118,10 +130,10 @@ const scenarios = {
     return { 'Đorđe': 10, Mika: 0, 'Žika': 10 };
   },
 
-  // Botovi uporede reči: ko ima drugačiju reč, uljez je; ostali glasaju za njega, uljez pogodi reč.
+  // Botovi uporede reči: ko ima drugačiju reč, uljez je; ostali glasaju za njega, uljez pogodi reč (3 runde).
   async imposter({ host, bots, errors }) {
     const expected = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
-    for (let r = 1; r <= 2; r++) {
+    for (let r = 1; r <= 3; r++) {
       await host.waitForSelector(`.talk-live .round-label:text-matches("Runda ${r}/", "i")`, { timeout: 30000 });
       const words = {};
       for (const b of bots) {
@@ -146,24 +158,37 @@ const scenarios = {
       const impPage = bots.find((b) => b.name === imp).page;
       await impPage.waitForSelector('form[data-form=g-guess]', { timeout: 15000 });
       await send(impPage, 'g-guess', word.toLowerCase());
+      await impPage.waitForSelector('.imp-sent, .result', { timeout: 5000 }).catch(() => errors.push(`runda ${r}: uljez ne vidi da je poslao`));
       await host.waitForSelector('.talk-live h1.escaped, .talk-live h1.caught', { timeout: 15000 });
       const text = await host.locator('.talk-live').innerText();
       if (!text.includes(imp)) errors.push(`runda ${r}: TV ne otkriva ${imp}`);
-      for (const b of bots) expected[b.name] += b.name === imp ? 2 : 2;
+      // Glasači za uljeza +2; uljez: nijedan izbegnut glas, ali pogodio reč +2.
+      for (const b of bots) expected[b.name] += 2;
       console.log(`  runda ${r}: reč ${word}, uljez ${imp} (${words[imp]}) → uhvaćen, pogodio reč`);
     }
     return expected;
   },
 
-  // Đorđe ponovi savršeno, Mika zameni prva dva, Žika ukuca sve prvi simbol sa table.
+  // Simboli se pale jedan po jedan: proba ih skuplja sa table dok svetle.
+  // Đorđe ponovi savršeno, Mika zameni prva dva (+1, skoro tačno), Žika ukuca sve isti simbol.
   async memory({ host, bots }) {
     const expected = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
+    await host.evaluate(() => {
+      window.__mem = {};
+      setInterval(() => {
+        const on = document.querySelector('.mem-flash .sym.on');
+        const r = document.querySelector('.round-label')?.textContent.match(/(\d+)\//)?.[1];
+        if (on && r) (window.__mem[r] ??= [])[Number(on.dataset.i)] = on.textContent.trim();
+      }, 15);
+    });
+    const lcs = (a, b) => { const t = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0)); for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]); return t[0][0]; };
     for (let r = 1; r <= 5; r++) {
       await host.waitForSelector(`.talk-live .round-label:text-matches("Runda ${r}/", "i")`, { timeout: 30000 });
-      await host.waitForSelector('.talk-live h1:has-text("Zapamti")', { timeout: 20000 });
-      const seq = await host.locator('.sym-row.big .sym').allInnerTexts();
+      if (SHOTS && r === 2) { await host.waitForSelector('.mem-flash .sym.on'); await host.screenshot({ path: `${SHOTS}/s-memory-flash.png` }); }
+      await bots[2].page.waitForSelector('.sym-btn', { timeout: 30000 });
+      const seq = await host.evaluate((k) => window.__mem[k] ?? [], String(r));
       const mika = [seq[1], seq[0], ...seq.slice(2)];
-      const pool = await (async () => { await bots[2].page.waitForSelector('.sym-btn', { timeout: 30000 }); return bots[2].page.locator('.sym-btn').allInnerTexts(); })();
+      const pool = await bots[2].page.locator('.sym-btn').allInnerTexts();
       const zika = Array(seq.length).fill(pool.find((s) => s !== seq[0]) ?? pool[0]);
       for (const [i, s] of [[0, seq], [1, mika], [2, zika]]) {
         const p = bots[i].page;
@@ -171,13 +196,12 @@ const scenarios = {
         for (const sym of s) await p.locator('.sym-btn', { hasText: sym }).first().click();
         await p.click('[data-g=send]');
       }
-      const hits = (s) => s.filter((x, k) => x === seq[k]).length;
-      const pts = (s) => (hits(s) === seq.length ? 2 : hits(s) * 2 >= seq.length ? 1 : 0);
+      const pts = (s) => (s.every((x, k) => x === seq[k]) ? 2 : lcs(seq, s) >= seq.length - 2 ? 1 : 0);
       expected['Đorđe'] += 2;
       expected.Mika += pts(mika);
       expected['Žika'] += pts(zika);
       await host.waitForSelector('.talk-live .results', { timeout: 20000 });
-      if (SHOTS && r === 5) { await host.waitForTimeout(600); await host.screenshot({ path: `${SHOTS}/s-memory.png` }); }
+      if (SHOTS && r === 5) { await host.waitForTimeout(2500); await host.screenshot({ path: `${SHOTS}/s-memory.png` }); }
     }
     return expected;
   },
@@ -204,6 +228,13 @@ const scenarios = {
       await host.waitForFunction(() => document.querySelectorAll('.drawing.tv polyline').length >= 3, null, { timeout: 5000 })
         .catch(() => errors.push(`runda ${r}: crtež nije stigao na TV`));
       const guessers = bots.filter((b) => b !== drawer);
+      // Skoro tačno (dve greške ili reč u frazi): TV ne sme da ispiše pokušaj, pogađač vidi „blizu“.
+      const w = norm(word);
+      const close = w.length >= 5 ? `${w[0]}${w[1] === 'q' ? 'z' : 'q'}${w[2] === 'x' ? 'z' : 'x'}${w.slice(3)}` : `veliki ${w}`;
+      await send(guessers[0].page, 'g-guess', close);
+      await guessers[0].page.waitForSelector('.draw-note.close', { timeout: 5000 }).catch(() => errors.push(`runda ${r}: pogađač ne vidi „blizu“ za ${close}`));
+      const feed = await host.locator('.guess-feed').innerText();
+      if (!/blizu/i.test(feed) || feed.toLowerCase().includes(close)) errors.push(`runda ${r}: TV ispisuje skoro tačan pokušaj: ${feed}`);
       await send(guessers[0].page, 'g-guess', 'nešto pogrešno');
       await host.waitForTimeout(200);
       if (SHOTS && r === 1) await host.screenshot({ path: `${SHOTS}/s-draw.png` });
@@ -212,7 +243,7 @@ const scenarios = {
       await send(guessers[0].page, 'g-guess', word.toLowerCase());
       expected[guessers[1].name] += 3;
       expected[guessers[0].name] += 2;
-      expected[drawer.name] += 2;
+      expected[drawer.name] += 2; // +1 po pogađaču (najviše +3)
       await host.waitForSelector('.draw-live h1.accent', { timeout: 20000 });
       console.log(`  runda ${r}: crta ${drawer.name}, reč ${word}`);
     }

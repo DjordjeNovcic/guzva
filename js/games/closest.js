@@ -1,9 +1,10 @@
 // 🎯 Najbliži
 // Pitanje čiji je odgovor broj. Svako upiše procenu, a TV ih postavi na brojevnu liniju
-// oko tačnog odgovora. Najbliži +3, drugi +2, treći +1.
-import { esc, shuffle, store } from '../ui.js';
+// zajedno sa tačnim odgovorom. Najbliži +3, drugi +2, treći +1.
+// Pitanja sa odgovorima i procene su tajni (`_qs`, `_answer`, `_guesses`) do otkrivanja.
+import { esc } from '../ui.js';
 import { L, byLang, fmtNum, getLang } from '../i18n.js';
-import { P, intro, introPhone, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone } from './common.js';
+import { P, intro, introPhone, pickFresh, reactBar, resultsAttrs, REVEAL_STEP, revealSound, since, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone } from './common.js';
 
 export const meta = {
   id: 'closest',
@@ -21,21 +22,10 @@ const QUESTIONS_SR = [
   // Jugo, ćevapi i naše gluposti
   ['Koliko konjskih snaga ima Jugo 45?', 45],
   ['Koliko kubika ima motor Juga 45?', 903],
-  ['Koliko Juga (dugačkih 3,5 m) stane branik do branika od Beograda do Novog Sada (80 km), otprilike?', 22857],
-  ['Koliko ćevapa ima u porciji „deset u pola“?', 10],
-  ['Ako svaki dan pojedeš 3 ćevapa, koliko je to ćevapa za godinu dana?', 1095],
-  ['Koliko nula je imala novčanica od 500 milijardi dinara iz 1993?', 11],
-  ['Koliko brojeva ima u bubnju našeg Lota (7 od …)?', 39],
   ['Koliko različitih kombinacija postoji u Lotu 7 od 39?', 15380937],
   ['Koliko poslanika sedi u Skupštini Srbije?', 250],
   ['Koliko gradskih opština ima Beograd?', 17],
-  ['Koliko litara piva ima u gajbi od 20 flaša od pola litra?', 10],
-  ['Koliko čašica rakije od 0,03 l možeš da natočiš iz jedne litre (cele čašice)?', 33],
   ['Koliko epizoda ima serija „Vruć vetar“?', 10],
-  ['Koliko slova ima reč „otorinolaringolog“?', 17],
-  ['Koliko slova ima reč „prestolonaslednikovica“?', 22],
-  ['Koliko slova ima u rečenici „Riba ribi grize rep“ (bez razmaka)?', 16],
-  ['Ako piješ 2 kafe dnevno od 18. do 80. rođendana, koliko je to kafa (bez prestupnih godina)?', 45260],
   ['Koliko kilometara ima autoputem od Beograda do Niša, otprilike?', 237],
   // Životinje, ali one čudne stvari
   ['Koliko očiju ima većina paukova?', 8],
@@ -60,7 +50,6 @@ const QUESTIONS_SR = [
   ['Koliko metara je dugačko tanko crevo odraslog čoveka, otprilike?', 6],
   ['Koliko dlaka ima na glavi prosečan čovek, otprilike?', 100000],
   ['Koliko puta u minuti čovek trepne, otprilike?', 15],
-  ['Koliko godina prespava čovek koji živi 75 godina, a spava 8 sati dnevno?', 25],
   ['Koliko kalorija ima u kilogramu sala, otprilike?', 7700],
   // Rekordi i ludaci
   ['Koliko godina je živela najstarija osoba ikad (Žana Kalman)?', 122],
@@ -85,15 +74,12 @@ const QUESTIONS_SR = [
   ['Koliko kugli ima na stolu za bilijar „osmicu“, sa belom?', 16],
   ['Koliko polja sa brojevima ima tabla za pikado?', 20],
   ['Koliko igrača jednog tima je u vodi u vaterpolu (sa golmanom)?', 7],
-  ['Koliko utakmica se odigra u ligi od 16 klubova ako svako igra sa svakim dvaput?', 240],
   // Igre i kocka
   ['Koliki je zbir svih brojeva na ruletu?', 666],
   ['Koliko polja ima evropski rulet (sa nulom)?', 37],
   ['Koliko tačkica ukupno ima komplet domina (do dupla šest)?', 168],
   ['Koliko figura ima na šahovskoj tabli na početku partije?', 32],
   ['Koliko kvadrata svih veličina ima na šahovskoj tabli?', 204],
-  ['Koliko preseka ima tabla za igru go (19 × 19)?', 361],
-  ['Koliko karata u špilu vredi 10 (desetke, žandari, dame, kraljevi)?', 16],
   ['Koliko pokemona ima prva generacija?', 151],
   // Tehnika
   ['Koliko sekundi traje prvi video ikad postavljen na Jutjub?', 19],
@@ -107,48 +93,48 @@ const QUESTIONS_SR = [
   ['Koliko filmova ima glavni serijal „Brzi i žestoki“ (do 2023)?', 10],
   ['Koliko epizoda ima glavna saga „Ratovi zvezda“?', 9],
   ['Koliko „Roki“ filmova postoji (bez „Krida“)?', 6],
-  ['Koliko prstenova moći ima u „Gospodaru prstenova“ (3 + 7 + 9 + 1)?', 20],
   ['Koliko godina je spavala Uspavana lepotica?', 100],
-  ['Saberi: patuljci iz Snežane + Ali-Babini razbojnici + dalmatinci + praseta iz bajke. Koliko je to?', 151],
   ['Koliko crnih dirki ima klavir?', 36],
-  ['Koliko belih dirki ima klavir?', 52],
-  ['Koliko žica imaju zajedno gitara, violina, bas-gitara i koncertna harfa?', 61],
-  // Računaj, majstore
-  ['Koliko nogu imaju zajedno 3 pauka, 2 kokoške i jedna krava?', 32],
-  ['Koliko prstiju (ruke i noge) ima fudbalski tim od 11 igrača?', 220],
-  ['Koliko točkova imaju zajedno 7 bicikala, 4 tricikla i 3 automobila?', 38],
-  ['Koliko ušiju ima u autobusu sa 52 putnika i vozačem?', 106],
-  ['Koliko zuba imaju zajedno četiri odrasla čoveka sa svim umnjacima?', 128],
-  ['Koliko minuta ima februar u prestupnoj godini?', 41760],
-  ['Koliko sati ima prestupna godina?', 8784],
-  ['Koliko sekundi traje film od 2 sata i 17 minuta?', 8220],
-  ['Koliko sekundi ima mesec od 30 dana?', 2592000],
-  ['Koliko dana traje milion sekundi (zaokruženo)?', 12],
+  // Neverovatno, ali tačno
+  ['Koliko kilograma je teško srce plavog kita, otprilike?', 180],
+  ['Koliko godina je imala najstarija poznata grenlandska ajkula (najmanje, po proceni naučnika)?', 272],
+  ['Koliko nogu ima stonoga sa najviše nogu ikad pronađena (2021)?', 1306],
+  ['Koliko puta je Britni Galivan presavila jedan list papira napola (svetski rekord)?', 12],
+  ['Koliko puta je čuvara parka Roja Salivana udario grom (i preživeo)?', 7],
+  ['Koliko izlazaka Sunca vide astronauti na Međunarodnoj svemirskoj stanici za 24 sata?', 16],
+  ['Koliko loptica za golf je Alan Šepard udario na Mesecu?', 2],
+  ['Koliko tona boje se potroši svaki put kad se farba Ajfelov toranj?', 60],
+  ['Koliko zakivaka drži Ajfelov toranj, otprilike?', 2500000],
+  ['Na koliko načina može da se spoji šest običnih Lego kockica 2×4?', 915103765],
+  ['Koliko kockica ima u igri Dženga?', 54],
+  ['Koliko kućica ima u standardnom Monopolu?', 32],
+  ['Koliko sekundi traje rekordni let kokoške?', 13],
+  ['Na kojoj visini (u metrima) se lešinar sudario sa avionom 1973?', 11300],
+  ['Koliko čamaca za spasavanje je imao Titanik?', 20],
+  ['Koliko minuta je Titaniku trebalo da potone posle udara u santu, otprilike?', 160],
+  ['Koliko sekundi je trajao prvi let braće Rajt?', 12],
+  ['Za koliko dana je izgrađen Empajer Stejt Bilding, otprilike?', 410],
+  ['Koliko kamenih kipova (moai) ima na Uskršnjem ostrvu, otprilike?', 900],
+  ['Koliko kineskih terakota ratnika je pronađeno, otprilike?', 8000],
+  ['Koliko sopstvenih golova je dao jedan tim sa Madagaskara 2002, u znak protesta?', 149],
+  ['Koliko grama zlata mora da ima olimpijska zlatna medalja (najmanje)?', 6],
+  ['Koliko litara mleka treba za kilogram tvrdog sira, otprilike?', 10],
+  ['Koliko jaja godišnje snese moderna kokoška nosilja, otprilike?', 300],
+  ['Koliko Big Mekova je Don Gorski pojeo do maja 2018?', 30000],
+  ['Koliko reči prosečan čovek izgovori dnevno, otprilike?', 16000],
+  ['Koliko minuta su Armstrong i Oldrin šetali po Mesecu, otprilike?', 151],
+  ['Koliko traje jedan dan (jedan okret oko sebe) na Veneri, u zemaljskim danima?', 243],
+  ['Koliko stepeni Celzijusa je vrela munja, otprilike?', 30000],
+  ['Koliko kilometara na čas leti Međunarodna svemirska stanica, otprilike?', 28000],
+  ['Koliko litara vode ima olimpijski bazen, otprilike?', 2500000],
+  ['Koliko jezera ima Finska, otprilike?', 188000],
   ['Koliko godina bi brojao do milijardu, jedan broj u sekundi (zaokruženo)?', 32],
-  ['Koliko je 99 × 99?', 9801],
-  ['Koliko je 12 × 12 × 12?', 1728],
-  ['Koliko je 1 × 2 × 3 × 4 × 5 × 6 × 7?', 5040],
-  ['Koliko je 2 na šesnaesti stepen?', 65536],
-  ['Koliki je zbir svih brojeva od 1 do 100?', 5050],
-  ['Koliko prostih brojeva ima manjih od 100?', 25],
-  ['Koliko puta se cifra 7 pojavi u brojevima od 1 do 100?', 20],
   ['Koliko nula ima gugol?', 100],
-  ['Koliko rukovanja ima kad se 20 ljudi rukuje svako sa svakim?', 190],
-  ['Koliko puta za 24 sata otkuca sat koji kuca samo pune sate (u 3 sata — 3 puta)?', 156],
-  ['Koliko minuta ima do ponoći ako je 17:23?', 397],
-  ['Koliko dana ima od 1. januara do 31. avgusta u običnoj godini?', 243],
-  ['Koliko koraka od 80 cm napraviš na 5 kilometara?', 6250],
-  ['Koliko kocki šećera od 5 g ima u kilogramu?', 200],
-  ['Koliko čaša od 2 dl možeš da napuniš iz bureta od 50 litara?', 250],
-  ['Koliko čokolada od 100 g je teško kao slon od 5 tona?', 50000],
-  ['Koliko litara vode ode na tuširanje od 10 minuta, ako curi 12 litara u minuti?', 120],
   // --- ostala pitanja ---
   ['Koliko kostiju ima odrastao čovek?', 206],
   ['Koliko država ima Evropska unija?', 27],
-  ['Koliko sekundi ima jedan dan?', 86400],
   ['Koliko kilometara je obim Zemlje oko ekvatora?', 40075],
   ['Koliko metara je visok Mont Everest?', 8849],
-  ['Koliko tipki ima klavir?', 88],
   ['Koliko polja ima šahovska tabla?', 64],
   ['Koliko kilometara je u proseku Mesec udaljen od Zemlje?', 384400],
   ['Koliko metara je visok Burdž Kalifa?', 828],
@@ -184,16 +170,10 @@ const QUESTIONS_SR = [
   ['Koliko kilometara je dug Nil?', 6650],
   ['Koliko kilometara u sekundi prelazi svetlost?', 299792],
   ['Koliko miliona kilometara je Zemlja u proseku udaljena od Sunca?', 150],
-  ['Koliko sekundi putuje svetlost od Sunca do Zemlje?', 499],
   ['Koliko ljudi je hodalo po Mesecu?', 12],
   ['Koliko država su članice Ujedinjenih nacija?', 193],
   ['Koliko kostiju ima u ljudskoj šaci (sa ručnim zglobom)?', 27],
-  ['Koliko sekundi ima jedna nedelja?', 604800],
   // --- vreme i kalendar ---
-  ['Koliko dana ima prestupna godina?', 366],
-  ['Koliko minuta ima jedan dan?', 1440],
-  ['Koliko sati ima jedna nedelja?', 168],
-  ['Koliko sati ima jedna godina (koja nije prestupna)?', 8760],
   ['Koliko je sati vremenska razlika između Beograda i Njujorka?', 6],
   // --- ljudsko telo ---
   ['Koliko hromozoma ima čovek?', 46],
@@ -214,9 +194,6 @@ const QUESTIONS_SR = [
   ['Koliko metara ima jedna milja?', 1609],
   ['Koliko grama ima jedna funta?', 454],
   ['Koliko mililitara ima jedan američki galon?', 3785],
-  ['Koliko je 37 × 23?', 851],
-  ['Koliko je 17 × 17?', 289],
-  ['Koliko je 2 na deseti stepen?', 1024],
   // --- istorija ---
   ['Koliko minuta je trajao najkraći rat u istoriji (Anglo-zanzibarski)?', 38],
   ['Koliko godina je vladala kraljica Elizabeta II?', 70],
@@ -227,7 +204,7 @@ const QUESTIONS_SR = [
   ['Koliko puta je Jugoslavija/Srbija bila svetski prvak u košarci (muški)?', 5],
   ['Koliko centimetara je visok košarkaški koš?', 305],
   ['Koliko stotinki traje svetski rekord na 100 m (Jusein Bolt, 9,…)?', 958],
-  ['Koliko nedelja je Novak Đoković ukupno bio prvi na ATP listi?', 428],
+  ['Koliko nedelja je Novak Đoković ukupno bio prvi na ATP listi (zaključno sa 2024)?', 428],
   ['Koliko olimpijskih medalja ima Majkl Felps?', 28],
   ['Koliko timova igra u NBA ligi?', 30],
   ['Koliko reprezentacija igra na Svetskom prvenstvu u fudbalu 2026?', 48],
@@ -235,8 +212,6 @@ const QUESTIONS_SR = [
   // --- igre ---
   ['Koliko karata ima standardni špil (bez džokera)?', 52],
   ['Koliko polja ima tabla za Monopol?', 40],
-  ['Koliko pločica ima komplet domina (do dupla šest)?', 28],
-  ['Koliko je zbir svih tačkica na jednoj kockici za igru?', 21],
   ['Koliko malih kockica se vidi spolja na Rubikovoj kocki 3×3?', 26],
   // --- građevine i mesta ---
   ['Koliko metara je visok Empajer Stejt Bilding (do krova)?', 381],
@@ -322,29 +297,154 @@ const QUESTIONS_SR = [
 
 // English: universal facts translated, Serbia-specific ones swapped for international/UK/US ones.
 const QUESTIONS_EN = [
+  // --- MADHOUSE: numbers nobody knows by heart ---
+  // Food and drink
+  ["Roughly how many grams of sugar are in a 330 ml can of Coca-Cola?", 35],
+  ["Roughly how many litres of milk does it take to make 1 kg of hard cheese?", 10],
+  ["Roughly how many litres of maple sap does it take to make 1 litre of maple syrup?", 40],
+  ["How many hot dogs did Joey Chestnut eat in 10 minutes to set the 2021 record?", 76],
+  ["Roughly how many seeds are on the outside of one strawberry?", 200],
+  ["Roughly how many kernels are on an average ear of corn?", 800],
+  ["Roughly how many eggs does a modern laying hen lay in a year?", 300],
+  ["Roughly how many litres of water does it take to grow the cotton for one T-shirt?", 2700],
+  ["Roughly how many litres of water does it take to produce 1 kg of beef?", 15000],
+  ["How many Big Macs had Don Gorske eaten by May 2018?", 30000],
+  ["Roughly how many calories are in a kilogram of body fat?", 7700],
+  // Animals, but the weird stuff
+  ["How many teeth does an adult dog have?", 42],
+  ["How many teeth does an adult cat have?", 30],
+  ["How many toes does a cat have in total, on all four paws?", 18],
+  ["Roughly how many hours a day does a cat sleep?", 15],
+  ["How many eyelids does a camel have on each eye?", 3],
+  ["Roughly how fast can an ostrich run, in km/h?", 70],
+  ["Roughly how many kilograms does an adult male African elephant weigh?", 6000],
+  ["Roughly how many days does a housefly live?", 28],
+  ["Roughly how many times per second does a hummingbird beat its wings?", 50],
+  ["How many eyes do most spiders have?", 8],
+  ["How many compartments does a cow's stomach have?", 4],
+  ["How many arms does a squid have, counting its two long tentacles?", 10],
+  ["How many legs does a lobster have, counting its claws?", 10],
+  ["Roughly how many kilograms does a blue whale's heart weigh?", 180],
+  ["Roughly how many metres long can a blue whale grow?", 30],
+  ["Roughly how many teeth does a great white shark have at any one time?", 300],
+  ["The leggiest animal ever found (a millipede, 2021) has how many legs?", 1306],
+  ["Scientists estimate the oldest known Greenland shark was at least how many years old?", 272],
+  ["Roughly how many million eggs can an ocean sunfish carry at once?", 300],
+  ["Roughly how many centimetres long is a giraffe's tongue?", 50],
+  ["Roughly how many days can a cockroach live without its head?", 7],
+  ["Roughly how many kilometres does an Arctic tern fly on its yearly migration?", 70000],
+  ["At what altitude, in metres, did a Rüppell's vulture collide with a plane in 1973?", 11300],
+  ["How many metres deep is the record dive of a Cuvier's beaked whale?", 2992],
+  ["How many seconds is the record for the longest flight by a chicken?", 13],
+  ["Roughly how fast can a greyhound run, in km/h?", 72],
+  ["Up to roughly how many eggs can a queen bee lay in a single day?", 2000],
+  ["How many stomachs does a starfish have?", 2],
+  // The human body
+  ["Roughly how many bones does a newborn baby have?", 300],
+  ["Roughly how many metres long is the adult small intestine?", 6],
+  ["Roughly how many hairs are on the average human head?", 100000],
+  ["Roughly how many times a minute does a person blink?", 15],
+  ["Roughly how many words does the average person speak per day?", 16000],
+  ["Roughly how many breaths does an adult take per day?", 20000],
+  ["Roughly how many hours a day does a newborn baby sleep?", 16],
+  // Records and maniacs
+  ["How old was Jeanne Calment, the oldest person who ever lived?", 122],
+  ["How many children did the woman with the most children ever have (per Guinness)?", 69],
+  ["How many kilograms did the heaviest man ever weigh, at his peak?", 635],
+  ["Roughly how many centimetres tall was the shortest adult man ever?", 55],
+  ["For how many minutes did Budimir Šobat hold his breath in his 2021 world record (rounded down)?", 24],
+  ["How many hours did the longest kiss on record (Thailand, 2013) last, rounded down?", 58],
+  ["How many digits of pi did Rajveer Meena recite from memory in 2015?", 70000],
+  ["How many centimetres is the men's high jump world record (Sotomayor)?", 245],
+  ["How many centimetres is the men's long jump world record (Powell)?", 895],
+  ["How fast, in km/h, was John Isner's record serve (the fastest one the ATP recognises)?", 253],
+  ["How many steps do runners climb in the Empire State Building Run-Up?", 1576],
+  ["Britney Gallivan set a record by folding a single sheet of paper in half how many times?", 12],
+  ["How many times was park ranger Roy Sullivan struck by lightning (and survived)?", 7],
+  ["How many own goals did a Madagascan team score in protest in a single 2002 league match?", 149],
+  ["How many golf balls did Alan Shepard hit on the Moon?", 2],
+  ["Roughly how many minutes did Armstrong and Aldrin spend walking on the Moon?", 151],
+  // Space, the silly side
+  ["How many sunrises do astronauts on the ISS see every 24 hours?", 16],
+  ["Roughly how fast does the International Space Station travel, in km/h?", 28000],
+  ["Roughly how hot is a bolt of lightning, in °C?", 30000],
+  ["How many Earth days does one day (one spin) on Venus last?", 243],
+  // Buildings and landmarks, the odd numbers
+  ["How many tonnes of paint are used each time the Eiffel Tower is repainted?", 60],
+  ["By roughly how many centimetres can the Eiffel Tower grow on a hot summer day?", 15],
+  ["Roughly how many rivets hold the Eiffel Tower together?", 2500000],
+  ["How many centimetres long is the Statue of Liberty's index finger?", 244],
+  ["How many rooms does Buckingham Palace have?", 775],
+  ["How many rooms does the White House have?", 132],
+  ["How many windows does the Empire State Building have?", 6514],
+  ["Roughly how many days did it take to build the Empire State Building?", 410],
+  ["Roughly how many million bricks were used to build the Empire State Building?", 10],
+  ["How many years did it take to carve Mount Rushmore?", 14],
+  ["How many metres tall is each face on Mount Rushmore?", 18],
+  ["How many steps lead up to the top of Big Ben's tower?", 334],
+  ["Roughly how many tonnes does the Big Ben bell weigh?", 14],
+  ["Roughly how many stone statues (moai) are there on Easter Island?", 900],
+  ["Roughly how many terracotta warriors have been found in China?", 8000],
+  ["How many steps make up the Spanish Steps in Rome?", 135],
+  ["Roughly how many litres of water are in an Olympic swimming pool?", 2500000],
+  // Games, toys and sport trivia nobody knows
+  ["What do all the numbers on a roulette wheel add up to?", 666],
+  ["How many pockets are on a European roulette wheel, including the zero?", 37],
+  ["How many dots are there in total in a double-six set of dominoes?", 168],
+  ["How many squares of all sizes are there on a chessboard?", 204],
+  ["How many dimples does a golf ball most commonly have?", 336],
+  ["How many ways can six standard 2×4 LEGO bricks be combined?", 915103765],
+  ["How many possible number combinations are there in EuroMillions?", 139838160],
+  ["How many blocks come in a standard game of Jenga?", 54],
+  ["How many little houses come in a standard Monopoly set?", 32],
+  ["How many cards are in a tarot deck?", 78],
+  ["How many points is the letter Q worth in English Scrabble?", 10],
+  ["How many stitches are on an official Major League baseball?", 108],
+  ["How many feathers are on a badminton shuttlecock?", 16],
+  ["How many seconds is the NBA shot clock?", 24],
+  ["How many laps is the Monaco Grand Prix?", 78],
+  ["How many hurdles are in a 110 m hurdles race?", 10],
+  ["How many grams must an Olympic gold medal contain in actual gold (at least)?", 6],
+  ["Roughly how many tennis balls are used at Wimbledon each year?", 55000],
+  ["Roughly how many kilometres long is the Tour de France?", 3500],
+  ["Roughly how many grams does a tennis ball weigh?", 58],
+  ["How many centimetres wide is a football goal?", 732],
+  ["How many centimetres high is a tennis net in the middle, roughly?", 91],
+  // Tech and everyday absurd numbers
+  ["How many seconds long is the first video ever uploaded to YouTube?", 19],
+  ["How many characters fit in one SMS text message?", 160],
+  ["How many kilobytes fit on a 3.5-inch floppy disk?", 1440],
+  ["How many songs did the first iPod promise to put in your pocket?", 1000],
+  ["How many keys does a standard full-size US keyboard have?", 104],
+  // Films, fairy tales and history oddities
+  ["How many official James Bond films had been made by 2021?", 25],
+  ["How many films are in the main Fast & Furious series (up to 2023)?", 10],
+  ["How many films are in the main Star Wars saga (the Skywalker episodes)?", 9],
+  ["How many Rocky films are there (not counting Creed)?", 6],
+  ["How many years did Sleeping Beauty sleep?", 100],
+  ["How many lifeboats did the Titanic carry?", 20],
+  ["Roughly how many minutes did the Titanic take to sink after hitting the iceberg?", 160],
+  ["How many seconds did the Wright brothers' first powered flight last?", 12],
+  ["Roughly how many lakes does Finland have?", 188000],
+  ["Roughly how many islands make up the Maldives?", 1190],
+  ["How many countries share a land border with China?", 14],
+  // --- other questions ---
   ["How many bones does an adult human have?", 206],
   ["How many countries are in the European Union?", 27],
-  ["How many seconds are there in a day?", 86400],
   ["About how many kilometres is the Earth's circumference at the equator?", 40075],
   ["How many metres tall is Mount Everest?", 8849],
-  ["How many keys does a standard piano have?", 88],
-  ["In what year did humans first walk on the Moon?", 1969],
   ["How many squares are on a chessboard?", 64],
   ["On average, about how many kilometres away is the Moon?", 384400],
   ["How many metres tall is the Burj Khalifa?", 828],
   ["How many countries are there in Africa?", 54],
   ["How old was Nikola Tesla when he died?", 86],
   ["How many metres long is a marathon?", 42195],
-  ["In what year did the Titanic sink?", 1912],
   ["How many years did the Hundred Years' War actually last?", 116],
   ["How many teeth does an adult have (including wisdom teeth)?", 32],
   ["How many metres per second does sound travel in air at 20 °C, roughly?", 343],
-  ["In what year did Alexander Graham Bell patent the telephone?", 1876],
   ["How many stars are on the US flag?", 50],
   ["About how many metres tall is the Eiffel Tower today?", 330],
   ["How many steps lead to the top of the Eiffel Tower?", 1665],
-  ["In what year did the Berlin Wall fall?", 1989],
-  ["In what year did Novak Djokovic win Wimbledon for the first time?", 2011],
   ["How many Grand Slam singles titles had Novak Djokovic won by the end of 2024?", 24],
   ["How many minutes did the longest tennis match in history last (Isner vs Mahut)?", 665],
   ["How many metres tall is Kilimanjaro?", 5895],
@@ -358,25 +458,17 @@ const QUESTIONS_EN = [
   ["About how many kilometres long is the Nile?", 6650],
   ["How many kilometres per second does light travel (rounded down)?", 299792],
   ["On average, about how many million kilometres is the Earth from the Sun?", 150],
-  ["About how many seconds does light take to travel from the Sun to the Earth?", 499],
   ["How many people have walked on the Moon?", 12],
   ["How many countries are members of the United Nations?", 193],
   ["How many bones are in the human hand (including the wrist)?", 27],
-  ["How many seconds are there in a week?", 604800],
-  ["How many days are in a leap year?", 366],
-  ["How many minutes are in a day?", 1440],
-  ["How many hours are in a week?", 168],
-  ["How many hours are in a (non-leap) year?", 8760],
   ["How many hours ahead of New York is London (most of the year)?", 5],
   ["How many chromosomes does a human have?", 46],
   ["How many baby teeth does a child have?", 20],
   ["How many centimetres tall was the tallest man ever (Robert Wadlow)?", 272],
   ["About what percentage of the Earth's surface is covered by water?", 71],
-  ["How many planets are in our Solar System?", 8],
   ["How many Earth days does it take Mars to orbit the Sun?", 687],
   ["About how many kilometres is the Earth's diameter at the equator?", 12756],
   ["Roughly how many kilometres up does the International Space Station orbit?", 400],
-  ["In what year did Yuri Gagarin become the first person in space?", 1961],
   ["About how many days did the Apollo 11 mission last?", 8],
   ["Roughly how many billion people lived on Earth in 2024?", 8],
   ["How many elements are in the periodic table?", 118],
@@ -385,21 +477,11 @@ const QUESTIONS_EN = [
   ["How many metres are in a mile (rounded)?", 1609],
   ["How many grams are in a pound (rounded)?", 454],
   ["How many millilitres are in a US gallon (rounded)?", 3785],
-  ["What is 37 × 23?", 851],
-  ["What is 17 × 17?", 289],
-  ["What is 2 to the power of 10?", 1024],
-  ["In what year did Columbus reach the Americas?", 1492],
-  ["In what year did World War II begin?", 1939],
-  ["In what year did World War I end?", 1918],
-  ["In what year was Nikola Tesla born?", 1856],
   ["About how many minutes did the shortest war in history (Anglo-Zanzibar War) last?", 38],
   ["How many years did Queen Elizabeth II reign?", 70],
   ["How old was Queen Elizabeth II when she died?", 96],
   ["In what year was Google founded?", 1998],
-  ["In what year was Facebook founded?", 2004],
-  ["In what year was YouTube founded?", 2005],
   ["In what year was the first iPhone released?", 2007],
-  ["In what year was the first PlayStation released in Japan?", 1994],
   ["How many times have Brazil won the men's football World Cup?", 5],
   ["How many centimetres high is a basketball hoop?", 305],
   ["Usain Bolt's 100 m world record is 9.xx seconds. What is it in hundredths of a second?", 958],
@@ -407,10 +489,8 @@ const QUESTIONS_EN = [
   ["How many teams play in the NBA?", 30],
   ["How many teams play at the 2026 FIFA World Cup?", 48],
   ["How many balls are on a snooker table at the start of a frame (including the cue ball)?", 22],
-  ["How many cards are in a standard deck (without jokers)?", 52],
   ["How many spaces are there around a Monopoly board?", 40],
   ["How many tiles are in a standard double-six set of dominoes?", 28],
-  ["What do all the dots on a standard die add up to?", 21],
   ["How many small cubes are visible from the outside of a 3×3 Rubik's Cube?", 26],
   ["How many metres tall is the Empire State Building (to the roof)?", 381],
   ["About how many metres tall is the Leaning Tower of Pisa?", 56],
@@ -450,15 +530,7 @@ const QUESTIONS_EN = [
   ["Roughly how many hours long is a day on Jupiter?", 10],
   ["Roughly how many thousand Earths could fit inside the Sun?", 1300],
   ["Roughly how hot is the surface of Venus, in °C?", 465],
-  ["In what year was the Hubble Space Telescope launched?", 1990],
   ["In what year was Pluto demoted from being a planet?", 2006],
-  ["In what year did Constantinople fall to the Ottomans?", 1453],
-  ["In what year was the Bastille stormed?", 1789],
-  ["In what year did the USA declare independence?", 1776],
-  ["In what year was Archduke Franz Ferdinand assassinated in Sarajevo?", 1914],
-  ["In what year were the first modern Olympic Games held?", 1896],
-  ["In what year was the first Harry Potter film released?", 2001],
-  ["In what year did the Beatles release their first single, “Love Me Do”?", 1962],
   ["How old was Mozart when he died?", 35],
   ["How many books are in the main Harry Potter series?", 7],
   ["How many seasons does Game of Thrones have?", 8],
@@ -477,121 +549,100 @@ const QUESTIONS_EN = [
   ["How many calories are in one gram of fat?", 9],
   ["How many pixels wide is a Full HD screen?", 1920],
   ["How many characters were allowed in a tweet when Twitter started?", 140],
-  ["How many letters are in the English alphabet?", 26],
-  ["In what year did England win the football World Cup?", 1966],
-  ["In what year was the Battle of Hastings?", 1066],
-  ["In what year was Magna Carta sealed?", 1215],
-  ["In what year was the Great Fire of London?", 1666],
   ["How many senators sit in the US Senate?", 100],
   ["How many members sit in the US House of Representatives?", 435],
   ["How many metres tall is Ben Nevis, the UK's highest mountain?", 1345],
   ["About how many metres tall is the Shard in London?", 310],
   ["How many metres tall is the London Eye?", 135],
-  ["In what year did the Channel Tunnel open?", 1994],
   ["How many years did Queen Victoria reign?", 63],
   ["Abraham Lincoln was which number US president?", 16],
   ["How many players does a baseball team have on the field?", 9],
   ["How many points is a touchdown worth in American football (before the extra point)?", 6],
   ["How many yards are there between the goal lines of an American football field?", 100],
-  ["In what year was the first Wimbledon Championship held?", 1877],
   ["How many feet are in a mile?", 5280],
   ["How many ounces are in a pound?", 16],
   ["How many millilitres are in a British pint (rounded)?", 568],
   ["In what year was the first Star Wars film released?", 1977],
-  ["In what year did Disneyland open in California?", 1955],
-  ["How many dwarfs are there in Snow White?", 7],
   ["How many players per team are on the ice in ice hockey (including the goalie)?", 6],
   ["In what year did the Wright brothers make their first powered flight?", 1903],
-  ["In what year did euro banknotes and coins go into circulation?", 2002],
-  ["In what year was Wikipedia launched?", 2001],
-  ["In what year was Amazon founded?", 1994],
-  ["In what year was Microsoft founded?", 1975],
-  ["In what year was Apple founded?", 1976],
-  ["In what year was Instagram launched?", 2010],
   ["How many sides does a British 50p coin have?", 7],
   ["How many squares are on a Scrabble board?", 225],
   ["How many tiles are in a standard English Scrabble set?", 100],
   ["How many pieces are on the board at the start of a chess game?", 32],
   ["How many black keys does a standard piano have?", 36],
-  ["How many strings does a violin have?", 4],
   ["How many countries share a land border with Germany?", 9],
   ["How many US states border Canada?", 13],
-  ["In what year did Hawaii become a US state?", 1959],
   ["In what year was the Eiffel Tower completed?", 1889],
-  ["In what year was the first FIFA World Cup held?", 1930],
   ["How many times have Germany (including West Germany) won the men's football World Cup?", 4],
   ["How many World Cups did Pelé win?", 3],
-  ["In what year did Usain Bolt set his 100 m world record?", 2009],
   ["Absolute zero is minus how many degrees Celsius (rounded)?", 273],
   ["Roughly how many litres of blood does an adult have?", 5],
-  ["In what year was the first Harry Potter book published?", 1997],
   ["How many Oscars did The Lord of the Rings: The Return of the King win?", 11],
-  ["In what year did the Beatles break up?", 1970],
   ["How old was Elvis Presley when he died?", 42],
-  ["In what year was William Shakespeare born?", 1564],
   ["How many sonnets did Shakespeare write?", 154],
-  ["How many degrees are there in a full circle?", 360],
-  ["What is 12 × 12?", 144],
   ["How many metres tall is Denali, the highest peak in North America?", 6190],
   ["How many metres tall is Mount Kosciuszko, Australia's highest peak?", 2228],
-  ["In what year did the Sydney Opera House open?", 1973],
   ["How many provinces does Canada have?", 10],
-  ["How many Olympic gold medals did Michael Phelps win?", 23],
-  ["In what year did the Chernobyl disaster happen?", 1986],
   ["How many years did Nelson Mandela spend in prison?", 27],
-  ["In what year did the Soviet Union break up?", 1991],
-  ["In what year was President John F. Kennedy assassinated?", 1963],
   ["How many Apollo missions landed people on the Moon?", 6],
   ["How many moons does Mars have?", 2],
-  ["In what year was Sputnik 1, the first satellite, launched?", 1957],
-  ["How many bones are in a human foot?", 26],
   ["How many neck vertebrae does a giraffe have?", 7],
   ["How many minutes does a rugby union match last (without stoppages)?", 80],
   ["How many balls are bowled in an over in cricket?", 6],
   ["How many Pokémon were in the original Pokémon Red and Blue?", 151],
-  ["In what year was Super Mario Bros. first released in Japan?", 1985],
-  ["In what year was the first Toy Story film released?", 1995],
   ["What is the international dialling code for the UK?", 44],
-  ["What is the emergency phone number in the UK?", 999],
-  ["What is the emergency phone number in the USA?", 911],
   ["How many digits are in a standard Visa or Mastercard card number?", 16],
 ];
 
 const fmt = (n) => fmtNum(n);
 
-// Srpski: „.“ je hiljada, „,“ decimala. Engleski: „,“ je hiljada, „.“ decimala.
-const parseNum = (raw) => Number(getLang() === 'en'
-  ? String(raw ?? '').replace(/[\s,]/g, '')
-  : String(raw ?? '').replace(/\s|\./g, '').replace(',', '.'));
-
-export function start(ctx) {
-  ctx.state.game = { id: 'closest', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro', qs: pickQuestions(ROUNDS) };
-  ctx.broadcast();
-  ctx.after(6000, () => nextRound(ctx));
+// Broj iz onoga što je neko otkucao. Srpski: „1.500“ = 1500, „1.5“ i „1,5“ = 1,5.
+// Engleski: „1,500“ = 1500, „1.5“ i „1,5“ = 1,5. Tačka/zarez pa tačno 3 cifre = hiljade (u jeziku gde je to običaj).
+// Može i „2 miliona“, „1,5 mlrd“, „3k“; jedinice iza broja („8849 m“, „20 min“) se zanemaruju.
+export function parseNum(raw) {
+  const s = String(raw ?? '').trim().toLowerCase().replace(/[\s'’_]/g, '');
+  const m = s.match(/-?\d[\d.,]*/);
+  if (!m) return NaN;
+  let num = m[0].replace(/[.,]+$/, '');
+  const rest = s.slice(m.index + m[0].length);
+  const thousandsSep = getLang() === 'en' ? ',' : '.';
+  const dots = (num.match(/\./g) ?? []).length;
+  const commas = (num.match(/,/g) ?? []).length;
+  if (dots && commas) {
+    const dec = num.lastIndexOf('.') > num.lastIndexOf(',') ? '.' : ',';
+    num = num.split(dec === '.' ? ',' : '.').join('').replace(dec, '.');
+  } else if (dots || commas) {
+    const sep = dots ? '.' : ',';
+    const count = dots || commas;
+    const grouped = new RegExp(`^-?\\d{1,3}(\\${sep}\\d{3})+$`).test(num);
+    if (grouped && (sep === thousandsSep || count > 1)) num = num.split(sep).join('');
+    else if (count === 1) num = num.replace(sep, '.');
+    else return NaN;
+  }
+  const mul = /^(mlrd|milijard|billion|bn(?![a-z]))/.test(rest) ? 1e9
+    : /^(mil|mln)/.test(rest) ? 1e6
+      : /^(k(?![a-z])|hilj|thousand)/.test(rest) ? 1e3 : 1;
+  const n = Number(num) * mul;
+  return Number.isFinite(n) ? n : NaN;
 }
 
-let answer = 0;
-
-// Pitanja se ne ponavljaju dok ne prođu sva: pamtimo koja su bila (na uređaju koji vodi igru).
-function pickQuestions(n) {
-  const lang = getLang();
-  const KEY = lang === 'sr' ? 'ludnica:closest:seen' : `ludnica:closest:seen:${lang}`;
+export function start(ctx) {
   const QUESTIONS = byLang({ sr: QUESTIONS_SR, en: QUESTIONS_EN });
-  let seen = [];
-  try { seen = JSON.parse(store.get(KEY) ?? '[]'); } catch { /* */ }
-  let fresh = QUESTIONS.filter(([q]) => !seen.includes(q));
-  if (fresh.length < n) { seen = []; fresh = QUESTIONS; } // sva su viđena — kreće ispočetka
-  const picked = shuffle(fresh).slice(0, n);
-  store.set(KEY, JSON.stringify([...seen, ...picked.map(([q]) => q)]));
-  return picked;
+  ctx.state.game = {
+    id: 'closest', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro',
+    // Pitanja (sa odgovorima) su tajna: na telefone ide samo tekst trenutnog pitanja.
+    // Ista se ne ponavljaju dok ne prođu sva (pamti uređaj koji vodi igru).
+    _qs: pickFresh(`closest:${getLang()}`, QUESTIONS, ROUNDS, (q) => q[0]),
+  };
+  ctx.broadcast();
+  ctx.after(6000, () => nextRound(ctx));
 }
 
 function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
-  const [question, value] = g.qs[g.round - 1];
-  answer = value;
-  Object.assign(g, { question, answer: null, guesses: {}, result: null, step: 'guess' });
+  const [question, value] = g._qs[(g.round - 1) % g._qs.length];
+  Object.assign(g, { question, answer: null, guessed: [], _answer: value, _guesses: {}, result: null, step: 'guess' });
   g.ids = ctx.activePlayers().map((p) => p.id);
   startTimer(ctx, g, GUESS_MS);
   ctx.sound('go');
@@ -604,22 +655,27 @@ export function onMessage(ctx, from, type, payload) {
   if (type !== 'guess' || g.step !== 'guess' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
   const n = parseNum(payload.value);
   if (!Number.isFinite(n)) return;
-  g.guesses[from] = n;
+  g._guesses[from] = n;
+  if (!g.guessed.includes(from)) g.guessed.push(from);
   ctx.sound('pass');
-  if (g.ids.every((id) => id in g.guesses || !ctx.player(id)?.connected)) reveal(ctx, g.round);
+  if (g.ids.every((id) => g.guessed.includes(id) || !ctx.player(id)?.connected)) reveal(ctx, g.round);
   else ctx.broadcast();
 }
+
+const revealMs = (n) => 250 + n * REVEAL_STEP + 300;
 
 function reveal(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round || g.step !== 'guess') return;
   ctx.clearTimers();
   stopTimer(g);
-  const rows = Object.entries(g.guesses).map(([id, v]) => ({ id, v, diff: Math.abs(v - answer) })).sort((a, b) => a.diff - b.diff);
-  // Isti razmak = isti poeni.
+  const answer = g._answer;
+  const rows = Object.entries(g._guesses).map(([id, v]) => ({ id, v, diff: Math.abs(v - answer) })).sort((a, b) => a.diff - b.diff);
+  // Isti razmak = isto mesto i isti poeni.
   let place = 0;
   rows.forEach((r, i) => {
     if (i > 0 && r.diff !== rows[i - 1].diff) place = i;
+    r.place = place + 1;
     r.pts = POINTS[place] ?? 0;
   });
   for (const r of rows) {
@@ -628,10 +684,37 @@ function reveal(ctx, round) {
   }
   g.answer = answer;
   g.result = rows;
+  g.ms = revealMs(rows.length);
   g.step = 'reveal';
   ctx.sound('end');
   ctx.broadcast();
-  ctx.after(8000, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
+  revealSound(ctx, rows.length);
+  ctx.after(7000 + rows.length * REVEAL_STEP, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
+}
+
+// Brojevna linija od najmanje do najveće vrednosti (procene + tačan odgovor).
+// Kad se vrednosti razlikuju i po 30 puta i više, skala je logaritamska — da se bliske procene ne slepe u jednu tačku.
+function lineOf(values) {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  if (hi === lo) return { pos: () => 50, lo, hi };
+  if (lo > 0 && hi / lo > 30) {
+    const a = Math.log10(lo);
+    const b = Math.log10(hi);
+    return { pos: (v) => 4 + ((Math.log10(v) - a) / (b - a)) * 92, lo, hi, log: true };
+  }
+  return { pos: (v) => 4 + ((v - lo) / (hi - lo)) * 92, lo, hi };
+}
+
+// Oznake koje su preblizu idu u drugi red (do 3 reda), da se avatari ne preklope.
+function rowsFor(marks) {
+  const last = [-99, -99, -99];
+  return marks.map((m) => {
+    let row = last.findIndex((x) => m.x - x >= 8);
+    if (row < 0) row = last.indexOf(Math.min(...last));
+    last[row] = m.x;
+    return row;
+  });
 }
 
 export function renderHost(ctx) {
@@ -643,23 +726,28 @@ export function renderHost(ctx) {
   if (g.step === 'guess') {
     return `
       <section class="talk-live">${label}${q}
-        <p class="rules">${L('Upiši procenu na telefonu', 'Type your guess on your phone')} · ${Object.keys(g.guesses).length}/${g.ids.length}</p>
+        <p class="rules">${L('Upiši procenu na telefonu', 'Type your guess on your phone')} · ${g.guessed.length}/${g.ids.length}</p>
         ${timerHost(g)}
+        <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.guessed.includes(id) ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.guessed.includes(id) ? '✅' : '🤔'}</span></li>`).join('')}</ul>
       </section>`;
   }
-  // Brojevna linija: tačan odgovor u sredini, procene relativno (±100% od odgovora).
-  const pos = (v) => 50 + Math.max(-1, Math.min(1, (v - g.answer) / (Math.abs(g.answer) || 1))) * 45;
+  const n = g.result.length;
+  const line = lineOf([g.answer, ...g.result.map((r) => r.v)]);
+  const marks = g.result.map((r, i) => ({ r, i, x: line.pos(r.v) })).sort((a, b) => a.x - b.x);
+  const rowOf = rowsFor(marks);
   return `
-    <section class="talk-live">${label}${q}
+    <section class="talk-live closest-reveal">${label}${q}
       <div class="answer-big">${L('Tačno', 'Answer')}: <b>${fmt(g.answer)}</b></div>
       <div class="timeline num-line">
         <div class="axis"></div>
-        <div class="target-line"><span>🎯</span></div>
-        ${g.result.map((r, i) => `<div class="mark ${i === 0 ? 'best' : ''}" style="left:${pos(r.v)}%; --row:${i % 3}"><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span><span class="t">${fmt(r.v)}</span></div>`).join('')}
+        <div class="target-line" style="left:${line.pos(g.answer)}%"><span>🎯</span></div>
+        ${marks.map((m, k) => `<div class="mark ${m.r.place === 1 ? 'best' : ''}" style="left:${m.x}%; --row:${rowOf[k]}"><span class="avatar">${P(players, m.r.id)?.avatar ?? ''}</span><span class="t">${fmt(m.r.v)}</span></div>`).join('')}
+        ${line.hi !== line.lo ? `<span class="edge left">${fmt(line.lo)}</span><span class="edge right">${fmt(line.hi)}${line.log ? ' <small>(log)</small>' : ''}</span>` : ''}
       </div>
-      <ol class="results">${g.result.map((r, i) => `
+      ${n ? '' : `<p class="rules">${L('Niko nije poslao procenu 🦗', 'Nobody sent a guess 🦗')}</p>`}
+      <ol ${resultsAttrs(n)}>${g.result.map((r, i) => `
         <li class="result-row" style="--i:${i}">
-          <span class="place">${i + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
+          <span class="place">${r.place}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
           <span class="name">${esc(P(players, r.id)?.name ?? '')}</span>
           <span class="ms">${fmt(r.v)} <small class="muted">(±${fmt(r.diff)})</small></span>
           <span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span>
@@ -673,23 +761,27 @@ export function renderPlayer(pc) {
   if (g.step === 'intro') return introPhone(meta, L('Kucaš samo broj. Ne mora tačno — samo bliže od ostalih!', 'Just type a number. It doesn’t have to be exact — just closer than everyone else!'));
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.draft = {}; local.sent = null; }
+  const cheer = reactBar(L('Navijaj:', 'Cheer:'));
+  if (!g.ids?.includes(id)) return `<section class="tap-zone intro"><div class="huge">👀</div><h2>${L('Gledaš ovu rundu', 'You’re watching this round')}</h2><p class="muted">${esc(g.question ?? '')}</p>${cheer}</section>`;
   if (g.step === 'guess') {
-    const mine = g.guesses?.[id] ?? local.sent;
-    if (mine != null) return `<section class="tap-zone intro"><div class="huge">🤞</div><h2>${fmt(mine)}</h2><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}</section>`;
+    if (local.sent != null || g.guessed?.includes(id)) return `<section class="tap-zone intro"><div class="huge">🤞</div><h2>${local.sent != null ? fmt(local.sent) : '✅'}</h2><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}${cheer}</section>`;
     return `
       <section class="tap-zone talk-phone">
         <h2>${esc(g.question)}</h2>
         ${timerPhone(g, local)}
-        ${textForm(local, { name: 'g-num', placeholder: L('Tvoja procena (broj)', 'Your guess'), button: L('Pošalji', 'Send'), max: 12, mode: 'numeric' })}
+        ${local.bad === key ? `<p class="error">${L('Upiši broj (npr. 1500 ili 1,5) 🙂', 'Type a number (e.g. 1500 or 1.5) 🙂')}</p>` : ''}
+        ${textForm(local, { name: 'g-num', placeholder: L('Tvoja procena (broj)', 'Your guess'), button: L('Pošalji', 'Send'), max: 16, mode: 'decimal' })}
       </section>`;
   }
   const r = g.result.find((x) => x.id === id);
   return `
     <section class="tap-zone result">
-      <div class="huge">${r?.pts === 3 ? '🎯' : r?.pts ? '👌' : '🙈'}</div>
       <h2>${L('Tačno', 'Answer')}: ${fmt(g.answer)}</h2>
       <p>${r ? `${L('Ti', 'You')}: ${fmt(r.v)}` : L('Nisi poslao/la procenu', 'You didn’t send a guess')}</p>
-      <p class="pts-big">+${r?.pts ?? 0}</p>
+      <div class="b2-late" style="--late:${g.ms ?? 0}ms; --since:${since(local, 'closest-res', key)}">
+        <div class="huge">${r?.pts === 3 ? '🎯' : r?.pts ? '👌' : '🙈'}</div>
+        ${r ? `<p class="pts-big">${r.place}. · +${r.pts}</p>` : ''}
+      </div>
     </section>`;
 }
 
@@ -697,8 +789,9 @@ export function playerSubmit(pc, form) {
   const g = pc.state.game;
   if (form.dataset.form !== 'g-num' || g.step !== 'guess') return;
   const raw = takeDraft(pc.local, 'g-num').trim();
+  if (!raw) return;
   const n = parseNum(raw);
-  if (!raw || !Number.isFinite(n)) return;
+  if (!Number.isFinite(n)) { pc.local.bad = `${g.nonce}:${g.round}`; pc.render(); return; }
   pc.local.sent = n;
   pc.send('guess', { nonce: g.nonce, round: g.round, value: raw });
   pc.render();

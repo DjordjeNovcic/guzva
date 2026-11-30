@@ -1,4 +1,4 @@
-// Automatska proba Dvoboja: svi igraju senzorom (lažni deviceorientation događaji).
+// Automatska proba Dvoboja: svi igraju senzorom (lažni deviceorientation događaji, kao pravi telefon — stalno).
 // Žika se u svom prvom dvoboju trgne prerano. Posmatrač se kladi.
 //   python3 -m http.server 4180 &
 //   node tests/duel.cjs [http://localhost:4180] [folder-za-slike]
@@ -42,8 +42,14 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   await bots[0].page.waitForSelector('.game-chip.on[data-game=duel]');
   await bots[0].page.click('[data-action=start]');
 
-  const tilt = (page, beta) => page.evaluate((b) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: 0 })), beta);
-  for (const b of bots) await tilt(b.page, 0); // senzori „postoje“, telefon u ruci
+  // „Telefon“: senzor javlja nagib stalno (svakih 50 ms); __beta = trenutni nagib.
+  for (const b of bots) {
+    await b.page.evaluate(() => {
+      window.__beta = 0; // telefon u ruci
+      setInterval(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: window.__beta, gamma: 0 })), 50);
+    });
+  }
+  const tilt = (page, beta) => page.evaluate((b) => { window.__beta = b; window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: 0 })); }, beta);
 
   let finished = false;
   const run = async (bot) => {
@@ -61,6 +67,10 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
           if (bot.earlyOnce) {
             bot.earlyOnce = false;
             await p.waitForTimeout(300);
+            await tilt(p, -35); // mali trzaj zglobom (−80° → −35°) se NE računa kao pucanj
+            await p.waitForTimeout(200);
+            await tilt(p, -80);
+            await p.waitForTimeout(100);
             await tilt(p, 0); // trgne se pre PUC!
           } else {
             // Precizno: u stranici čekamo PUC! pa posle `delay` ms podižemo telefon.
@@ -70,6 +80,7 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
                 if (!zone) return resolve();
                 if (zone.dataset.duelSignal !== 'go') return requestAnimationFrame(tick);
                 setTimeout(() => {
+                  window.__beta = 0;
                   window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 0, gamma: 0 }));
                   resolve();
                 }, delay);
@@ -108,11 +119,11 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
       await host.screenshot({ path: `${SHOTS}/d1-par.png` });
       for (const b of bots) await b.page.screenshot({ path: `${SHOTS}/d1-${b.name}.png` });
     }
-    if (SHOTS && !shot.fake && (await host.locator('.duel-signal.signal-fake').count())) {
+    if (SHOTS && !shot.fake && (await host.locator(".duel-signal.signal-fake").first().isVisible().catch(() => false))) {
       shot.fake = 1;
       await host.screenshot({ path: `${SHOTS}/d2-lazni.png` });
     }
-    if (SHOTS && !shot.go && (await host.locator('.duel-signal.signal-go').count())) {
+    if (SHOTS && !shot.go && (await host.locator(".duel-signal.signal-go").first().isVisible().catch(() => false))) {
       shot.go = 1;
       await host.screenshot({ path: `${SHOTS}/d3-puc.png` });
     }

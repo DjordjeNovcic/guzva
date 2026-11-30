@@ -2,11 +2,14 @@
 // Držiš telefon mirno kao štap. Plovak ponekad samo zaigra (lažno!), a kad riba stvarno zagrize —
 // ekran pocrveni i piše VUCI!: trgni telefon naviše. Ko trgne prvi, dobija ribu.
 // Ko trgne ranije (na lažni trzaj ili od nervoze) — ostaje bez mamca u toj rundi.
-// Trzaj i brzinu meri sam telefon; bez senzora se tapne po ekranu.
+// Trzaj i brzinu meri sam telefon; tap po ekranu je uvek rezerva — ali SVAKI tap pre VUCI! je
+// „prerano“ (i sa senzorom), inače bi tapkanje bez prestanka bilo najbolja taktika.
+// Sa TV-om: VUCI! prvo pokažu (i odsviraju) telefoni, TV ~0,7 s kasnije. Lažni trzaj plovka
+// vibrira isto kao pravi ugriz, da vibracija ne oda ribu.
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone } from './common.js';
-import { fakeShake, handlePerm, listenMotion, motion, onMotion, permButton, sensorNote } from './motion.js';
+import { P, intro, introPhone, phoneCue, reactBar } from './common.js';
+import { handlePerm, listenMotion, motion, permButton, sensorNote } from './motion.js';
 
 export const meta = {
   id: 'fishing',
@@ -36,14 +39,11 @@ export function start(ctx) {
   ctx.after(6000, () => nextRound(ctx));
 }
 
-let caught = []; // [{ id, rt }] u ovoj rundi
-
 function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   g.ids = ctx.activePlayers().map((p) => p.id);
-  Object.assign(g, { step: 'wait', lost: {}, nib: 0, result: null, fish: g.fishes[g.round - 1], seq: (g.seq ?? 0) + 1 });
-  caught = [];
+  Object.assign(g, { step: 'wait', lost: {}, nib: 0, result: null, fish: g.fishes[g.round - 1], seq: (g.seq ?? 0) + 1, _caught: [] });
   ctx.broadcast();
   const biteAt = rand(...WAIT);
   // 0–2 lažna trzaja plovka pre pravog.
@@ -60,7 +60,7 @@ function bite(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round || g.step !== 'wait') return;
   g.step = 'bite';
-  ctx.sound('go');
+  ctx.sound('go', { tvLate: true }); // sa TV-om: telefon sam svira znak, TV kasni
   ctx.broadcast();
   ctx.after(BITE_MS, () => settle(ctx, round));
 }
@@ -72,9 +72,9 @@ export function onMessage(ctx, from, type, payload) {
     g.lost[from] = true;
     ctx.sound('out');
     ctx.broadcast();
-  } else if (type === 'catch' && g.step === 'bite' && !g.lost[from] && !caught.some((c) => c.id === from)) {
-    caught.push({ id: from, rt: Math.max(0, Math.min(5000, Number(payload.rt) || 5000)) });
-    if (g.ids.every((id) => g.lost[id] || caught.some((c) => c.id === id) || !ctx.player(id)?.connected)) settle(ctx, g.round);
+  } else if (type === 'catch' && g.step === 'bite' && !g.lost[from] && !g._caught.some((c) => c.id === from)) {
+    g._caught.push({ id: from, rt: Math.max(0, Math.min(5000, Number(payload.rt) || 5000)) });
+    if (g.ids.every((id) => g.lost[id] || g._caught.some((c) => c.id === id) || !ctx.player(id)?.connected)) settle(ctx, g.round);
   }
 }
 
@@ -82,7 +82,7 @@ function settle(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round || g.step !== 'bite') return;
   ctx.clearTimers();
-  caught.sort((a, b) => a.rt - b.rt);
+  const caught = g._caught.sort((a, b) => a.rt - b.rt);
   const gained = {};
   caught.forEach((c, i) => { gained[c.id] = i === 0 ? 2 : i === 1 ? 1 : 0; });
   for (const id of Object.keys(g.lost)) gained[id] = -1;
@@ -117,15 +117,14 @@ export function renderHost(ctx) {
   const biting = g.step === 'bite';
   return `
     <section class="talk-live fish-live ${g.step}">${label}
-      <div class="fish-pond"><span class="fish-float ${biting ? 'under' : ''}" data-seq="${g.round}-${g.nib}-${g.step}">${biting ? '💦' : '🔴'}</span></div>
-      <h1 class="fish-cue">${biting ? L('VUCI! 🎣', 'PULL! 🎣') : L('Ššš… mirno…', 'Shh… hold still…')}</h1>
+      <div class="fish-pond"><span class="fish-float ${biting ? 'under tv-late' : ''}" data-seq="${g.round}-${g.nib}-${g.step}">${biting ? '💦' : '🔴'}</span></div>
+      <h1 class="fish-cue ${biting ? 'tv-late' : ''}" data-key="fish-cue-${g.step}">${biting ? L('VUCI! 🎣', 'PULL! 🎣') : L('Ššš… mirno…', 'Shh… hold still…')}</h1>
       ${row}
     </section>`;
 }
 
 // --- telefon ----------------------------------------------------------------
 let cur = null;
-let wired = false;
 let loop = null;
 
 // Prerano: tek ozbiljan trzaj (da te ne kazni drhtanje ruke). Ulov: dovoljno je i glatko
@@ -147,20 +146,6 @@ function pull(pc) {
   navigator.vibrate?.(40);
   pc.send('catch', { nonce: g.nonce, round: g.round, rt: Math.round(performance.now() - local.biteAt) });
   pc.render();
-}
-
-function wire() {
-  if (wired) return;
-  wired = true;
-  // Zamena bez senzora (tap) stiže kao „jerk“.
-  onMotion((kind) => {
-    if (kind !== 'jerk' || !cur || motion.ok) return;
-    const pc = cur; const g = pc.state?.game;
-    if (!g || g.id !== 'fishing' || !g.ids?.includes(pc.id)) return;
-    if (pc.local.actedKey === `${g.nonce}:${g.round}`) return;
-    if (g.step === 'wait' && performance.now() - (pc.local.roundAt ?? 0) > 600) early(pc);
-    else if (g.step === 'bite' && pc.local.biteAt) pull(pc);
-  });
 }
 
 function startLoop() {
@@ -187,7 +172,6 @@ function startLoop() {
 
 export function renderPlayer(pc) {
   listenMotion();
-  wire();
   cur = pc;
   const g = pc.state.game;
   const { local, id } = pc;
@@ -195,7 +179,7 @@ export function renderPlayer(pc) {
     return introPhone(meta, L('Drži telefon kao štap za pecanje i gledaj plovak.', 'Hold your phone like a fishing rod and watch the float.'))
       .replace('</section>', `${permButton()}${sensorNote()}</section>`);
   }
-  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', "You're in from the next round")}</h2></section>`;
+  if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', "You're in from the next round")}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.lost = false; local.pulled = false; local.biteAt = 0; local.base = null; local.roundAt = performance.now(); motion.peak = 0; }
   if (g.step === 'result') {
@@ -208,14 +192,17 @@ export function renderPlayer(pc) {
         <p class="pts-big">${pts > 0 ? '+' : ''}${pts}</p>
       </section>`;
   }
-  if (g.lost?.[id] || local.lost) return `<section class="tap-zone done out"><div class="huge">🪝❌</div><h2>${L('Prerano! Ostao/la si bez mamca', 'Too early! You lost your bait')}</h2><p class="pts-big">−1</p></section>`;
+  if (g.lost?.[id] || local.lost) return `<section class="tap-zone done out"><div class="huge">🪝❌</div><h2>${L('Prerano! Ostao/la si bez mamca', 'Too early! You lost your bait')}</h2><p class="pts-big">−1</p>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   if (g.step === 'bite') {
     if (!local.biteAt) { local.biteAt = performance.now(); local.base = motion.gravOk ? [motion.gx, motion.gy, motion.gz] : null; motion.peak = 0; navigator.vibrate?.([200, 60, 200]); }
+    phoneCue(pc, `bite:${key}`, 'go');
     startLoop();
     if (local.pulled) return `<section class="tap-zone done ok"><div class="huge">🎣</div><h2>${L('Vučeš…', 'Reeling in…')}</h2></section>`;
     return `<section class="tap-zone fish-phone bite"><div class="tap-word">${L('VUCI!', 'PULL!')}</div><p>${motion.ok ? L('Podigni telefon — ili tapni!', 'Lift your phone — or tap!') : L('TAPNI!', 'TAP!')}</p></section>`;
   }
   startLoop();
+  // Lažni trzaj plovka vibrira isto kao pravi ugriz.
+  if (g.nib && local.nibSeen !== `${key}:${g.nib}`) { local.nibSeen = `${key}:${g.nib}`; navigator.vibrate?.([200, 60, 200]); }
   return `
     <section class="tap-zone fish-phone wait">
       <div class="round-label">${L('Riba', 'Fish')} ${g.round}/${g.rounds}</div>
@@ -228,14 +215,14 @@ export function renderPlayer(pc) {
 
 export function playerTap(pc, event) {
   const g = pc.state.game;
-  if (event?.target?.closest?.('[data-motion]')) return;
+  if (event?.target?.closest?.('[data-motion], [data-action]')) return;
   cur = pc;
+  const { local } = pc;
+  if (!g?.ids?.includes(pc.id) || local.actedKey === `${g.nonce}:${g.round}` || g.lost?.[pc.id]) return;
   // Na VUCI! tap važi uvek (i kad senzor radi) — rezerva ako telefon ne oseti pokret.
-  if (g?.step === 'bite' && motion.ok) {
-    if (pc.local.biteAt && pc.local.actedKey !== `${g.nonce}:${g.round}`) pull(pc);
-    return;
-  }
-  if ((g?.step === 'wait' || g?.step === 'bite') && !motion.ok) fakeShake(20);
+  if (g.step === 'bite' && local.biteAt) pull(pc);
+  // Pre VUCI! svaki tap je prerano — za sve (prvih 0,6 s runde se ne računa: tap sa prošlog ekrana).
+  else if (g.step === 'wait' && performance.now() - (local.roundAt ?? 0) > 600) early(pc);
 }
 
 export function playerRelease(pc, event) { handlePerm(pc, event); }

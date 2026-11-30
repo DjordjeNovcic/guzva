@@ -1,5 +1,6 @@
-// Automatska proba „Najduža reč“: Đorđe uvek pošalje najdužu moguću reč (bot je nađe u rečniku),
+// Automatska proba „Najduža reč“ (2 runde): Đorđe uvek pošalje najdužu moguću reč (bot je nađe u rečniku),
 // Mika pošalje kraću pravu reč, a Žika prvo izmišljenu reč (mora biti odbijena), pa pravu od 2–3 slova.
+// Na kraju: rečnik ne stigne — igra mora da se završi sa porukom (ne sme da zaglavi).
 //   python3 -m http.server 4180 &
 //   node tests/words.cjs [http://localhost:4180] [folder-za-slike]
 const { chromium } = require('playwright');
@@ -55,8 +56,8 @@ const formable = (letters) => { const c = counts(letters); return WORDS.filter((
   };
 
   const expected = { Đorđe: 0, Mika: 0, Žika: 0 };
-  for (let round = 1; round <= 3; round++) {
-    await bots[0].page.waitForSelector(`.words-phone .round-label:text-matches("Runda ${round}/3", "i")`, { timeout: 30000 });
+  for (let round = 1; round <= 2; round++) {
+    await bots[0].page.waitForSelector(`.words-phone .round-label:text-matches("Runda ${round}/2", "i")`, { timeout: 30000 });
     const letters = (await bots[0].page.locator('.phone-tiles .tile').allInnerTexts()).map((t) => t.toLowerCase());
     const all = formable(letters);
     const longest = all[0];
@@ -95,6 +96,29 @@ const formable = (letters) => { const c = counts(letters); return WORDS.filter((
   for (const [name, pts] of Object.entries(expected)) {
     const got = Number(podium.find((t) => t.includes(name))?.match(/(-?\d+) p/)?.[1]);
     if (got !== pts) errors.push(`${name}: očekivano ${pts}, dobijeno ${got}`);
+  }
+  // Rečnik ne stiže (pukla veza): igra ne sme da zaglavi — poruka, pa kraj igre.
+  {
+    const ctx2 = await browser.newContext();
+    await ctx2.route('**/vendor/words-*.txt', (route) => route.abort());
+    const h = await ctx2.newPage();
+    h.on('pageerror', (e) => errors.push(`host2: ${e.message}`));
+    await h.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.25`);
+    const code2 = (await h.locator('.room-code').innerText()).replace(/\s/g, '');
+    for (const [i, name] of ['A', 'B'].entries()) {
+      const p = await ctx2.newPage();
+      await p.goto(`${BASE}/?room=${code2}${FLAG}`);
+      await p.fill('input[name=name]', name);
+      await p.locator('.avatar-pick').nth(i + 2).click();
+      await p.click('button[type=submit]');
+      await p.waitForSelector('.center-card');
+    }
+    await h.click('[data-game=words]');
+    await h.click('[data-action=start]');
+    await h.waitForSelector('.game-intro:has-text("Rečnik")', { timeout: 20000 }).catch(() => errors.push('bez rečnika: nema poruke'));
+    await h.waitForSelector('.final', { timeout: 20000 }).catch(() => errors.push('bez rečnika: igra je zaglavila'));
+    console.log('bez rečnika: poruka i kraj igre ✔');
+    await ctx2.close();
   }
   await browser.close();
   if (errors.length) { console.error('GREŠKE:', errors); process.exit(1); }

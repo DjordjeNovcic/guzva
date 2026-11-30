@@ -1,5 +1,6 @@
-// Automatska proba Sabotera: 3 igrača, svako je jednom saboter. Igrači rešavaju zadatke
-// (čitaju tačan odgovor sa TV-a), saboter stalno sabotira, Đorđe i Mika glasaju tačno.
+// Automatska proba Sabotera: 3 igrača. Svako drži prst da vidi ulogu, igrači rešavaju zadatke
+// (čitaju tačan odgovor sa TV-a), saboter dugim pritiskom otvara moći i sabotira, Đorđe i Mika glasaju tačno.
+// Proverava i da svi telefoni izgledaju isto.
 //   python3 -m http.server 4180 &
 //   node tests/sabotage.cjs [http://localhost:4180] [folder-za-slike]
 const { chromium } = require('playwright');
@@ -51,26 +52,61 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
     return true;
   }, selector);
 
+  // Pritisak bez puštanja (uloga se vidi dok je prst na ekranu; moći posle dugog pritiska).
+  const press = (page, selector) => page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return false;
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    return true;
+  }, selector);
+  const release = (page) => page.evaluate(() => document.querySelector('#app')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  const looks = {}; // izgled telefona tokom zadataka (klase), da proverimo da saboter izgleda isto
+
   const run = async (bot) => {
     const p = bot.page;
     let lastSab = 0;
     let n = 0;
+    let peeked = null;
     while (!finished) {
       try {
-        if (await p.locator('.sab-phone.secret.evil').count()) saboteurs[await round()] = bot.name;
+        // Uloga: drži prst, pročitaj, pusti. Pre pritiska ekran mora biti isti za sve.
+        if (await p.locator('.sab-phone.secret:not(.peek)').count()) {
+          const r = await round();
+          if (peeked !== r) {
+            const before = (await p.locator('.sab-phone.secret').innerText()).trim();
+            looks[`secret:${bot.name}`] = before;
+            await press(p, '.sab-phone.secret');
+            await p.waitForSelector('.sab-phone.secret.peek', { timeout: 1000 });
+            await p.waitForFunction(() => !document.querySelector('.sab-phone.secret.peek')?.innerText.includes('⏳'), null, { timeout: 3000 });
+            const text = await p.locator('.sab-phone.secret').innerText();
+            if (/SABOTER/i.test(text)) saboteurs[r] = bot.name;
+            await release(p);
+            await p.waitForSelector('.sab-phone.secret:not(.peek)', { timeout: 1000 });
+            if (/SABOTER/i.test(await p.locator('.sab-phone.secret').innerText())) errors.push(`${bot.name}: uloga se vidi i bez prsta`);
+            peeked = r;
+          }
+        }
         const fx = await p.locator('.sab-phone.tasks').getAttribute('class', { timeout: 50 }).catch(() => null);
         const m = fx?.match(/fx-(\w+)/);
         if (m && m[1] !== 'none') seenFx.add(m[1]);
+        if (fx && m?.[1] === 'none' && !(await p.locator('.sab-panel').count())) looks[`tasks:${bot.name}`] = fx.replace(/\s+/g, ' ').trim();
+        const isSab = saboteurs[await round()] === bot.name;
 
-        if (await p.locator('.sab-phone.powers').count()) {
-          if (Date.now() - lastSab > 1300) {
-            const powers = ['freeze', 'shuffle', 'shrink', 'flip'];
-            await tap(p, `[data-sab=power][data-v=${powers[n % 4]}]`);
-            const targets = await p.locator('[data-sab=target]').count();
-            if (await tap(p, `[data-sab=target]:nth-of-type(${(n % targets) + 1})`)) { sabotages++; n++; }
-            lastSab = Date.now();
-          }
-        } else if (await p.locator('.color-btn').count()) {
+        if (isSab && (await p.locator('.sab-phone.tasks').count()) && Date.now() - lastSab > 1300) {
+          // Dug pritisak na prazan deo ekrana → moći.
+          await press(p, '.sab-phone.tasks');
+          await p.waitForSelector('.sab-panel.powers', { timeout: 1500 });
+          await release(p);
+          const powers = ['freeze', 'shuffle', 'shrink', 'flip'];
+          await tap(p, `[data-sab=power][data-v=${powers[n % 4]}]`);
+          const targets = await p.locator('[data-sab=target]').count();
+          await tap(p, `.sab-panel [data-sab=target]:nth-of-type(${(n % targets) + 1})`);
+          lastSab = Date.now();
+          // Prošla sabotaža odmah skloni moći; tokom punjenja ostaju (pa ih zatvaramo sami).
+          if (await p.locator('.sab-panel').count()) await tap(p, '.sab-panel [data-sab=close]');
+          else { sabotages++; n++; }
+        }
+        if (await p.locator('.color-btn').count()) { // i saboter tapka boje, kao svi
           const answer = await host.locator('.sab-word').getAttribute('data-answer', { timeout: 100 }).catch(() => null);
           if (answer) await tap(p, `.color-btn.c-${answer}`);
         } else if (await p.locator('[data-sab=vote]').count()) {
@@ -115,8 +151,16 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   console.log('saboteri (telefoni):', JSON.stringify(saboteurs));
   console.log('otkriveno na TV-u:', JSON.stringify(reveals.filter(Boolean)));
   console.log('sabotaža poslato:', sabotages, '| efekti viđeni:', [...seenFx].join(', '));
+  // Svi telefoni moraju da izgledaju isto (pre pritiska i tokom zadataka).
+  for (const kind of ['secret', 'tasks']) {
+    const vals = bots.map((b) => looks[`${kind}:${b.name}`]).filter(Boolean);
+    if (vals.length < 3) errors.push(`${kind}: nisu viđena sva 3 telefona`);
+    else if (new Set(vals).size > 1) errors.push(`${kind}: telefoni ne izgledaju isto: ${JSON.stringify(vals)}`);
+  }
   const podium = await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
   console.log('postolje:', podium.join(' | '));
+  const scores = podium.map((t) => Number(t.match(/(-?\d+) p/)?.[1] ?? 0));
+  if (Math.max(...scores) > 20) errors.push(`pobednik ima previše poena: ${Math.max(...scores)}`);
 
   for (let r = 1; r <= 4; r++) {
     if (!reveals[r]) errors.push(`runda ${r} nije otkrivena`);

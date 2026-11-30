@@ -71,11 +71,14 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
   if (SHOTS) {
     await host.waitForSelector('.clock-live .clock-goal');
     await host.screenshot({ path: `${SHOTS}/s1-spremi.png` });
-    await host.waitForSelector('#tv-clock');
+    await host.waitForSelector('.css-clock .clk-run');
     await host.waitForTimeout(1200);
+    // Sat na TV-u je čist CSS: posle ~1,2 s mora da pokazuje oko „1,2 s“.
+    const shown = await host.evaluate(() => getComputedStyle(document.querySelector('.css-clock .clk-run'), '::before').content);
+    console.log('sat na TV-u posle 1,2 s:', shown);
     await host.screenshot({ path: `${SHOTS}/s2-sat.png` });
     await bots[1].page.screenshot({ path: `${SHOTS}/s2-telefon.png` });
-    await host.waitForSelector('#tv-clock.hidden-clock');
+    await host.waitForSelector('.css-clock .clk-hid', { state: 'visible' });
     await host.screenshot({ path: `${SHOTS}/s3-skriven.png` });
     await host.waitForSelector('.timeline', { timeout: 60000 });
     await host.waitForTimeout(1500);

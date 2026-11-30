@@ -2,9 +2,13 @@
 // Telefon je bik! Tabla izvikuje komande — NAGNI LEVO, NAGNI DESNO, PROTRESI, MIRUJ, NAOPAKO —
 // i svaka sledeća daje manje vremena. Ko ne stigne (ili se mrdne na MIRUJ), pada sa bika.
 // Komande proverava sam telefon (senzori); bez senzora ima dugmad.
+// Telefon sudi sam, po SVOM roku (od trenutka kad je video komandu), i javi uspeh ili pad.
+// Glavni ekran čeka javke do roka + GRACE (spora mreža ne obara), a završi ranije kad svi jave.
+// Nagib i „naopako“ važe tek kad je telefon prilično miran (ne trese se) i tako ga držiš ~300 ms —
+// inače bi stalno tresenje „pogodilo“ svaku komandu.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone } from './common.js';
+import { P, intro, introPhone, phoneCue, reactBar } from './common.js';
 import { fakeShake, handlePerm, listenMotion, motion, onMotion, permButton, sensorNote } from './motion.js';
 
 export const meta = {
@@ -25,6 +29,9 @@ const HEATS = 3;       // koliko rundi (u svakoj svi ponovo jašu)
 const WIN_BONUS = 3;
 const windowFor = (round) => Math.max(1300, 3300 - round * 170);
 const STILL_MS = 2200;
+const GRACE = 1500;  // ms: koliko glavni ekran čeka javke posle roka
+const HOLD_MS = 300; // nagib/naopako treba zadržati ovoliko
+const CALM = 12;     // m/s²: jači trzaj od ovoga poništava „zadržavanje“ (telefon se trese)
 const label = (k) => ({
   left: L('NAGNI LEVO', 'TILT LEFT'), right: L('NAGNI DESNO', 'TILT RIGHT'), shake: L('PROTRESI!', 'SHAKE!'),
   still: L('MIRUJ!', 'FREEZE!'), flip: L('NAOPAKO!', 'FLIP IT!'),
@@ -51,10 +58,11 @@ function command(ctx) {
   g.done = {};
   g.fell = null;
   g.step = 'cmd';
-  ctx.sound('go');
+  ctx.sound('go', { tvLate: true }); // sa TV-om: znak svira telefon (TV kasni)
   ctx.broadcast();
   const seq = g.round;
-  ctx.after(ms + 450, () => settle(ctx, seq));
+  // Telefon sam javi i pad (kad mu istekne rok); ovo je samo za one koji se ne jave (otišli, zaglavili).
+  ctx.after(ms + GRACE / ctx.speed, () => settle(ctx, seq));
   return undefined;
 }
 
@@ -63,8 +71,8 @@ export function onMessage(ctx, from, type, payload) {
   if (type !== 'rodeo' || !g || g.step !== 'cmd' || payload.nonce !== g.nonce || payload.seq !== g.cmd.seq || !g.alive.includes(from) || from in g.done) return;
   g.done[from] = !!payload.ok;
   ctx.sound(payload.ok ? 'pass' : 'out');
-  // Svi su se izjasnili (osim kod MIRUJ, gde se čeka do kraja) — ne čekamo istek.
-  if (g.cmd.kind !== 'still' && g.alive.every((id) => id in g.done)) settle(ctx, g.cmd.seq);
+  // Svi su se izjasnili — ne čekamo istek.
+  if (g.alive.every((id) => id in g.done || !ctx.player(id)?.connected)) settle(ctx, g.cmd.seq);
   else ctx.broadcast();
 }
 
@@ -141,9 +149,9 @@ export function renderHost(ctx) {
   }
   return `
     <section class="talk-live rodeo-live cmd">${head}
-      <div class="huge rodeo-icon" data-seq="${g.cmd.seq}">${ICON[g.cmd.kind]}</div>
-      <h1 class="rodeo-cmd" data-seq="${g.cmd.seq}">${label(g.cmd.kind)}</h1>
-      <div class="countdown" data-seq="${g.cmd.seq}"><div style="animation-duration:${g.cmd.ms * g.speed}ms"></div></div>
+      <div class="huge rodeo-icon tv-late" data-seq="${g.cmd.seq}">${ICON[g.cmd.kind]}</div>
+      <h1 class="rodeo-cmd tv-late" data-seq="${g.cmd.seq}">${label(g.cmd.kind)}</h1>
+      <div class="countdown tv-late" data-seq="${g.cmd.seq}"><div style="animation-duration:${g.cmd.ms * g.speed}ms"></div></div>
       ${row}
     </section>`;
 }
@@ -182,28 +190,38 @@ function startLoop() {
     if (!g || g.id !== 'rodeo' || g.step !== 'cmd' || !g.alive.includes(pc.id)) { clearInterval(loop); loop = null; return; }
     const { local } = pc;
     if (local.sentSeq === g.cmd.seq) return;
-    const t = performance.now() - local.cmdAt;
+    const now = performance.now();
+    const t = now - local.cmdAt;
     const ms = g.cmd.ms * (g.speed || 1);
     const k = g.cmd.kind;
+    // Najjači trzaj od prošlog čitanja (motion.peak) — da se ne propusti nijedan između dva čitanja.
+    const peak = motion.peak;
+    motion.peak = 0;
     if (k === 'still') {
-      // Prvih 450 ms je „kočenje“; posle toga svaki pokret = pad. Na kraju prozora — uspeh.
+      // Prvih 450 ms je „kočenje“; posle toga svaki pokret = pad. Na kraju SVOG roka — uspeh.
       if (motion.ok && t > 450 && motion.lastMoveAt > local.cmdAt + 450) return answer(pc, false);
-      if (t >= ms - 150) return answer(pc, true);
+      if (t >= ms) return answer(pc, true);
       return undefined;
     }
+    if (t >= ms) return answer(pc, false); // rok je istekao na ovom telefonu — pad
     if (!motion.ok) return undefined; // bez senzora: dugmad
     if (k === 'shake') { if ((local.shakes ?? 0) >= 3) return answer(pc, true); return undefined; }
     // Nagib i „naopako“ čitamo iz gravitacije (radi i kad je telefon uspravan);
     // ako je nema, iz uglova. „Naopako“ = ekran nadole ILI telefon okrenut naglavačke.
+    let pose = false;
     if (motion.gravOk) {
-      if (k === 'left' && motion.gx > 4.2) return answer(pc, true);
-      if (k === 'right' && motion.gx < -4.2) return answer(pc, true);
-      if (k === 'flip' && (motion.gz < -6 || motion.gy < -6)) return answer(pc, true);
+      if (k === 'left') pose = motion.gx > 4.2;
+      if (k === 'right') pose = motion.gx < -4.2;
+      if (k === 'flip') pose = motion.gz < -6 || motion.gy < -6;
     } else {
-      if (k === 'left' && motion.gamma < -28) return answer(pc, true);
-      if (k === 'right' && motion.gamma > 28) return answer(pc, true);
-      if (k === 'flip' && Math.abs(motion.beta) > 135) return answer(pc, true);
+      if (k === 'left') pose = motion.gamma < -28;
+      if (k === 'right') pose = motion.gamma > 28;
+      if (k === 'flip') pose = Math.abs(motion.beta) > 135;
     }
+    // Važi tek kad je telefon prilično miran (bez jakih trzaja) i tako ga držiš HOLD_MS.
+    if (!pose || peak >= CALM || motion.mag >= CALM) { local.holdAt = null; return undefined; }
+    local.holdAt ??= now;
+    if (now - local.holdAt >= HOLD_MS) return answer(pc, true);
     return undefined;
   }, 50);
 }
@@ -224,7 +242,7 @@ export function renderPlayer(pc) {
     return `<section class="tap-zone result"><div class="huge">${me ? '🏆' : '🐂'}</div><h2>${me ? L('Ukrotio/la si bika!', 'You tamed the bull!') : more ? L('Kraj runde — svi ponovo na bika!', 'Round over — everyone back on the bull!') : L('Kraj!', 'Game over!')}</h2>${me ? `<p class="pts-big">+${WIN_BONUS}</p>` : ''}</section>`;
   }
   if (!g.alive.includes(id)) {
-    return `<section class="tap-zone done out"><div class="huge">💫</div><h2>${g.ids.includes(id) ? L('Pao/la si sa bika!', 'You fell off the bull!') : L('Igraš od sledeće igre', "You're in from the next game")}</h2><p class="muted">${L('Gledaj ko će izdržati…', 'Watch who hangs on…')}</p></section>`;
+    return `<section class="tap-zone done out"><div class="huge">💫</div><h2>${g.ids.includes(id) ? L('Pao/la si sa bika!', 'You fell off the bull!') : L('Igraš od sledeće igre', "You're in from the next game")}</h2><p class="muted">${L('Gledaj ko će izdržati…', 'Watch who hangs on…')}</p>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   }
   if (g.step === 'result') {
     return `<section class="tap-zone done ok"><div class="huge">🤠</div><h2>${g.allFell ? L('Svi ste pali — ideš dalje!', 'Everyone fell — you stay in!') : L('Držiš se!', 'Hanging on!')}</h2></section>`;
@@ -232,9 +250,11 @@ export function renderPlayer(pc) {
   // nova komanda
   if (local.seq !== g.cmd.seq || local.key !== g.nonce) {
     local.seq = g.cmd.seq; local.key = g.nonce;
-    local.cmdAt = performance.now(); local.shakes = 0;
+    local.cmdAt = performance.now(); local.shakes = 0; local.holdAt = null;
+    motion.peak = 0;
     navigator.vibrate?.(40);
   }
+  phoneCue(pc, `rodeo:${g.nonce}:${g.cmd.seq}`, 'go');
   startLoop();
   if (local.sentSeq === g.cmd.seq) {
     return `<section class="tap-zone done ${local.sentOk ? 'ok' : 'out'}"><div class="huge">${local.sentOk ? '✅' : '💫'}</div><h2>${local.sentOk ? L('Bravo!', 'Nice!') : L('Uh!', 'Ouch!')}</h2></section>`;

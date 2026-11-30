@@ -1,10 +1,13 @@
 // ⏱️ Unutrašnji sat
 // Svi istovremeno pokreću štopericu i pokušavaju da je zaustave TAČNO na zadatom vremenu.
 // Sat se vidi samo prvih par sekundi (svake runde sve kraće), posle toga — broji u sebi.
-// U poslednjoj rundi sat na glavnom ekranu se vidi sve vreme... ali kasni 😈
-// Poeni: do 0,2 s greške 3, do 0,5 s 2, do 1 s 1. Najbliži u rundi dobija još +1.
+// U poslednjoj rundi sat na glavnom ekranu se vidi sve vreme... ali ide sporije ili brže 😈
+// Poeni: do 0,25 s greške 2, do 0,7 s 1. Najbliži u rundi dobija još +1.
+// Ko je već stao je tajna do kraja runde (bez zvuka i bez oznake na TV-u).
+// Sat na TV-u (i na tabli online sobe) je čist CSS — broji sam, bez JS petlje.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
+import { phoneCue, reactBar, resultsAttrs, revealSound } from './common.js';
 
 export const meta = {
   id: 'clock',
@@ -51,8 +54,10 @@ const dec = (s) => s.replace('.', L(',', '.')); // decimalni zarez / tačka po j
 export const fmt = (ms) => `${dec((ms / 1000).toFixed(2))} s`;
 // Do 0,2 s greške = 3, do 0,5 s = 2, do 1 s = 1 (ranije je runda nosila i 13 poena).
 const pointsFor = (diff) => (diff <= 250 ? 2 : diff <= 700 ? 1 : 0);
-
-let hostClock = { startedAt: 0, loop: false };
+// „sat na TV-u je išao 15% sporije / 20% brže“
+const cheatText = (rate) => (rate < 1
+  ? L(`sat na TV-u je išao ${Math.round((1 - rate) * 100)}% sporije 😈`, `the TV clock ran ${Math.round((1 - rate) * 100)}% slow 😈`)
+  : L(`sat na TV-u je išao ${Math.round((rate - 1) * 100)}% brže 😈`, `the TV clock ran ${Math.round((rate - 1) * 100)}% fast 😈`));
 
 // ---------------------------------------------------------------------------
 // Glavni ekran
@@ -67,7 +72,7 @@ export function start(ctx) {
     rounds: ROUNDS.length,
     step: 'intro',
     ids: [],
-    stops: {},
+    _stops: {}, // tajna: ko je stao i kad
     result: null,
   };
   ctx.broadcast();
@@ -80,7 +85,7 @@ function nextRound(ctx) {
   Object.assign(g, ROUNDS[g.round - 1]);
   g.fakeTv = ROUNDS[g.round - 1].fakeTv ?? null;
   g.ids = ctx.activePlayers().map((p) => p.id);
-  g.stops = {};
+  g._stops = {};
   g.result = null;
   g.step = 'ready';
   ctx.broadcast();
@@ -91,23 +96,27 @@ function run(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round) return;
   g.step = 'run';
-  hostClock.startedAt = performance.now();
-  ctx.sound('go');
+  // Znak za start svira SAM telefon kad iscrta sat (phoneCue) — TV ćuti, da ne bi bio prvi.
+  // Online: zvuk ide uz stanje, tačno kad i sat na telefonu.
+  if (ctx.online) ctx.sound('go');
   ctx.broadcast();
-  startHostLoop(ctx);
   // Pravilo igre je stvarno vreme, pa ga ne skraćujemo ni u ubrzanom režimu.
   ctx.after((g.target + GRACE) / ctx.speed, () => finishRound(ctx, round));
 }
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'stop' || !g || g.step !== 'run') return;
-  if (payload.nonce !== g.nonce || payload.round !== g.round) return;
-  if (!g.ids.includes(from) || from in g.stops) return;
-  g.stops[from] = Math.max(0, Math.round(Number(payload.ms) || 0));
-  ctx.sound('pass');
-  if (g.ids.every((id) => id in g.stops)) return finishRound(ctx, g.round);
-  return ctx.broadcast();
+  if (!['stop', 'ask'].includes(type) || !g || g.step !== 'run') return;
+  if (payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  if (from in g._stops) {
+    // Telefon posle osvežavanja ne zna da je već stao — kažemo samo njemu.
+    ctx.sendTo(from, 'stopped', { nonce: g.nonce, round: g.round, ms: g._stops[from] });
+    return;
+  }
+  if (type === 'ask') return;
+  g._stops[from] = Math.max(0, Math.round(Number(payload.ms) || 0));
+  // Bez zvuka i bez oznake — niko ne sme da zna da je neko već stao.
+  if (g.ids.every((id) => id in g._stops)) finishRound(ctx, g.round);
 }
 
 function finishRound(ctx, round) {
@@ -116,7 +125,7 @@ function finishRound(ctx, round) {
   ctx.clearTimers();
 
   const rows = g.ids.map((id) => {
-    const ms = g.stops[id];
+    const ms = g._stops[id];
     if (ms == null) return { id, miss: true, pts: 0 };
     const diff = Math.abs(ms - g.target);
     return { id, ms, diff, pts: pointsFor(diff) };
@@ -130,37 +139,22 @@ function finishRound(ctx, round) {
   }
   g.result = rows;
   g.step = 'result';
-  ctx.sound('end');
   ctx.broadcast();
-  ctx.after(7000, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
+  revealSound(ctx, rows.length);
+  ctx.after(6000 + rows.length * 380, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
-function startHostLoop(ctx) {
-  if (hostClock.loop) return;
-  hostClock.loop = true;
-  const frame = () => {
-    const g = ctx.state.game;
-    const el = document.getElementById('tv-clock');
-    if (!g || g.id !== 'clock' || g.step !== 'run' || ctx.state.phase !== 'game') {
-      hostClock.loop = false;
-      return;
-    }
-    if (el) paintClock(el, performance.now() - hostClock.startedAt, g);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-}
-
-// Šta sat pokazuje posle `real` ms: pravo vreme dok je vidljiv, pa „??“,
-// ili — u rundi sa lažnim satom — sporije vreme sve vreme.
-function clockText(real, g) {
-  if (g.fakeTv) return fmt(real * g.fakeTv);
-  return real < g.visible ? fmt(real) : L('??,?? s', '??.?? s');
-}
-
-function paintClock(el, real, g) {
-  el.textContent = clockText(real, g);
-  el.classList.toggle('hidden-clock', !g.fakeTv && real >= g.visible);
+// Sat od čistog CSS-a: sekunde i stotinke su brojači (@property, vidi games-a.css) koji teku od
+// trenutka kad se element pojavi. Vidi se `visible` ms, pa „??,?? s“. U rundi sa lažnim satom
+// teče brzinom `rate` (sporije ili brže) i vidi se sve vreme.
+function cssClock(g) {
+  const rate = g.fakeTv ?? 1;
+  const secs = Math.ceil((g.target + GRACE) / 1000) + 2;
+  const vis = g.fakeTv ? 600000 : g.visible;
+  return `
+    <div class="tv-clock css-clock" data-key="c${g.round}" style="--sep:'${L(',', '.')}'; --secs:${secs}; --sec-dur:${Math.round((secs * 1000) / rate)}ms; --cs-dur:${Math.round(1000 / rate)}ms; --vis:${vis}ms">
+      <span class="clk-run"></span><span class="clk-hid hidden-clock">${L('??,?? s', '??.?? s')}</span>
+    </div>`;
 }
 
 export function renderHost(ctx) {
@@ -194,17 +188,16 @@ export function renderHost(ctx) {
 
   if (g.step === 'result') return renderResult(ctx, roundLabel);
 
-  const real = performance.now() - hostClock.startedAt;
+  // Ko je stao — tajna do kraja runde: svi izgledaju isto.
   const chips = g.ids.map((id) => {
     const p = ctx.player(id);
-    const done = id in g.stops;
-    return `<li class="player-chip ${done ? 'cashed' : ''}"><span class="avatar">${p?.avatar ?? '❔'}</span><span class="name">${esc(p?.name ?? '?')}</span><span>${done ? '✋' : '⏳'}</span></li>`;
+    return `<li class="player-chip"><span class="avatar">${p?.avatar ?? '❔'}</span><span class="name">${esc(p?.name ?? '?')}</span><span>⏳</span></li>`;
   }).join('');
   return `
     <section class="clock-live">
       ${roundLabel}
       <p class="clock-goal-label">${L('Cilj', 'Target')}: <b>${fmt(g.target)}</b></p>
-      <div id="tv-clock" class="tv-clock ${!g.fakeTv && real >= g.visible ? 'hidden-clock' : ''}">${clockText(real, g)}</div>
+      ${cssClock(g)}
       <p class="muted">${hint}</p>
       <ul class="player-row">${chips}</ul>
     </section>`;
@@ -215,11 +208,13 @@ function renderResult(ctx, roundLabel) {
   const span = 2000; // vremenska linija: cilj ± 2 s
   const pos = (ms) => Math.max(0, Math.min(100, 50 + ((ms - g.target) / span) * 50));
 
-  const marks = g.result.filter((r) => !r.miss).map((r, i) => {
+  const n = g.result.length;
+  const marks = g.result.map((r, i) => ({ r, i })).filter(({ r }) => !r.miss).map(({ r, i }) => {
     const p = ctx.player(r.id);
     const off = Math.abs(r.ms - g.target) > span;
+    // Oznaka na liniji pada u istom trenutku kad i njen red u listi (od najdaljeg ka najbližem).
     return `
-      <div class="mark ${r.best ? 'best' : ''} ${off ? 'off' : ''}" style="left:${pos(r.ms)}%; --row:${i % 3}">
+      <div class="mark ${r.best ? 'best' : ''} ${off ? 'off' : ''}" style="left:${pos(r.ms)}%; --row:${i % 3}; --i:${i}; --n:${n}">
         <span class="avatar">${p?.avatar ?? '❔'}</span>
         <span class="t">${fmt(r.ms)}</span>
       </div>`;
@@ -241,14 +236,14 @@ function renderResult(ctx, roundLabel) {
   return `
     <section class="game-result">
       ${roundLabel}
-      <h1 class="pop-title">${L('Cilj', 'Target')}: <b>${fmt(g.target)}</b>${g.fakeTv ? ` <small class="muted">${L('(sat na TV-u je išao 15% sporije 😈)', '(the TV clock ran 15% slow 😈)')}</small>` : ''}</h1>
-      <div class="timeline">
+      <h1 class="pop-title">${L('Cilj', 'Target')}: <b>${fmt(g.target)}</b>${g.fakeTv ? ` <small class="muted">(${cheatText(g.fakeTv)})</small>` : ''}</h1>
+      <div class="timeline clock-reveal">
         <div class="axis"></div>
         <div class="target-line"><span>🎯</span></div>
         <span class="edge left">−2 s</span><span class="edge right">+2 s</span>
         ${marks}
       </div>
-      <ol class="results">${rows}</ol>
+      <ol ${resultsAttrs(n)}>${rows}</ol>
     </section>`;
 }
 
@@ -279,7 +274,7 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const key = `${g.nonce}:${g.round}`;
-  if (local.key !== key) { local.key = key; local.startAt = null; local.stopped = null; }
+  if (local.key !== key) { local.key = key; local.startAt = null; local.stopped = null; local.asked = false; }
 
   if (g.step === 'intro') {
     return `
@@ -317,9 +312,14 @@ export function renderPlayer(pc) {
 
   // --- teče vreme ---
   if (!g.ids.includes(id)) {
-    return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You’re in from next round')}</h2></section>`;
+    return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You’re in from next round')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   }
-  if (local.stopped != null || id in (g.stops ?? {})) {
+  // Da li sam već stao zna samo ovaj telefon; posle osvežavanja pita glavni ekran.
+  if (local.stopped == null && !local.asked) {
+    local.asked = true;
+    pc.send('ask', { nonce: g.nonce, round: g.round });
+  }
+  if (local.stopped != null) {
     return `
       <section class="tap-zone done ok">
         <div class="huge">✋</div>
@@ -332,6 +332,7 @@ export function renderPlayer(pc) {
     local.startAt = performance.now();
     requestAnimationFrame(() => { local.startAt = performance.now(); });
     navigator.vibrate?.(40);
+    phoneCue(pc, `clock:${key}`, 'go');
   }
   startPhoneLoop(pc);
   return `
@@ -347,9 +348,18 @@ export function playerTap(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   if (!g || g.step !== 'run' || !g.ids.includes(id)) return;
-  if (local.stopped != null || local.startAt == null || id in (g.stops ?? {})) return;
+  if (local.stopped != null || local.startAt == null) return;
   local.stopped = Math.round(performance.now() - local.startAt);
   navigator.vibrate?.(30);
   pc.send('stop', { nonce: g.nonce, round: g.round, ms: local.stopped });
   pc.render();
+}
+
+export function onPrivate(pc, type, payload) {
+  const g = pc.state?.game;
+  if (type !== 'stopped' || !g || g.id !== 'clock' || payload?.nonce !== g.nonce || payload.round !== g.round) return;
+  if (pc.local.stopped == null) {
+    pc.local.stopped = payload.ms;
+    pc.render();
+  }
 }

@@ -2,11 +2,12 @@
 // Jedan igrač drži bombu. Da bi je se rešio, mora da reši mali zadatak na telefonu
 // (preseci žicu, izračunaj, istapkaj, napumpaj, nađi uljeza, ukucaj šifru, strelica, ohladi),
 // pa da izabere kome je baca. Ako prenapumpaš — bomba pukne odmah, kod tebe!
-// Fitilj je nasumičan i niko ne zna koliko traje — samo tiktakanje ubrzava.
+// Fitilj je nasumičan i niko ne zna koliko traje. „Vrućina“ (tresenje, brže tiktakanje)
+// raste u nasumičnim trenucima svake runde, pa se ni po njoj ne može izračunati kraj.
 // Kod koga eksplodira: −2. Svi ostali: +1.
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
-import { since } from './common.js';
+import { reactBar, since } from './common.js';
 
 export const meta = {
   id: 'bomb',
@@ -43,8 +44,22 @@ const rand = (min, max) => min + Math.random() * (max - min);
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-// Tajne glavnog ekrana (fitilj) — ne šaljemo ih telefonima.
-let fuse = { start: 0, length: 0, nextTick: 0 };
+// Kome sme da se baci: povezani igrači iz runde, osim sebe — i osim onoga ko ti ju je
+// upravo dao, ALI samo ako postoji još neko (isto pravilo na telefonu i na glavnom ekranu).
+export function throwTargets(g, players, holder) {
+  const ok = players.filter((p) => p.connected && p.id !== holder && g.ids.includes(p.id));
+  const blocked = ok.length > 1 && ok.some((p) => p.id === g.from) ? g.from : null;
+  return { targets: ok.filter((p) => p.id !== blocked), blocked };
+}
+
+// Pragovi „vrućine“ (deo fitilja) — nasumični svake runde, da se kraj ne može izračunati.
+function heatSteps() {
+  const a = rand(0.15, 0.4);
+  const b = a + rand(0.15, 0.3);
+  const c = Math.min(0.92, b + rand(0.1, 0.25));
+  return [a, b, c];
+}
+const TICK_MS = [900, 650, 420, 240]; // razmak tiktakanja po vrućini (uz malo nasumičnosti)
 
 // ---------------------------------------------------------------------------
 // Glavni ekran
@@ -65,6 +80,7 @@ export function start(ctx) {
     heat: 0,
     passes: {},
     boom: null,
+    _fuse: null, // tajna: početak, dužina, pragovi vrućine
   };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
@@ -74,7 +90,11 @@ function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   g.ids = ctx.activePlayers().map((p) => p.id);
-  if (!g.ids.includes(g.holder)) g.holder = pick(g.ids);
+  // Prva runda: onaj najavljen na uvodu. Posle: nasumično, ali ne poslednja žrtva.
+  if (g.round > 1 || !g.ids.includes(g.holder)) {
+    const fresh = g.ids.filter((id) => id !== g.boom);
+    g.holder = pick(fresh.length ? fresh : g.ids);
+  }
   g.from = null;
   g.passSeq += 1;
   g.heat = 0;
@@ -83,7 +103,7 @@ function nextRound(ctx) {
   g.step = 'live';
   g.token = `${g.nonce}:${g.round}`;
   const now = performance.now();
-  fuse = { start: now, length: pickFuse() * ctx.speed, nextTick: now };
+  g._fuse = { start: now, length: pickFuse() * ctx.speed, nextTick: now, steps: heatSteps() };
   ctx.broadcast();
   loop(ctx, g.token);
 }
@@ -95,7 +115,7 @@ function loop(ctx, token) {
 
   // Ako je onaj sa bombom otišao, bomba skače na nekog drugog.
   if (!ctx.player(g.holder)?.connected) {
-    const others = ctx.activePlayers().map((p) => p.id);
+    const others = ctx.activePlayers().map((p) => p.id).filter((id) => g.ids.includes(id));
     if (others.length) {
       g.holder = pick(others);
       g.from = null;
@@ -104,17 +124,18 @@ function loop(ctx, token) {
     }
   }
 
+  const fuse = g._fuse;
   const progress = (now - fuse.start) / fuse.length;
   if (progress >= 1) return explode(ctx);
 
-  const heat = Math.min(3, Math.floor(progress * 4));
+  const heat = fuse.steps.filter((at) => progress >= at).length;
   if (heat !== g.heat) {
     g.heat = heat;
     ctx.broadcast();
   }
   if (now >= fuse.nextTick) {
     ctx.sound('tick');
-    fuse.nextTick = now + (950 - 780 * progress) * ctx.speed;
+    fuse.nextTick = now + TICK_MS[heat] * rand(0.8, 1.2) * ctx.speed;
   }
   ctx.after(80, () => loop(ctx, token));
 }
@@ -125,9 +146,9 @@ export function onMessage(ctx, from, type, payload) {
   if (payload.nonce !== g.nonce || payload.round !== g.round || payload.seq !== g.passSeq) return;
   if (from !== g.holder) return;
   if (type === 'overload') return explode(ctx, 'overload'); // prenapumpao/la — puca odmah
+  // Isto pravilo kao na telefonu: nema vraćanja odmah nazad, osim ako nema nikog drugog.
+  if (!throwTargets(g, ctx.state.players, from).targets.some((p) => p.id === payload.to)) return;
   const target = ctx.player(payload.to);
-  if (!target?.connected || target.id === from) return;
-  if (target.id === g.from && ctx.activePlayers().length > 2) return; // nema vraćanja odmah nazad
 
   g.passes[from] = (g.passes[from] ?? 0) + 1;
   g.from = from;
@@ -290,6 +311,7 @@ export function renderPlayer(pc) {
         <div class="huge">${holder?.avatar ?? '❔'}</div>
         <h2>${esc(holder?.name ?? '?')}</h2>
         <p class="muted">${g.from === id ? L('Rešio/la si je se! 😎', 'Got rid of it! 😎') : L('Samo da ne dođe kod tebe…', 'Just pray it doesn’t come to you…')}</p>
+        ${reactBar(L('Zezaj onoga sa bombom:', 'Tease the bomb holder:'))}
       </section>`;
   }
 
@@ -315,8 +337,7 @@ export function renderPlayer(pc) {
     body = local.task?.level > PUMP_MAX ? `<div class="huge">💥</div><h2>${L('Prenapumpano!', 'Overpumped!')}</h2>` : `<div class="huge fly">✈️</div><h2>${L('Leti…', 'Flying…')}</h2>`;
   } else if (local.solved) {
     view = 'solved';
-    const blocked = g.ids.length > 2 ? g.from : null;
-    const targets = players.filter((p) => p.connected && p.id !== id && p.id !== blocked);
+    const { targets, blocked } = throwTargets(g, players, id);
     body = `
       <h2>${L('Kome je baciš?', 'Who gets it?')}</h2>
       <div class="throw-grid">

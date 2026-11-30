@@ -1,6 +1,7 @@
 // Proba Vodenog pištolja: troje igrača, 3 runde. Đorđe i Žika uvek okidaju, Mika jednom doda pa okida.
 // Proveravamo: svaki okidač koji prođe nosi +1, +2, +3… redom u rundi, voda −3 i kraj runde,
 // niko ne dodaje dvaput u rundi, i zbir poena se slaže sa događajima.
+// Okidanje ima „klik… klik…“ pre ishoda. U 2. rundi Žika izađe baš kad je na potezu — mora da se preskoči.
 //   node tests/squirt.cjs [http://localhost:4180]
 const { chromium } = require('playwright');
 
@@ -18,13 +19,14 @@ const FLAG = '&local';
   const tap = await context.newPage();
   await tap.goto(`${BASE}/?room=XXXX${FLAG}`);
   await tap.evaluate((room) => {
-    window.events = []; window.players = [];
+    window.events = []; window.players = []; window.clicks = 0;
     const ch = new BroadcastChannel(`ludnica:${room}`);
     let lastKey = '';
     ch.onmessage = (e) => {
       if (e.data?.type !== 'state') return;
       window.players = e.data.payload.players;
       const g = e.data.payload.game;
+      if (g?.id === 'squirt' && g.step === 'click') window.clicks += 1;
       if (g?.id !== 'squirt' || !g.last) return;
       const key = `${g.round}:${g.pulls}:${g.turnIndex}:${g.last.move}:${g.last.id}`;
       if (key === lastKey) return;
@@ -49,12 +51,15 @@ const FLAG = '&local';
   await host.click('[data-action=start]');
 
   let done = false;
+  let left = false;
   const play = async ({ name, page }) => {
-    while (!done) {
+    while (!done && !page.isClosed()) {
       try {
         const pass = page.locator('[data-g=squirt][data-v=pass]:not([disabled])');
         const pull = page.locator('[data-g=squirt][data-v=pull]');
         if (await pull.count()) {
+          const round = Number((await page.locator('.round-label').innerText()).match(/(\d+)\//)[1]);
+          if (name === 'Žika' && round === 2 && !left) { left = true; await page.close({ runBeforeUnload: true }); return; }
           if (name === 'Mika' && (await pass.count())) await pass.click();
           else await pull.click();
         }
@@ -83,6 +88,11 @@ const FLAG = '&local';
   if (Object.values(passes).some((c) => c > 1)) errors.push('neko je dodao dvaput u istoj rundi');
   if (Object.values(splashes).some((c) => c !== 1)) errors.push('runda bez tačno jedne vode');
   if (Object.keys(splashes).length !== 3) errors.push(`očekivane 3 runde, bilo ${Object.keys(splashes).length}`);
+  if (!(await tap.evaluate(() => window.clicks))) errors.push('nema „klik… klik…“ pre ishoda');
+  const skip = events.find((e) => e.move === 'skip');
+  if (!left) errors.push('Žika nije stigla da izađe');
+  else if (!skip || name(skip.id) !== 'Žika') errors.push('Žika je izašla na svom potezu, a nije preskočena');
+  if (events.some((e) => name(e.id) === 'Žika' && e.round >= 2 && e.move !== 'skip')) errors.push('posle izlaska Žika je i dalje igrala');
   const got = Object.fromEntries(players.map((p) => [p.name, p.score]));
   console.log('poeni:', JSON.stringify(got), 'iz događaja:', JSON.stringify(expected));
   for (const [n, v] of Object.entries(expected)) if (got[n] !== v) errors.push(`${n}: očekivano ${v}, dobijeno ${got[n]}`);

@@ -91,10 +91,10 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
   const podium = await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
   console.log('postolje:', podium.join(' | '));
   const score = (name) => Number(podium.find((t) => t.includes(name))?.match(/(-?\d+) p/)?.[1]);
-  // Đorđe: 5 × (10 + 3) = 65 ; Mika (0,4 s): 5 × 6 = 30 ; Žika: 0 + 4 × 1 = 4  (± jedna desetinka)
-  if (!(score('Đorđe') >= 60)) errors.push(`Đorđe je trebalo da ima ~65, ima ${score('Đorđe')}`);
-  if (!(score('Mika') >= 25 && score('Mika') <= 30)) errors.push(`Mika je trebalo da ima ~30, ima ${score('Mika')}`);
-  if (!(score('Žika') <= 9)) errors.push(`Žika je trebalo da ima ~4, ima ${score('Žika')}`);
+  // Đorđe (tačno): 5 × (3 + 1) = 20 ; Mika (0,4 s): 5 × 2 = 10 ; Žika (0,9 s, bez prve runde): 4 × 1 = 4  (± sitno kašnjenje)
+  if (!(score('Đorđe') >= 18 && score('Đorđe') <= 20)) errors.push(`Đorđe je trebalo da ima ~20, ima ${score('Đorđe')}`);
+  if (!(score('Mika') >= 8 && score('Mika') <= 10)) errors.push(`Mika je trebalo da ima ~10, ima ${score('Mika')}`);
+  if (!(score('Žika') <= 4)) errors.push(`Žika je trebalo da ima ~4, ima ${score('Žika')}`);
   await browser.close();
   if (errors.length) { console.error('GREŠKE:', errors); process.exit(1); }
   console.log('OK ✅');

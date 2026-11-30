@@ -58,15 +58,15 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - **🐔 Kukavica**: balon na TV-u se naduvava, a poeni rastu sve brže. Tapni **IZLAZIM!** i uzmi koliko piše.
   - Ako balon pukne dok si unutra, dobijaš 0.
   - Dok balon raste, niko ne vidi ko je izašao: nema oznake na tabli ni zvuka, sve se otkriva tek kad pukne.
-  - Mesto pucanja je tajno: ponekad pukne već na 1–3, uglavnom do 16, a retko preko 25.
-  - Prvi koji izađe je 🐔 Kukavica runde. Poslednji koji je izašao pre pucanja je 🦁 Lav i dobija +3.
+  - Mesto pucanja je tajno: ponekad pukne već na 1, uglavnom do 6, a najviše na 12.
+  - Prvi koji izađe je 🐔 Kukavica runde. Poslednji koji je izašao pre pucanja je 🦁 Lav i dobija +1.
   - Ako svi izađu pre nego što pukne, ekran otkriva dokle je moglo 😱
   - Igraju se 4 runde. Telefon sam broji uživo, a glavni ekran odlučuje koliko si stvarno uzeo.
 - **⏱️ Unutrašnji sat**: svi istovremeno pokreću štopericu i pokušavaju da je zaustave tačno na cilju.
   - Igra ima 5 rundi, a ciljevi su svaki put drugi (od 3 do 15 s, na pola sekunde). U poslednjoj rundi sat na TV-u vara: ide sporije ili brže.
   - Sat se vidi samo na početku: 2 s, pa 3 s, pa 1 s, pa nimalo.
   - U poslednjoj rundi sat na TV-u se vidi sve vreme, ali ide 15% sporije 😈
-  - Poeni: tačno pogođeno je 10, a svaka desetinka greške je −1. Najbliži u rundi dobija još 🎯 +3.
+  - Poeni: greška do 0,2 s nosi 3, do 0,5 s 2, do 1 s 1. Najbliži u rundi dobija još 🎯 +1.
   - Na kraju runde TV pokaže sve igrače na vremenskoj liniji oko cilja.
 - **🤠 Dvoboj**: dvoje drže telefon spušten niz telo. Na **PUC!** (na TV-u i zvukom) ko prvi podigne telefon, pobeđuje i dobija +3.
   - Ko se trgne na lažni signal (PUH!, PUŽ!, PUK?…) ili pre vremena, gubi.

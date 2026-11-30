@@ -22,7 +22,7 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 
   const bots = [
     { name: 'Đorđe', at: 1 },
-    { name: 'Mika', at: 4 },
+    { name: 'Mika', at: 2 },
     { name: 'Žika', at: Infinity },
   ];
   for (const [i, bot] of bots.entries()) {
@@ -64,7 +64,7 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 
   if (SHOTS) {
     await host.waitForSelector('.chicken-live');
-    await host.waitForFunction(() => Number(document.getElementById('crash-value')?.textContent) >= 3, null, { timeout: 30000 }).catch(() => {});
+    await host.waitForFunction(() => Number(document.getElementById('crash-value')?.textContent) >= 2, null, { timeout: 30000 }).catch(() => {});
     await host.screenshot({ path: `${SHOTS}/k2-balon.png` });
     await bots[2].page.screenshot({ path: `${SHOTS}/k2-telefon.png` });
     await host.waitForSelector('.pop-title', { timeout: 60000 });

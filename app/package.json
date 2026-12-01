@@ -1,0 +1,23 @@
+{
+  "name": "ludnica-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Ludnica! — aplikacija za iPhone (i kasnije Android) oko iste igre koja je na sajtu.",
+  "scripts": {
+    "web": "node copy-web.cjs",
+    "sync": "node copy-web.cjs && npx cap sync",
+    "ios": "node copy-web.cjs && npx cap sync ios && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor/core": "8.3.7",
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "8.3.7",
+    "@capacitor/share": "8.0.3",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor/status-bar": "8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.3.7"
+  }
+}

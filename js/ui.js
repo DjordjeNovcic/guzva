@@ -19,7 +19,8 @@ export function uid() {
 }
 
 export function joinUrl(code, flags = '') {
-  const url = new URL(location.href);
+  // U aplikaciji (capacitor://…) pozivnica mora da vodi na sajt, da je otvore i oni bez aplikacije.
+  const url = new URL(window.Capacitor?.isNativePlatform?.() ? 'https://djordjenovcic.github.io/ludnica/' : location.href);
   url.search = `?room=${code}${flags}`;
   url.hash = '';
   return url.toString();

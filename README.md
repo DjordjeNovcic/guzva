@@ -17,6 +17,10 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - `icons/`: ikonice, koje pravi `scripts/make-icons.py`,
 - `privacy.html`: privatnost, potrebna i za Google Play.
 
+## 📱 Aplikacija za iPhone (App Store)
+
+U folderu `app/` je ista igra upakovana kao aplikacija (Capacitor): prava vibracija na iPhone-u, deljenje kroz meni telefona, ekran se ne gasi tokom igre, pozivnice vode na sajt. Uputstvo za Mac (Xcode, TestFlight, App Store) je u [`app/README.md`](app/README.md). Na sajtu `js/native.js` ne radi ništa.
+
 ## 🌍 Jezici (srpski / English)
 
 - Jezik se bira na početnoj (🇷🇸 Srpski / 🇬🇧 English). Prvi put se pogađa po jeziku telefona: srpski, hrvatski, bosanski i crnogorski idu na srpski, a sve ostalo na engleski. `?lang=en` u adresi ga namešta ručno.
@@ -258,6 +262,17 @@ Otvori http://localhost:4180 i klikni **📺 Napravi sobu**. Zatim klikni **➕ 
 
 Sobu briše sam glavni ekran kad se zatvori (`onDisconnect`), pa se baza ne puni.
 
+### Zaštita baze (anonimna prijava)
+
+- U Firebase konzoli: **Authentication → Sign-in method → Anonymous → Enable** (već uključeno za `guzva-a515a`).
+- Svaki uređaj se tiho prijavi anonimno (bez imena, lozinke i e-maila; `vendor/firebase/firebase-auth.js`).
+- Pravila (`database.rules.json`, nalepiti u **Realtime Database → Rules → Publish**):
+  - bez prijave nema ni čitanja ni pisanja;
+  - sobu (stanje igre, sanduče igrača, brisanje) menja samo nalog koji ju je napravio (`owner`);
+  - poruka telefona nosi svoj nalog (`u`), a baza proverava da je pravi; glavni ekran igrača veže za nalog kojim je ušao, pa niko ne može da igra „u tuđe ime“;
+  - glas preko servera ide kroz posebno mesto (`peer`), odakle telefon prima samo zvuk.
+- Proba: `LUDNICA_NET=emu node tests/security.cjs` (pokušava da vara i očekuje da baza i glavni ekran odbiju).
+
 ## Objavljivanje (GitHub Pages)
 
 Workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) objavljuje sajt pri svakom push-u na `main`.
@@ -291,6 +306,7 @@ node tests/motion.cjs all http://localhost:4180                  # Šampanjac, V
 node tests/voice-relay.cjs http://localhost:4180               # Glas preko servera (treba emulator)
 node tests/voice.cjs http://localhost:4180                     # Glas: svi se povežu, čuju se uz pravila, tišina u igri, dugmad
 node tests/host-away.cjs http://localhost:4180                  # Domaćin izgubi vezu pa se vrati (treba emulator)
+node tests/security.cjs http://localhost:4180                   # Pokušaji varanja preko baze moraju da budu odbijeni (treba emulator)
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 node tests/resilience.cjs http://localhost:4180                  # Isti lik, preskakanje na pravilima, navijanje, osvežen TV, povratak igrača iz nove kartice
 node tests/online-reload.cjs http://localhost:4180               # Kreator online sobe osveži stranicu usred žurke → ista soba, „Nastavi“

@@ -1,0 +1,15 @@
+{
+  "appId": "com.djordjenovcic.ludnica",
+  "appName": "Ludnica!",
+  "webDir": "www",
+  "backgroundColor": "#1746d1",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#1746d1",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#1746d1", "showSpinner": false },
+    "StatusBar": { "style": "LIGHT", "overlaysWebView": true }
+  }
+}

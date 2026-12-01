@@ -78,6 +78,11 @@ function localTransport(room, selfId) {
 // rooms/{KOD}/toHost/{id}    poruke telefona → glavnom ekranu (glavni ih briše čim pročita)
 // rooms/{KOD}/inbox/{igrač}  privatne poruke glavnog ekrana jednom telefonu
 // rooms/{KOD}/closed         glavni ekran je zatvoren
+// rooms/{KOD}/owner          anonimni nalog glavnog ekrana — samo on piše stanje i sme da briše sobu
+// rooms/{KOD}/peer/{igrač}   glas preko servera, telefon → telefon (samo poruke „aud“)
+//
+// Svako se anonimno prijavi (Firebase Auth), pa pravila baze znaju ko piše: poruka telefona nosi
+// svoj nalog (u), a glavni ekran veže igrača za nalog kojim je ušao — niko ne može da piše u tuđe ime.
 //
 // Sve ide kao JSON tekst: baza inače briše prazne objekte ({}), a igre na njih računaju.
 // ---------------------------------------------------------------------------
@@ -86,16 +91,32 @@ function localTransport(room, selfId) {
 let debugNet = null;
 if (typeof window !== 'undefined') window.__ludnicaNet = () => debugNet;
 
+// Odbijen upis (npr. soba je u međuvremenu obrisana) nije kvar igre — tiho ga preskoči.
+const quiet = (p) => Promise.resolve(p).catch(() => {});
+
 let sdk = null;
 function loadSdk() {
   sdk ??= (async () => {
     const appMod = await import('../vendor/firebase/firebase-app.js');
     const db = await import('../vendor/firebase/firebase-database.js');
-    const config = NET_MODE === 'emu'
-      ? { projectId: 'demo-ludnica', databaseURL: `http://${location.hostname}:9000?ns=demo-ludnica-default-rtdb` }
-      : firebaseConfig;
-    const app = appMod.initializeApp(config);
-    return { db, database: db.getDatabase(app) };
+    if (NET_MODE === 'emu') {
+      // Probe: emulator baze prima „lažni“ nalog (mockUserToken), svaka kartica svoj.
+      const app = appMod.initializeApp({ projectId: 'demo-ludnica', databaseURL: 'https://demo-ludnica-default-rtdb.firebaseio.com' });
+      const database = db.getDatabase(app);
+      let uid = sessionStorage.getItem('ludnica:emu-uid');
+      if (!uid) { uid = `emu-${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem('ludnica:emu-uid', uid); }
+      db.connectDatabaseEmulator(database, location.hostname, 9000, { mockUserToken: { user_id: uid, sub: uid } });
+      return { db, database, uid };
+    }
+    const app = appMod.initializeApp(firebaseConfig);
+    // Anonimna prijava (bez imena i lozinke) — da baza zna ko šta piše.
+    const authMod = await import('../vendor/firebase/firebase-auth.js');
+    const auth = authMod.getAuth(app);
+    const user = auth.currentUser ?? await new Promise((resolve) => {
+      const off = authMod.onAuthStateChanged(auth, (u) => { if (u) { off(); resolve(u); } });
+      authMod.signInAnonymously(auth).catch(() => {});
+    });
+    return { db, database: db.getDatabase(app), uid: user.uid };
   })();
   return sdk;
 }
@@ -108,41 +129,53 @@ function firebaseTransport(room, selfId) {
   let api = null;
   let lastState = null; // poslednje poslato stanje (za ponovno slanje posle prekida veze)
 
-  loadSdk().then(({ db, database }) => {
+  loadSdk().then(({ db, database, uid }) => {
     const at = (path) => db.ref(database, `rooms/${room}${path ? `/${path}` : ''}`);
-    const take = (snap) => {
-      db.remove(snap.ref);
-      try { deliver(JSON.parse(snap.val())); } catch { /* pokvarena poruka — preskoči */ }
+    // Poruka telefona glavnom ekranu: { m: JSON, u: nalog pošiljaoca } (pravila proveravaju da je u = pravi nalog).
+    const takeToHost = (snap) => {
+      quiet(db.remove(snap.ref));
+      try { const v = snap.val(); deliver({ ...JSON.parse(v.m), uid: v.u }); } catch { /* */ }
+    };
+    // Sanduče telefona: piše ga samo glavni ekran (pravila), pa je pošiljalac uvek „host“.
+    const takeInbox = (snap) => {
+      quiet(db.remove(snap.ref));
+      try { deliver({ ...JSON.parse(snap.val()), from: 'host' }); } catch { /* */ }
+    };
+    // Glas preko servera (telefon → telefon): odatle prolazi samo zvuk, ništa drugo.
+    const takePeer = (snap) => {
+      quiet(db.remove(snap.ref));
+      try { const msg = JSON.parse(snap.val()); if (msg.type === 'aud' && msg.from !== 'host') deliver(msg); } catch { /* */ }
     };
 
     if (selfId === 'host') {
       // Prethodna soba sa ovog uređaja više ne treba — počisti je (da se baza ne puni starim sobama).
       try {
         const old = localStorage.getItem('ludnica:lastRoom');
-        if (old && old !== room && /^[A-Z]{4}$/.test(old)) db.remove(db.ref(database, `rooms/${old}`));
+        if (old && old !== room && /^[A-Z]{4}$/.test(old)) quiet(db.remove(db.ref(database, `rooms/${old}`)));
         localStorage.setItem('ludnica:lastRoom', room);
       } catch { /* nema veze */ }
       // Nova soba: počisti eventualne ostatke sa istim kodom.
       // Ako ovaj uređaj izgubi vezu (zaključan ekran, poziv, slab signal), soba se NE briše —
       // samo se označi da je domaćin odsutan (closed: true), a igra se nastavlja kad se vrati.
       db.remove(at(''))
-        .then(() => db.update(at(''), { createdAt: Date.now(), closed: false }))
+        .then(() => db.update(at(''), { createdAt: Date.now(), closed: false, owner: uid }))
         .then(() => {
-          db.onDisconnect(at('closed')).set(true);
-          unsubscribers.push(db.onChildAdded(at('toHost'), take));
-          api = { db, at };
+          quiet(db.onDisconnect(at('closed')).set(true));
+          unsubscribers.push(db.onChildAdded(at('toHost'), takeToHost));
+          api = { db, at, uid };
           pending.splice(0).forEach((fn) => fn());
           let first = true;
           unsubscribers.push(db.onValue(db.ref(database, '.info/connected'), (snap) => {
             if (snap.val() !== true) return;
             if (first) { first = false; return; }
             // Veza se vratila: ponovo smo tu, stanje igre ide iz početka svima.
-            db.onDisconnect(at('closed')).set(true);
-            db.set(at('closed'), false);
-            if (lastState != null) db.set(at('state'), lastState);
+            quiet(db.onDisconnect(at('closed')).set(true));
+            quiet(db.set(at('closed'), false));
+            if (lastState != null) quiet(db.set(at('state'), lastState));
             deliver({ type: 'reconnected', from: 'net', payload: {} });
           }));
-        });
+        })
+        .catch((err) => console.warn('Ludnica: soba nije napravljena', err));
       debugNet = { offline: () => db.goOffline(database), online: () => db.goOnline(database) };
       return;
     }
@@ -164,8 +197,9 @@ function firebaseTransport(room, selfId) {
       away = now;
       deliver({ type: now ? 'away' : 'back', from: 'host', payload: {} });
     }));
-    unsubscribers.push(db.onChildAdded(at(`inbox/${selfId}`), take));
-    api = { db, at };
+    unsubscribers.push(db.onChildAdded(at(`inbox/${selfId}`), takeInbox));
+    unsubscribers.push(db.onChildAdded(at(`peer/${selfId}`), takePeer));
+    api = { db, at, uid };
     pending.splice(0).forEach((fn) => fn());
   });
 
@@ -173,18 +207,18 @@ function firebaseTransport(room, selfId) {
     const run = () => {
       const { db, at } = api;
       if (selfId !== 'host') {
-        db.push(at('toHost'), JSON.stringify({ type, payload, from: selfId }));
+        quiet(db.push(at('toHost'), { m: JSON.stringify({ type, payload, from: selfId }), u: api.uid }));
       } else if (to) {
-        db.push(at(`inbox/${to}`), JSON.stringify({ type, payload, from: 'host', to }));
+        quiet(db.push(at(`inbox/${to}`), JSON.stringify({ type, payload, from: 'host', to })));
       } else if (type === 'state') {
         lastState = JSON.stringify(payload);
-        db.set(at('state'), lastState);
+        quiet(db.set(at('state'), lastState));
       } else if (type === 'away') {
         // Stranica se osvežava ili zatvara: telefoni odmah vide „Čekamo domaćina…“.
-        db.set(at('closed'), true);
+        quiet(db.set(at('closed'), true));
       } else if (type === 'closed') {
         // Glavni ekran se stvarno zatvara — soba se briše.
-        db.remove(at(''));
+        quiet(db.remove(at('')));
       }
     };
     if (api) run();
@@ -193,7 +227,7 @@ function firebaseTransport(room, selfId) {
 
   // Poruka direktno u sanduče drugog telefona (glas preko baze), mimo glavnog ekrana.
   function sendPeer(to, type, payload = {}) {
-    const run = () => api.db.push(api.at(`inbox/${to}`), JSON.stringify({ type, payload, from: selfId, to }));
+    const run = () => quiet(api.db.push(api.at(`peer/${to}`), JSON.stringify({ type, payload, from: selfId, to })));
     if (api) run();
     else pending.push(run);
   }

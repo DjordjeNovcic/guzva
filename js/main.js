@@ -118,7 +118,7 @@ function renderHome(view = 'start', error = '') {
         <button class="link install-btn" data-home-install ${installPrompt ? '' : 'hidden'}>📲 ${L('Instaliraj na telefon', 'Install on your phone')}</button>
         ${isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
       <button class="chip-link about-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
-      <footer class="home-foot"><a href="privacy.html">${L('Privatnost', 'Privacy')}</a> · © 2026 Ludnica!</footer>`,
+      <footer class="home-foot"><a href="privacy.html">${L('Privatnost', 'Privacy')}</a> · <a href="mailto:ludnica.igra@gmail.com">${L('Kontakt', 'Contact')}</a> · © 2026 Ludnica!</footer>`,
     new: `
       <p class="tagline">${L('Gde će biti tabla sa igrom?', 'Where will the game board be?')}</p>
       <div class="mode-cards">

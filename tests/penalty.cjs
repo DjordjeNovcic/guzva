@@ -1,6 +1,6 @@
 // Proba Penala: troje igrača, svako uvek bira istu stranu (Đorđe levo, Mika sredina, Žika levo).
 // Proveravamo svaki penal: gol = strane se razlikuju, strelac/golman +2, navijač koji pogodi +1.
-// Preokreti: treći argument (npr. „wind,nomid,six,wide“) se nameće redom po penalima; bez njega ?twist=off.
+// Preokreti: treći argument (npr. „nomid,six,wide“) se nameće redom po penalima; bez njega ?twist=off.
 // Kad omiljene strane nema (bez sredine, šest polja), bot uzme prvo dugme.
 //   node tests/penalty.cjs [http://localhost:4180] [folder-za-slike|-] [preokreti]
 const { chromium } = require('playwright');

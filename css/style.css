@@ -2033,3 +2033,7 @@ body.player .twist-badge b { font-size: 17px; }
 body.player .twist-badge small { font-size: 13px; }
 @keyframes twist-in { from { transform: scale(2) rotate(-12deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .twist-badge { animation: none; } }
+
+/* 📺 Tabla na telefonu (online): sama se pojavi kad treba, a ovim dugmetom može uvek. */
+.board-toggle { position: fixed; left: 8px; top: calc(var(--board-top, 0px) + 8px); z-index: 6; font: 800 13px/1 system-ui, sans-serif; color: #111118; background: #fff; border: 3px solid #111118; border-radius: 999px; padding: 7px 11px; box-shadow: 3px 3px 0 #111118; cursor: pointer; }
+.board-toggle.on { background: #ffe600; }

@@ -10,6 +10,8 @@ import { esc } from '../ui.js';
 import { L } from '../i18n.js';
 import { P, intro, introPhone, pickTwists, randStep, reactBar, startTimer, stopTimer, timerHost, twistBadge } from './common.js';
 import { fakeShake, handlePerm, listenMotion, motion, onMotion, permButton, sensorNote } from './motion.js';
+import { bottleArt, fizzleFx, gaugeArt, sprayFx } from '../art/fizz.js';
+import { burstWord, flash } from '../art/c1fx.js';
 
 export const meta = {
   id: 'fizz',
@@ -149,6 +151,8 @@ function finishRound(ctx, round) {
   ctx.after(4500, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
+// Lice boce: što je pritisak veći, to je uplašenija; na kraju srećna (čep izleteo) ili tužna (izduvala se).
+const moodOf = (v, done = false, popped = false) => (done ? (popped ? 'happy' : 'sad') : v >= 75 ? 'panic' : v >= 40 ? 'nervous' : '');
 const pct = (g, id) => Math.min(100, Math.round(((g.n?.[id] ?? 0) / g.goal) * 100));
 // Glavni ekran: da li je sad crveno (po vremenu od početka runde).
 const hostRed = (g) => g.step === 'shake' && g.red && g._startedAt != null && isRed(g, performance.now() - g._startedAt);
@@ -160,14 +164,20 @@ export function renderHost(ctx) {
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(twistOf(g), g.step === 'ready')}`;
   const order = g.step === 'pop' ? g.result.ranked : g.ids;
   const hide = g.twist === 'blind' && g.step !== 'pop';
-  const bottles = order.map((id) => {
-    const popped = g.step === 'pop' && g.winner === id;
+  const bottles = order.map((id, i) => {
+    const pl = P(players, id);
+    const done = g.step === 'pop';
+    const popped = done && g.result.times?.[id] != null;
+    const win = done && g.winner === id;
+    const v = hide ? 0 : pct(g, id);
     return `
-      <div class="fizz-bottle ${popped ? 'popped' : ''}" data-key="${id}">
-        <span class="fizz-cork">${popped ? '💥' : ''}</span>
-        <div class="fizz-glass ${hide ? 'blind' : ''}"><i style="height:${hide ? 0 : pct(g, id)}%"></i><span>${hide ? '❓' : '🍾'}</span></div>
-        <b>${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} <span class="fizz-how" title="${P(players, id)?.sensor === 'ok' ? L('mućka', 'shakes') : L('tapka', 'taps')}">${P(players, id)?.sensor === 'ok' ? '📳' : '👆'}</span></b>
-        ${g.step === 'pop' ? `<span class="pts ${g.result.gained[id] ? 'plus' : ''}">+${g.result.gained[id]}</span>${g.result.times?.[id] != null ? `<small>${L((g.result.times[id] / 1000).toFixed(2).replace('.', ','), (g.result.times[id] / 1000).toFixed(2))} s</small>` : ''}` : `<small>${hide ? '?' : `${pct(g, id)}%`}</small>`}
+      <div class="fizz-bottle ${popped ? 'popped' : ''} ${win ? 'win' : ''} ${done && !popped ? 'flat' : ''}" data-key="${id}" style="--i:${i}; --p:${v / 100}">
+        <div class="fz-stand">
+          <div class="fz-jolt j${(g.n?.[id] ?? 0) % 4}">${bottleArt({ avatar: pl?.avatar ?? '', mood: moodOf(v, done, popped), blind: hide })}</div>
+          ${popped ? sprayFx(win) : done ? fizzleFx() : ''}${win ? burstWord(L('PUF!', 'POP!'), 'fz-word') : ''}
+        </div>
+        <b>${pl?.avatar ?? ''} ${esc(pl?.name ?? '')} <span class="fizz-how" title="${pl?.sensor === 'ok' ? L('mućka', 'shakes') : L('tapka', 'taps')}">${pl?.sensor === 'ok' ? '📳' : '👆'}</span></b>
+        ${done ? `<span class="pts ${g.result.gained[id] ? 'plus' : ''}">+${g.result.gained[id]}</span>${g.result.times?.[id] != null ? `<small>${L((g.result.times[id] / 1000).toFixed(2).replace('.', ','), (g.result.times[id] / 1000).toFixed(2))} s</small>` : ''}` : `<small>${hide ? '?' : `${v}%`}</small>`}
       </div>`;
   }).join('');
   const w = P(players, g.winner);
@@ -180,6 +190,7 @@ export function renderHost(ctx) {
       ${g.step === 'shake' ? timerHost(g) : ''}
       ${g.step !== 'pop' && g.goal ? `<p class="muted">${hide ? L('Cilj: ❓ mućkova', 'Goal: ❓ shakes') : L(`Cilj: ${g.goal} mućkova`, `Goal: ${g.goal} shakes`)}</p>` : ''}
       <div class="fizz-row">${bottles}</div>
+      ${g.step === 'pop' && w ? flash() : ''}
     </section>`;
 }
 
@@ -188,14 +199,23 @@ let cur = null; // igrač koji trenutno mućka (za brojanje)
 let wired = false;
 let loop = null;
 
-const paint = (pc) => {
+// Telefon crta sam (bez čekanja na stanje): nivo pene, kazaljka, lice boce i trzaj na svaki mućak.
+const paint = (pc, jolt = false) => {
   const g = pc.state.game;
   const { local } = pc;
   const blind = g.twist === 'blind';
-  const fill = document.getElementById('fizz-fill');
-  if (fill) fill.style.height = `${blind ? 0 : Math.min(100, (local.n / g.goal) * 100)}%`;
+  const p = Math.min(1, (local.n ?? 0) / g.goal);
+  const box = document.getElementById('fizz-me');
+  if (box) {
+    box.style.setProperty('--p', blind ? 0 : p.toFixed(3));
+    const art = box.querySelector('.fz-bottle');
+    const mood = blind ? '' : moodOf(p * 100);
+    if (art && !art.classList.contains(mood || 'fz-bottle')) { art.classList.remove('nervous', 'panic'); if (mood) art.classList.add(mood); }
+    const j = box.querySelector('.fz-jolt');
+    if (j && jolt) { local.jolt = ((local.jolt ?? 0) + 1) % 4; local.joltAt = performance.now(); j.className = `fz-jolt j${local.jolt}`; j.style.animationDelay = '0ms'; }
+  }
   const num = document.getElementById('fizz-n');
-  if (num) num.textContent = blind ? '❓' : `${Math.min(100, Math.round((local.n / g.goal) * 100))}%`;
+  if (num) num.textContent = blind ? '❓' : `${Math.round(p * 100)}%`;
 };
 
 function report(pc, force = false) {
@@ -227,7 +247,7 @@ function wire() {
     // 🚦 Crveno: mućkanje ispušta pritisak (posle kratke reakcije).
     if (g.red && isRed(g, t) && isRed(g, t - RED_GRACE)) local.n = Math.max(0, (local.n ?? 0) - 1);
     else local.n = (local.n ?? 0) + 1;
-    paint(pc);
+    paint(pc, true);
     report(pc);
   });
 }
@@ -271,12 +291,14 @@ export function renderPlayer(pc) {
   const key = `${g.nonce}:${g.round}:${g.step === 'ready' ? 'r' : 'go'}`;
   if (local.key !== key) { local.key = key; local.n = 0; local.sentAt = 0; local.doneMs = null; local.doneSent = false; local.leak = 0; local.lastShake = 0; local.startAt = performance.now(); }
   const tw = twistOf(g);
+  const mine = P(pc.state.players, id)?.avatar ?? '';
   if (g.step === 'pop') {
     const me = g.winner === id;
     const pts = g.result.gained[id] ?? 0;
+    const popped = g.result.times?.[id] != null;
     return `
-      <section class="tap-zone done ${pts ? 'ok' : 'out'}">
-        <div class="huge">${me ? '🍾💥' : pts ? '🥂' : '😮‍💨'}</div>
+      <section class="tap-zone done fizz-done ${pts ? 'ok' : 'out'} ${me ? 'win' : ''}">
+        <div class="huge fz-me ${popped ? 'popped' : 'flat'}" style="--p:${popped ? 1 : Math.min(1, (g.n?.[id] ?? 0) / g.goal).toFixed(2)}">${bottleArt({ avatar: mine, mood: popped ? 'happy' : 'sad' })}${popped ? sprayFx(me) : fizzleFx()}${me ? burstWord(L('PUF!', 'POP!'), 'fz-word') : ''}</div>
         <h2>${me ? L('Čep je izleteo!', 'The cork flew!') : L(`${g.result.ranked.indexOf(id) + 1}. mesto`, `Place #${g.result.ranked.indexOf(id) + 1}`)}</h2>
         <p class="pts-big">+${pts}</p>
       </section>`;
@@ -288,13 +310,17 @@ export function renderPlayer(pc) {
   const blind = g.twist === 'blind';
   const p = Math.min(100, Math.round(((local.n ?? 0) / g.goal) * 100));
   const red = isRed(g, performance.now() - local.startAt);
+  // Trzaj boce nastavlja tamo gde je stao (ekran se crta iznova na svako stanje).
+  const joltAgo = Math.round((local.joltAt ?? -1e4) - performance.now());
   return `
     <section class="tap-zone fizz-phone ${red ? 'red' : ''}" data-twist="${g.twist}">
       <div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>
       ${twistBadge(tw)}
       <h2 id="fizz-word">${g.red ? (red ? L('🔴 STANI!', '🔴 STOP!') : L('🟢 MUĆKAJ!', '🟢 SHAKE!')) : g.twist === 'upside' ? L('🙃 NAOPAKO — MUĆKAJ!', '🙃 UPSIDE DOWN — SHAKE!') : L('MUĆKAJ!', 'SHAKE!')}</h2>
-      <div class="fizz-glass big"><i id="fizz-fill" style="height:${blind ? 0 : p}%"></i><span>${blind ? '❓' : '🍾'}</span></div>
-      <p class="pts-big" id="fizz-n">${blind ? '❓' : `${p}%`}</p>
+      <div class="fz-me" id="fizz-me" style="--p:${blind ? 0 : p / 100}">
+        <div class="fz-jolt j${local.jolt ?? 0}" style="animation-delay:${joltAgo}ms">${bottleArt({ avatar: mine, mood: blind ? '' : moodOf(p), blind })}</div>
+        <div class="fz-dial">${gaugeArt(blind)}<p class="pts-big" id="fizz-n">${blind ? '❓' : `${p}%`}</p></div>
+      </div>
       ${motion.ok ? '' : `<p class="muted small">${L('Tapkaj po ekranu!', 'Tap the screen!')}</p>`}
       ${permButton()}
     </section>`;

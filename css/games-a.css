@@ -398,7 +398,7 @@ body.player .tap-zone { --fx0: var(--ft, 0ms); }
 @keyframes bm-spin { from { transform: rotate(-200deg); } to { transform: rotate(160deg); } }
 .bomb-fly.drop > i { animation: bm-drop .46s cubic-bezier(.5, 0, .9, .5) both; }
 .bomb-fly.drop > i > b { animation: none; }
-@keyframes bm-drop { from { transform: translateY(-2.4em) scale(1.7) rotate(-25deg); } to { transform: translateY(0) scale(.8); } }
+@keyframes bm-drop { from { transform: translateY(-1.6em) scale(1.35) rotate(-25deg); } to { transform: translateY(0) scale(.8); } }
 /* žrtva prve bombe („Dve bombe“): čađava */
 .bomb-table .player-chip.sooty { background: #7d8296; }
 .bomb-table .player-chip.sooty .avatar { filter: grayscale(1) brightness(.4) contrast(1.3); }
@@ -724,8 +724,8 @@ body.board-body .bomb-live.two-bombs .bomb-big.bm-row { font-size: 112px; }
 .pigeon-art .pg-neck { fill: none; stroke: #5fd08a; stroke-width: 4; stroke-linecap: round; }
 .pigeon-art .pg-leg { fill: none; stroke: #ff8a00; stroke-width: 4; stroke-linecap: round; }
 .pigeon-art .pg-head { transform-origin: 54px 44px; animation: pg-peck 2.9s ease-in-out 3.2s infinite; }
-@keyframes pg-land { from { transform: translate(160px, -220px) rotate(-18deg); opacity: 0; } 30% { opacity: 1; } 80% { transform: translate(0, 0) rotate(6deg); } }
-@keyframes pg-hop { 0%, 86%, 100% { transform: translate(0, 0); } 89% { transform: translate(-18px, -12px); } 92% { transform: translate(-36px, 0); } 95% { transform: translate(-18px, -10px); } 98% { transform: translate(0, 0); } }
+@keyframes pg-land { from { transform: translate(90px, -8px) rotate(-14deg); opacity: 0; } 30% { opacity: 1; } 55% { transform: translate(30px, -12px) rotate(4deg); } 80% { transform: translate(0, 0) rotate(6deg); } }
+@keyframes pg-hop { 0%, 86%, 100% { transform: translate(0, 0); } 89% { transform: translate(-18px, -8px); } 92% { transform: translate(-36px, 0); } 95% { transform: translate(-18px, -8px); } 98% { transform: translate(0, 0); } }
 @keyframes pg-peck { 0%, 62%, 100% { transform: rotate(0deg); } 68% { transform: rotate(42deg); } 74% { transform: rotate(4deg); } 80% { transform: rotate(42deg); } 88% { transform: rotate(0deg); } }
 .st-leaves { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translateX(0); pointer-events: none; }
 .st-leaves i { position: fixed; left: calc(-30 * var(--vw1, 1vw)); top: calc((8 + var(--k) * 26) * var(--vh1, 1vh)); width: 40px; opacity: .9; animation: leaf-fly 11s linear calc(var(--k) * -3.9s) infinite, leaf-sway 1.9s ease-in-out calc(var(--k) * -.7s) infinite alternate; }
@@ -789,7 +789,7 @@ body.host:not(.board-body) .tv-late { --fx0: .7s; }
 .hat-art .ht-shine { fill: rgba(255, 255, 255, .6); }
 .fighter.left { --dir: -1; } .fighter.right, .fighter.mid { --dir: 1; }
 .stage[data-step="pair"] .fighter .hat { animation: hat-drop .55s var(--spring) .5s backwards; }
-@keyframes hat-drop { from { transform: translateY(-2.2em) rotate(-50deg); opacity: 0; } 60% { opacity: 1; } }
+@keyframes hat-drop { from { transform: translateY(-.35em) rotate(-40deg) scale(.3); opacity: 0; } 50% { opacity: 1; } }
 .stage[data-step="standoff"] .fighter:not(.lost) .hat { transform: translateY(.1em) rotate(calc(var(--dir) * 12deg)); animation: hat-low .5s var(--ease-out) backwards; }
 @keyframes hat-low { from { transform: rotate(calc(var(--dir) * 7deg)); } }
 .stage[data-step="standoff"] .fighter:not(.lost) .avatar { animation: duel-tense 2.7s ease-in-out infinite; }
@@ -969,7 +969,7 @@ body.host:not(.board-body) .arena { --bang-wait: .7s; }
   animation: clk-dart-fly .6s cubic-bezier(.3, .6, .4, 1) var(--land) backwards;
 }
 @keyframes clk-dart-fly {
-  0% { opacity: 0; transform: translate(calc(-50% + 210px), -300px) rotate(40deg); }
+  0% { opacity: 0; transform: translate(calc(-50% + 150px), -96px) rotate(40deg); }
   15% { opacity: 1; }
   50% { transform: translate(-50%, 0) rotate(0deg); }
   62% { transform: translate(-50%, 0) rotate(-9deg); } 74% { transform: translate(-50%, 0) rotate(6deg); } 86% { transform: translate(-50%, 0) rotate(-3deg); }
@@ -1054,7 +1054,11 @@ body.host:not(.board-body) .stage[data-game="reflex"] .sig-layer { animation-del
   --land: calc(250ms + (var(--n, 1) - 1) * 380ms + 180ms);
   position: absolute; left: 96px; top: 34px; width: 0; height: 0; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; pointer-events: none; z-index: 6; animation: none; --fx0: var(--land); transform: translateX(0);
 }
-.rfx-strike .bolt-art { position: fixed; left: -.34em; bottom: -.06em; font-size: clamp(260px, calc(46 * var(--vh1, 1vh)), 420px); transform-origin: 60% 0; opacity: 0; animation: rfx-bolt .75s linear var(--land) both; }
+.rfx-strike .rfx-bolt {
+  position: fixed; left: -.2em; bottom: -.06em; width: .55em; height: 1em; font-size: clamp(260px, calc(46 * var(--vh1, 1vh)), 420px); background: #ffe600; opacity: 0;
+  clip-path: polygon(60% 2%, 12.7% 53%, 43.6% 53%, 27.3% 98%, 89% 40%, 54.5% 40%, 78.2% 2%); transform-origin: 60% 0; animation: rfx-bolt .75s linear var(--land) both;
+}
+.rfx-strike .rfx-bolt.ink { background: #111118; scale: 1.2 1.05; }
 @keyframes rfx-bolt {
   0% { opacity: 1; transform: scaleY(.05); } 10% { opacity: 1; transform: scaleY(1); } 18% { opacity: .15; } 26% { opacity: 1; } 34% { opacity: .3; } 42%, 70% { opacity: 1; transform: scaleY(1); } 100% { opacity: 0; transform: scaleY(1); }
 }
@@ -1162,3 +1166,19 @@ body.player.online .tap-rays { top: calc(50% + var(--board-top, 0px) / 2); }
 }
 .statue-title { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 .3em; }
 .statue-title .st-mini { font-size: 1.7em; line-height: 1; font-style: normal; margin: -.2em 0; animation: emoji-in .6s var(--spring) backwards; }
+
+/* ---------- tabla online sobe (854×480): da ekran stane bez umanjivanja ---------- */
+body.board-body .stage[data-game="reflex"] .signal { aspect-ratio: 16 / 5.2; font-size: 112px; }
+body.board-body .bomb-boom .boom-emoji { font-size: 170px; }
+body.board-body .pigeon-art { height: 44px; }
+body.board-body .rfx-strike .rfx-bolt { font-size: 200px; }
+/* Kukavica: krpice balona i blesak su „fixed“ u svojoj kutiji (tabla ih ne meri), a red „PUKLO“ kreće mali pa tresne */
+.chick-pop-title .pop-burst { transform: translateX(0); }
+.chick-pop-title .pop-burst i, .chick-pop-title .pop-burst b { position: fixed; }
+.chicken-timeline .results.reveal > li.chick-boom-row { animation-name: chick-boom-slam; }
+@keyframes chick-boom-slam { 0% { opacity: 0; transform: scale(.9); } 10% { opacity: 1; transform: scale(1.9) rotate(6deg); } 55% { opacity: 1; transform: scale(.9) rotate(-3deg); } }
+body.board-body .bm-toss { animation-name: bm-toss-low; }
+@keyframes bm-toss-low { 0% { transform: scale(1.14, .84); } 38% { transform: scale(.95, 1.07) rotate(-8deg); } 72% { transform: scale(1.08, .92) rotate(3deg); } }
+body.board-body .bm-toss.h3 .bm-sq { animation-name: bm-swell-low; }
+@keyframes bm-swell-low { 50% { transform: scale(1.05); } }
+body.board-body .bull-fx { font-size: 72px; }

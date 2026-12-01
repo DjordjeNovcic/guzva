@@ -668,7 +668,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
       const view = root.ownerDocument.defaultView;
       root.querySelectorAll('*').forEach((el) => {
         const r = el.getBoundingClientRect();
-        if (!r.width || !r.height || view.getComputedStyle(el).position === 'fixed') return;
+        // Ukrasi i efekti (aria-hidden: čestice, praskovi, vatromet) ne smeju da smanje tablu.
+        if (!r.width || !r.height || el.closest('[aria-hidden="true"]') || view.getComputedStyle(el).position === 'fixed') return;
         if (r.top < top) top = r.top;
         if (r.bottom > bottom) bottom = r.bottom;
       });

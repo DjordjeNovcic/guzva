@@ -347,7 +347,7 @@ export function renderHost(ctx) {
     return `
       <section class="game-result reflex-result ${g.result[0]?.ms != null ? 'strike' : ''}" style="--rows:${g.result.length}">
         ${roundLabel}
-        <ol ${resultsAttrs(g.result.length)}>${rows}${g.result[0]?.ms != null ? `<li class="rfx-strike" aria-hidden="true">${boltArt()}${bits(8, { cls: 'rfx-sparks', arc: 200, from: -90, near: 1.5, far: 3.4 })}</li>` : ''}</ol>
+        <ol ${resultsAttrs(g.result.length)}>${rows}${g.result[0]?.ms != null ? `<li class="rfx-strike" aria-hidden="true"><i class="rfx-bolt ink"></i><i class="rfx-bolt"></i>${bits(8, { cls: 'rfx-sparks', arc: 200, from: -90, near: 1.5, far: 3.4 })}</li>` : ''}</ol>
         ${shameLine(ctx, g)}
         ${renderScoreboard(state)}
       </section>`;

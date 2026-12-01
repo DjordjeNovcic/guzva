@@ -184,7 +184,8 @@ function closestPts(tw, a, vals) {
   const names = Object.keys(vals);
   const rows = names.map((n) => {
     const v = vals[n];
-    if (tw === 'range') { const inside = v[0] <= a && a <= v[1]; return { n, out: inside ? 0 : 1, diff: inside ? v[1] - v[0] : Math.min(Math.abs(v[0] - a), Math.abs(v[1] - a)), v: 0 }; }
+    // Opseg širi od samog odgovora ne važi (kao promašaj).
+    if (tw === 'range') { const inside = v[0] <= a && a <= v[1]; const wide = inside && v[1] - v[0] > Math.max(1, Math.abs(a)); return { n, out: inside && !wide ? 0 : 1, diff: inside ? v[1] - v[0] : Math.min(Math.abs(v[0] - a), Math.abs(v[1] - a)), v: 0 }; }
     return { n, v, diff: Math.abs(v - a), out: tw === 'under' && v > a ? 1 : 0 };
   }).sort((x, y) => (x.out - y.out) || (x.diff - y.diff));
   rows.forEach((x, i) => { x.place = x.out ? null : i + 1; });

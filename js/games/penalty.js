@@ -105,7 +105,8 @@ export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
   if (!g || g.step !== 'pick' || payload?.nonce !== g.nonce || payload.round !== g.round) return;
   if (type === 'need-fans') { if (from === g.keeper) tellKeeper(ctx); return; }
-  if (type !== 'kick') return;
+  // (ne „kick“ — to je poruka domaćina za izbacivanje igrača iz sobe)
+  if (type !== 'pen-pick') return;
   if (!g.ids.includes(from) || g.picked[from] || !g.sides.includes(payload.side)) return;
   g._picks[from] = payload.side;
   g.picked[from] = true;
@@ -332,6 +333,6 @@ export function playerTap(pc, event) {
   pc.local.kickKey = `${g.nonce}:${g.round}`;
   pc.local.side = btn.dataset.v;
   navigator.vibrate?.(20);
-  pc.send('kick', { nonce: g.nonce, round: g.round, side: btn.dataset.v });
+  pc.send('pen-pick', { nonce: g.nonce, round: g.round, side: btn.dataset.v });
   pc.render();
 }

@@ -1033,19 +1033,12 @@ body.board-body .skip-tv { display: none; }
 .arrow-pad { display: grid; grid-template-columns: repeat(3, 76px); grid-template-rows: repeat(3, 76px); gap: 6px; }
 .arrow-btn { font-size: 40px; border: 0; border-radius: 16px; background: var(--card); cursor: pointer; }
 .arrow-up { grid-area: 1 / 2; } .arrow-left { grid-area: 2 / 1; } .arrow-right { grid-area: 2 / 3; } .arrow-down { grid-area: 3 / 2; }
-.cool-btn { width: 180px; height: 180px; border-radius: 50%; border: 0; background: #bfe9ff; font-size: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
-.cool-bar { width: 110px; height: 10px; border-radius: 99px; background: #0003; overflow: hidden; }
-.cool-bar i { display: block; height: 100%; width: 0; background: #1e63e9; }
-.cool-btn.holding { transform: scale(.95); }
-.cool-btn.holding .cool-bar i { animation: cool-fill var(--cool) linear forwards; }
-@keyframes cool-fill { to { width: 100%; } }
 @media (max-height: 700px) {
   body.player.online .pump-gauge { height: 150px; }
   body.player.online .pump-btn { width: 110px; height: 110px; font-size: 48px; }
   body.player.online .odd-cell { font-size: 28px; padding: 6px 0; }
   body.player.online .key { padding: 8px 0; font-size: 24px; }
   body.player.online .arrow-pad { grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); }
-  body.player.online .cool-btn { width: 130px; height: 130px; font-size: 56px; }
 }
 
 /* Zvuk pauziran (npr. posle poziva) — dodir ga vraća */

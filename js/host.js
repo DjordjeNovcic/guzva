@@ -380,7 +380,9 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   let kickAsk = null; // TV: za koga se pita „Izbaci?“
 
   // --- poruke od telefona ---------------------------------------------------
-  net.on(({ type, payload = {}, from, uid }) => {
+  // Napomena: imena poruka ovde (join, kick, ready, pick…) igre NE smeju da koriste za svoje poruke.
+  net.on(({ type, payload: rawPayload, from, uid }) => {
+    const payload = rawPayload && typeof rawPayload === 'object' ? rawPayload : {};
     if (type === 'reconnected') { // veza glavnog ekrana se vratila — niko nije „otišao“ zbog nas
       for (const p of state.players) lastSeen.set(p.id, Date.now());
       return broadcast();

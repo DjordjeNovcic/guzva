@@ -37,7 +37,6 @@ const COLUMN = { left: 'left', mid: 'mid', right: 'right', tl: 'left', tm: 'mid'
 
 export const TWISTS = [
   { id: 'classic', weight: 3, emoji: '⚽', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
-  { id: 'wind', emoji: '🌬️', get name() { return L('Vetar', 'Wind'); }, get hint() { return L('Šut skreće jedno polje niz vetar (smer piše na tabli)', 'The shot drifts one spot with the wind (direction on the board)'); } },
   { id: 'nomid', emoji: '↔️', get name() { return L('Bez sredine', 'No middle'); }, get hint() { return L('Samo levo ili desno', 'Only left or right'); } },
   { id: 'keeperknows', emoji: '📡', get name() { return L('Golman zna', 'Keeper knows'); }, get hint() { return L('Golman uživo vidi kako navijači pogađaju', 'The keeper sees the fans’ guesses live'); } },
   { id: 'six', emoji: '🎯', get name() { return L('Šest polja', 'Six spots'); }, get hint() { return L('Gore ili dole, levo-sredina-desno · odbrana +3', 'High or low, left-middle-right · a save pays +3'); } },

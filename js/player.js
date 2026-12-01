@@ -200,6 +200,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'penalties') { local.penaltiesOpen = !local.penaltiesOpen; render(); }
     if (action === 'share') share();
     if (action === 'resume') net.send('resume');
+    if (action === 'board') { boardAlways = !boardAlways; store.set('ludnica:board', boardAlways ? 'open' : 'auto'); render(); requestAnimationFrame(() => updateBoard(state.board)); }
     if (action === 'share-card') shareCard(state, id).catch(() => {});
     if (action === 'react') { net.send('react', { e: target.dataset.e }); target.classList.remove('sent'); void target.offsetWidth; target.classList.add('sent'); }
   });
@@ -269,7 +270,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
       }
       // Igre koje se igraju pričanjem (Uljez): u online sobi dugmad za glas ostaju i tokom igre.
       const talk = state.online && GAMES[state.gameId]?.meta?.voice && !(state.gate && !state.gate.open) ? `<div class="game-voice">${voiceBar(true)}</div>` : '';
-      return show(html + readyBar() + phoneCount() + talk + skipButton(), 'in-game');
+      return show(html + readyBar() + phoneCount() + talk + skipButton() + boardToggle(), 'in-game');
     }
     return show(renderFinal(me));
   }
@@ -303,7 +304,20 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
   // Osvežavanje ekrana ne sme da „pojede“ polje u koje neko upravo kuca.
   // Tabla se ne prikazuje u sobi, ni dok se čitaju pravila (tada su pravila jednom, preko celog telefona).
-  const boardHidden = () => state?.phase === 'lobby' || (state?.phase === 'game' && state.game?.step === 'intro');
+  // U igri se tabla gore prikazuje samo kad je stvarno potrebna (otkrivanje rezultata, simboli u Memoriji,
+  // zadaci u Saboteru, dvoboj za one koji gledaju) — sve ostalo je već na telefonu. Dugme 📺 je otvara uvek.
+  const BOARD_STEPS = /^(reveal|result|pop|boom|splash|winner|show|tasks|standoff|pair|teams|wait-board)$/;
+  let boardAlways = store.get('ludnica:board') === 'open';
+  const boardHidden = () => {
+    if (state?.phase === 'lobby') return true;
+    if (state?.phase !== 'game') return false;
+    if (state.game?.step === 'intro') return true;
+    if (!state.online || boardAlways) return false;
+    return !BOARD_STEPS.test(String(state.game?.step ?? ''));
+  };
+  // Dugme za tablu (samo online, u igri, kad nije uvodni ekran).
+  const boardToggle = () => (state?.online && state.phase === 'game' && state.game?.step !== 'intro'
+    ? `<button class="board-toggle ${boardAlways ? 'on' : ''}" data-action="board" aria-pressed="${boardAlways}">📺 ${boardAlways ? L('Sakrij tablu', 'Hide board') : L('Tabla', 'Board')}</button>` : '');
 
   function show(html, mode = '') {
     document.body.className = `player ${mode} ${state?.online && joined ? 'online' : ''} ${boardHidden() ? 'board-hidden' : ''}`;

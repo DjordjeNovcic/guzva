@@ -1,7 +1,9 @@
 // Automatske probe za blic igre: Lavirint, Zaustavi u okviru, Kamen-papir-makaze.
 //   python3 -m http.server 4180 &
-//   node tests/blitz.cjs <igra> [http://localhost:4180] [folder-za-slike]
-//   igra: maze | stopper | rps | mole | straws | all
+//   node tests/blitz.cjs <igra>[@preokreti] [http://localhost:4180] [folder-za-slike]
+//   igra: maze | stopper | rps | mole | straws | memory | all
+//   Bez @ igra ide sa ?twist=off (klasika); npr. „maze@key,ice“ nameće preokrete redom po rundama.
+//   „all“ pušta svaku igru klasično i još po jednu-dve runde sa preokretima (RUNS dole).
 const { chromium } = require('playwright');
 
 const GAME = process.argv[2] || 'all';
@@ -9,14 +11,14 @@ const BASE = process.argv[3] || 'http://localhost:4180';
 const SHOTS = process.argv[4] || null;
 const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 
-async function setup(game, browser) {
+async function setup(game, browser, twist = 'off') {
   const context = await browser.newContext();
   const errors = [];
   const watch = (page, label) => page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.4`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.4&twist=${twist}`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
   const bots = [];
   for (const [i, name] of ['Đorđe', 'Mika', 'Žika'].entries()) {
@@ -38,26 +40,47 @@ async function setup(game, browser) {
 const podium = async (host) => Object.fromEntries((await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' '))))
   .map((t) => [t.match(/Đorđe|Mika|Žika/)?.[0], Number(t.match(/(-?\d+) p/)?.[1])]));
 
-// Najkraći put kroz lavirint (zidovi kao bitovi N=1, E=2, S=4, W=8).
-function solve(maze) {
+// Najkraći put kroz lavirint (zidovi kao bitovi N=1, E=2, S=4, W=8), sa preokretima:
+// 🔑 prvo ključ, 🟣 portali, 🧊 klizanje do zida, 🔄 obrnute strelice.
+// Vraća listu poteza: [strelica, ćelija gde kuglica stane].
+function solve(maze, twist) {
   const { w, h, cells } = maze;
-  const goal = w * h - 1;
-  const prev = new Map([[0, null]]);
-  const queue = [0];
+  const at = (c) => c[1] * w + c[0];
   const moves = [[1, 0, -1, 'ArrowUp'], [2, 1, 0, 'ArrowRight'], [4, 0, 1, 'ArrowDown'], [8, -1, 0, 'ArrowLeft']];
-  while (queue.length) {
-    const i = queue.shift();
-    if (i === goal) break;
-    const x = i % w; const y = Math.floor(i / w);
-    for (const [bit, dx, dy, key] of moves) {
-      if (cells[i] & bit) continue;
-      const j = (y + dy) * w + (x + dx);
-      if (!prev.has(j)) { prev.set(j, [i, key]); queue.push(j); }
+  const flip = { ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp', ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' };
+  const key = maze.key ? at(maze.key) : -1;
+  const exit = at(maze.exit);
+  const portals = (maze.portals ?? []).map(at);
+  const startKey = `${at(maze.start)}:${maze.key ? 0 : 1}`;
+  const prev = new Map([[startKey, null]]);
+  const queue = [startKey];
+  let goal = null;
+  while (queue.length && !goal) {
+    const state = queue.shift();
+    const [i0, k0] = state.split(':').map(Number);
+    for (const [bit, dx, dy, arrow] of moves) {
+      let i = i0; let k = k0; let moved = false; let won = false;
+      for (;;) {
+        if (cells[i] & bit) break;
+        i = (Math.floor(i / w) + dy) * w + (i % w) + dx;
+        moved = true;
+        const p = portals.indexOf(i);
+        if (p >= 0) i = portals[1 - p];
+        if (i === key) k = 1;
+        if (i === exit && k) { won = true; break; }
+        if (p >= 0 || twist !== 'ice') break;
+      }
+      if (!moved) continue;
+      const next = `${i}:${k}`;
+      if (prev.has(next)) continue;
+      prev.set(next, [state, twist === 'invert' ? flip[arrow] : arrow, i]);
+      if (won) { goal = next; break; }
+      queue.push(next);
     }
   }
-  const keys = [];
-  for (let i = goal; prev.get(i); i = prev.get(i)[0]) keys.unshift(prev.get(i)[1]);
-  return keys;
+  const path = [];
+  for (let s = goal; prev.get(s); s = prev.get(s)[0]) path.unshift([prev.get(s)[1], [prev.get(s)[2] % w, Math.floor(prev.get(s)[2] / w)]]);
+  return path;
 }
 
 const scenarios = {
@@ -121,40 +144,46 @@ const scenarios = {
       const start = Object.fromEntries(await host.locator('.straws-reveal .stick-col').evaluateAll((els) => els.map((e) => [e.innerText.match(/Đorđe|Mika|Žika/)[0], Number(e.dataset.start)])));
       const final = { ...start };
       for (const [a, b] of swaps) [final[a], final[b]] = [final[b], final[a]];
-      for (const n of Object.keys(final)) expected[n] += final[n] === 3 ? 3 : final[n] === 1 ? -1 : 1;
+      const twist = await host.locator('.straws-reveal').getAttribute('data-twist');
+      const joker = Number(await host.locator('.straws-reveal').getAttribute('data-joker')) || null;
+      const gain = (rank) => (twist === 'shortest' ? (rank === 1 ? 3 : rank === 3 ? -1 : 1) : twist === 'middle' ? (rank === 2 ? 3 : -1) : rank === 3 ? 3 : rank === 1 ? -1 : 1);
+      for (const n of Object.keys(final)) expected[n] += gain(final[n]) + (joker && final[n] === joker ? 2 : 0);
       if (SHOTS && r === 2) { await host.waitForTimeout(2200); await host.screenshot({ path: `${SHOTS}/b-straws-swap.png` }); }
       await host.waitForSelector('.straws-reveal.done', { timeout: 20000 });
       const shown = Object.fromEntries(await host.locator('.straws-reveal .stick-col').evaluateAll((els) => els.map((e) => [e.innerText.match(/Đorđe|Mika|Žika/)[0], Number(e.dataset.len)])));
       if (JSON.stringify(shown) !== JSON.stringify(final)) errors.push(`runda ${r}: na kraju ${JSON.stringify(shown)}, očekivano ${JSON.stringify(final)}`);
       if (SHOTS && r === 2) { await host.waitForTimeout(900); await host.screenshot({ path: `${SHOTS}/b-straws.png` }); }
-      console.log(`  runda ${r}: ${JSON.stringify(start)} → ${JSON.stringify(final)}`);
+      console.log(`  runda ${r} (${twist}${joker ? `, džoker ${joker}` : ''}): ${JSON.stringify(start)} → ${JSON.stringify(final)}`);
     }
     return expected;
   },
 
   // Đorđe vozi brzo najkraćim putem, Mika sporije, Žika stoji.
-  // Strelice idu najviše jedno polje na 120 ms: Đorđe ih „lupa“ svakih 30 ms, ali ne sme da bude brži od toga.
+  // Strelice idu najviše jedno polje na 120 ms: Đorđe ih „lupa“ čim kuglica stane, ali ne sme da bude brži od toga.
   async maze({ host, bots, errors }) {
     for (let r = 1; r <= 2; r++) {
       await host.waitForSelector(`.maze-live .round-label:text-matches("Runda ${r}/", "i")`, { timeout: 30000 });
+      const twist = await host.locator('.maze-live').getAttribute('data-twist');
       const runs = bots.slice(0, 2).map(async (b, i) => {
         await b.page.waitForSelector('svg.maze.phone', { timeout: 20000 });
         const maze = JSON.parse(await b.page.locator('svg.maze.phone').getAttribute('data-maze'));
-        const keys = solve(maze);
+        const path = solve(maze, twist);
+        if (!path.length) errors.push(`runda ${r}: nema puta do izlaza (${twist})`);
         const t0 = Date.now();
-        for (const key of keys) {
-          // Čekaj da kuglica stvarno krene (red strelica prima najviše 2 unapred).
-          const before = await b.page.locator('#me-ball').evaluate((e) => `${e.getAttribute('x')},${e.getAttribute('y')}`).catch(() => '');
+        for (const [key, [cx, cy]] of path) {
           await b.page.keyboard.press(key);
-          await b.page.waitForFunction((was) => { const e = document.getElementById('me-ball'); return !e || `${e.getAttribute('x')},${e.getAttribute('y')}` !== was; }, before, { timeout: 3000, polling: 10 }).catch(() => {});
+          // Čekaj da kuglica stane tamo gde treba (klizanje/portal mogu da je odnesu dalje).
+          await b.page.waitForFunction(([x, y]) => { const e = document.getElementById('me-ball'); return !e || (Number(e.getAttribute('x')) === x && Number(e.getAttribute('y')) === y); },
+            [(cx + 0.5) * 10, (cy + 0.5) * 10 + 2.6], { timeout: 4000, polling: 10 }).catch(() => errors.push(`runda ${r} (${twist}): kuglica nije stigla na ${cx},${cy}`));
           await b.page.waitForTimeout(i === 0 ? 0 : 200);
         }
-        if (i === 0 && Date.now() - t0 < keys.length * 110) errors.push(`Lavirint: ${keys.length} polja za ${Date.now() - t0} ms — prebrzo`);
+        if (i === 0 && twist === 'classic' && Date.now() - t0 < path.length * 110) errors.push(`Lavirint: ${path.length} polja za ${Date.now() - t0} ms — prebrzo`);
       });
-      if (SHOTS && r === 1) { await host.waitForTimeout(1500); await host.screenshot({ path: `${SHOTS}/b-maze.png` }); await bots[1].page.screenshot({ path: `${SHOTS}/b-maze-phone.png` }); }
+      if (SHOTS && r === 1) { await host.waitForTimeout(1500); await host.screenshot({ path: `${SHOTS}/b-maze-${twist}.png` }); await bots[1].page.screenshot({ path: `${SHOTS}/b-maze-phone-${twist}.png` }); }
       await Promise.all(runs);
       await host.waitForSelector('.maze-live .results, .final', { timeout: 120000 });
       if (SHOTS && r === 1) { await host.waitForTimeout(1500); await host.screenshot({ path: `${SHOTS}/b-maze-result.png` }); }
+      console.log(`  runda ${r}: ${twist}`);
     }
     // Posle igre strelice opet rade normalno (lavirint ih više ne „hvata“).
     const prevented = await bots[0].page.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true, bubbles: true }); window.dispatchEvent(e); return e.defaultPrevented; });
@@ -163,9 +192,10 @@ const scenarios = {
   },
 
   // Đorđe tapne kad je kvadratić u sredini okvira, Mika uvek daleko van okvira, Žika ne tapne.
-  async stopper({ host, bots }) {
+  async stopper({ host, bots, twist }) {
     for (let r = 1; r <= 5; r++) {
       await host.waitForSelector(`.talk-live .round-label:text-matches("Runda ${r}/", "i")`, { timeout: 30000 });
+      console.log(`  runda ${r}: ${await host.locator('.talk-live[data-twist]').first().getAttribute('data-twist')}`);
       await Promise.all(bots.slice(0, 2).map((b, i) => b.page.evaluate((perfect) => new Promise((resolve) => {
         // Isti proračun kao igra: tražimo trenutak kad je kvadratić u sredini (ili daleko od) okvira.
         const wait = () => {
@@ -177,19 +207,18 @@ const scenarios = {
             const zone2 = document.querySelector('[data-stopper=run]');
             if (!zone2) return resolve();
             const tr = zone2.querySelector('.stop-track');
-            const win = tr.querySelector('.stop-window');
             const marker = tr.querySelector('.stop-marker');
             const W = tr.getBoundingClientRect();
-            const wb = win.getBoundingClientRect();
             const m = marker.getBoundingClientRect();
             const mx = (m.left + m.width / 2 - W.left) / W.width;
-            const c = (wb.left + wb.width / 2 - W.left) / W.width;
-            const half = wb.width / W.width / 2;
-            // Savršen: tapne čim kvadratić pređe sredinu okvira (promena znaka između dve sličice).
+            const wins = [...tr.querySelectorAll('.stop-window')].map((win) => { const wb = win.getBoundingClientRect(); return { c: (wb.left + wb.width / 2 - W.left) / W.width, half: wb.width / W.width / 2 }; });
+            const { c, half } = wins[0];
+            // Savršen: tapne čim kvadratić pređe sredinu (prvog) okvira (promena znaka između dve sličice).
             const side = Math.sign(mx - c);
             const crossed = window.__side != null && side !== window.__side && Math.abs(mx - c) < half * 0.6;
             window.__side = side;
-            const ok = perfect ? crossed : Math.abs(mx - c) > half + 0.15;
+            // Promašaj: daleko od SVIH okvira.
+            const ok = perfect ? crossed : wins.every((w) => Math.abs(mx - w.c) > w.half + 0.15);
             if (ok && performance.now() - t0 > 300) {
               window.__side = null;
               zone2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
@@ -205,33 +234,92 @@ const scenarios = {
       await host.waitForSelector('.talk-live .results', { timeout: 20000 });
       if (SHOTS && r === 4) { await host.waitForTimeout(1600); await host.screenshot({ path: `${SHOTS}/b-stopper-result.png` }); await bots[0].page.screenshot({ path: `${SHOTS}/b-stopper-phone.png` }); }
     }
-    // Sredina okvira = 2 po rundi (dozvoljena jedna runda sa 1).
-    return { min: { 'Đorđe': 9 }, exact: { Mika: 0, 'Žika': 0 } };
+    // Sredina okvira = 2 po rundi (dozvoljena jedna runda sa 1); sa preokretima (mini nosi +3) bar 8.
+    return { min: { 'Đorđe': twist === 'off' ? 9 : 8 }, exact: { Mika: 0, 'Žika': 0 } };
   },
 
-  // Đorđe kamen, Mika i Žika makaze → Đorđe pobeđuje oba svake runde (poslednja duplo).
+  // Đorđe kamen, Mika i Žika makaze. Broj rundi (4–6) i preokret svake runde čitamo sa table.
   async rps({ host, bots }) {
-    for (let r = 1; r <= 5; r++) {
+    const expected = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
+    await host.waitForSelector('.round-label:text-matches("Runda 1/", "i")', { timeout: 30000 });
+    const rounds = Number((await host.locator('.round-label').first().innerText()).match(/\/(\d+)/)[1]);
+    if (rounds < 4 || rounds > 6) throw new Error(`rundi: ${rounds}`);
+    for (let r = 1; r <= rounds; r++) {
       for (const [i, hand] of [[0, 'rock'], [1, 'scissors'], [2, 'scissors']]) {
         await bots[i].page.waitForSelector('[data-g=hand]', { timeout: 30000 });
         await bots[i].page.click(`[data-g=hand][data-v=${hand}]`);
       }
       if (SHOTS && r === 1) { await host.waitForSelector('.rps-beat'); await host.screenshot({ path: `${SHOTS}/b-rps-chant.png` }); }
       await host.waitForSelector('.rps-grid', { timeout: 20000 });
+      const twist = await host.locator('.rps-reveal').getAttribute('data-twist');
+      const fav = await host.locator('.rps-reveal').getAttribute('data-fav');
+      // Đorđe (kamen) pobedi obe makaze (+1) i pobedi najpopularniju ruku (makaze, +1).
+      const add = {
+        classic: [2, 0], lizard: [2, 0], well: [2, 0], fast: [2, 0], double: [4, 0], minority: [2, 0],
+        reverse: [0, 1], // makaze pobeđuju kamen: Mika i Žika 1–0 (+1), niko ne „pobeđuje“ makaze
+        fav: [2 + (fav === 'rock' ? 1 : 0), fav === 'scissors' ? 1 : 0],
+      }[twist];
+      expected['Đorđe'] += add[0]; expected.Mika += add[1]; expected['Žika'] += add[1];
+      console.log(`  runda ${r}: ${twist}${fav ? ` (favorit ${fav})` : ''}`);
       if (SHOTS && r === 1) { await host.waitForTimeout(800); await host.screenshot({ path: `${SHOTS}/b-rps.png` }); await bots[0].page.screenshot({ path: `${SHOTS}/b-rps-phone.png` }); }
       await host.waitForSelector(`.round-label:text-matches("Runda ${r + 1}/", "i"), .final`, { timeout: 30000 });
     }
-    // Đorđe pobedi oba (+1) i pobedi najpopularniju ruku (makaze, +1) = 2 po rundi, poslednja duplo.
-    return { 'Đorđe': 2 * 4 + 4, Mika: 0, 'Žika': 0 };
+    return expected;
+  },
+
+  // Memorija sa nametnutim preokretima (klasika je u social.cjs): proba skuplja simbole sa table.
+  // Đorđe ukuca tačno (posle preokreta: unazad / svaki drugi), Mika zameni prva dva, Žika sve isto.
+  async memory({ host, bots }) {
+    const expected = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
+    await host.evaluate(() => {
+      window.__mem = {};
+      const grab = () => {
+        const r = document.querySelector('.round-label')?.textContent.match(/(\d+)\//)?.[1];
+        if (!r) return;
+        for (const on of document.querySelectorAll('.mem-flash .sym.on')) (window.__mem[r] ??= [])[Number(on.dataset.i)] = on.textContent.trim();
+      };
+      new MutationObserver(grab).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+    });
+    const lcs = (a, b) => { const t = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0)); for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]); return t[0][0]; };
+    for (let r = 1; r <= 5; r++) {
+      await host.waitForSelector(`.talk-live .round-label:text-matches("Runda ${r}/", "i")`, { timeout: 30000 });
+      await bots[2].page.waitForSelector('.sym-btn', { timeout: 30000 });
+      const twist = await host.locator('.talk-live[data-twist]').first().getAttribute('data-twist');
+      const shown = await host.evaluate((k) => window.__mem[k] ?? [], String(r));
+      const seq = twist === 'reverse' ? [...shown].reverse() : twist === 'odd' ? shown.filter((_, i) => i % 2 === 0) : shown;
+      const mika = [seq[1], seq[0], ...seq.slice(2)];
+      const pool = await bots[2].page.locator('.sym-btn').allInnerTexts();
+      const zika = Array(seq.length).fill(pool.find((x) => x !== seq[0]) ?? pool[0]);
+      for (const [i, list] of [[0, seq], [1, mika], [2, zika]]) {
+        const p = bots[i].page;
+        await p.waitForSelector('.sym-btn', { timeout: 30000 });
+        for (const sym of list) await p.locator('.sym-btn', { hasText: sym }).first().click();
+        await p.click('[data-g=send]');
+      }
+      const slack = seq.length <= 4 ? 1 : 2;
+      const pts = (x) => (x.every((v, k) => v === seq[k]) ? 2 : lcs(seq, x) >= seq.length - slack ? 1 : 0);
+      expected['Đorđe'] += 2;
+      expected.Mika += pts(mika);
+      expected['Žika'] += pts(zika);
+      if (SHOTS && r === 3) { await host.waitForTimeout(400); await host.screenshot({ path: `${SHOTS}/b-memory-${twist}.png` }); }
+      await host.waitForSelector('.talk-live .results', { timeout: 20000 });
+      console.log(`  runda ${r}: ${twist} (${shown.length} → ${seq.length})`);
+    }
+    return expected;
   },
 };
 
+// „all“: svaka igra klasično, pa još po jedan prolaz sa nametnutim preokretima.
+const RUNS = ['maze', 'maze@ice,key', 'maze@portals,invert', 'stopper', 'stopper@double,shrink,ghost,runaway,mini', 'rps', 'rps@reverse,minority,lizard,well,fav,double', 'mole', 'mole@rats,dark', 'straws', 'straws@shortest,peek,joker', 'memory@reverse,odd,glance,twins,blind'];
+
 (async () => {
   const browser = await chromium.launch();
-  const games = GAME === 'all' ? Object.keys(scenarios) : [GAME];
+  const runs = GAME === 'all' ? RUNS : [GAME];
   let failed = false;
-  for (const game of games) {
-    const ctx = await setup(game, browser);
+  for (const run of runs) {
+    const [game, twist = 'off'] = run.split('@');
+    const ctx = await setup(game, browser, twist);
+    ctx.twist = twist;
     try {
       const expected = await scenarios[game](ctx);
       await ctx.host.waitForSelector('.final', { timeout: 60000 });
@@ -241,11 +329,11 @@ const scenarios = {
       for (const [n, pts] of Object.entries(exact)) if (got[n] !== pts) ctx.errors.push(`${n}: očekivano ${pts}, dobijeno ${got[n]}`);
       for (const [n, pts] of Object.entries(expected.min ?? {})) if (!(got[n] >= pts)) ctx.errors.push(`${n}: očekivano bar ${pts}, dobijeno ${got[n]}`);
       if (expected.more && !(got[expected.more[0]] > got[expected.more[1]])) ctx.errors.push(`${expected.more[0]} treba da ima više od ${expected.more[1]}`);
-      console.log(`${game}: ${JSON.stringify(got)} ${ctx.errors.length ? '❌' : 'OK ✅'}`);
+      console.log(`${run}: ${JSON.stringify(got)} ${ctx.errors.length ? '❌' : 'OK ✅'}`);
     } catch (e) {
       ctx.errors.push(e.message.split('\n')[0]);
     }
-    if (ctx.errors.length) { failed = true; console.error(`${game} GREŠKE:`, ctx.errors); }
+    if (ctx.errors.length) { failed = true; console.error(`${run} GREŠKE:`, ctx.errors); }
     await ctx.host.context().close();
   }
   await browser.close();

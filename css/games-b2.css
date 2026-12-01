@@ -58,3 +58,38 @@ body.host .sheep-reveal .groups { width: min(900px, 100%); }
 .closest-reveal .results.many .result-row { padding: 3px 14px; font-size: 20px; }
 .closest-reveal .results.many .result-row .avatar { font-size: 28px; }
 body.host .closest-reveal .results.many > li { margin-bottom: 6px; }
+
+/* ---------- 🌀 Preokreti (b2) ---------- */
+/* 🤥 „Prvo slovo“: veliko slovo kojim počinje istina */
+.liar-letter { display: inline-flex; align-items: center; gap: 10px; margin: 2px auto 8px; font-weight: 800; font-size: 20px; }
+.liar-letter b { display: inline-grid; place-items: center; min-width: 56px; height: 56px; padding: 0 8px; background: #00c2ff; color: #111118; border: 4px solid #111118; border-radius: 12px; box-shadow: 4px 4px 0 #111118; font-size: 38px; font-weight: 900; transform: rotate(3deg); animation: twist-in .5s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+body.player .liar-letter { font-size: 16px; }
+body.player .liar-letter b { min-width: 44px; height: 44px; font-size: 28px; }
+.liar-funny { font-weight: 900; }
+.liar-funny.top { background: #ffe600; color: #111118; border: 2px solid #111118; border-radius: 8px; padding: 0 6px; }
+/* 🐑 „Crna ovca pobeđuje“: najveće stado je crno */
+.sheep-reveal .group.flock { background: #111118; color: #fff; --text: #fff; --muted: #cfc8e6; border: 4px solid #111118; box-shadow: 0 0 0 4px #ff2d2d; }
+/* 👀 Preokreti */
+.who-hidden { color: var(--muted, #888); font-style: italic; }
+.who-vs { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 8px; font-size: 26px; font-weight: 900; }
+.who-vs .avatar { font-size: 48px; }
+.who-vs b { font-size: 40px; transform: rotate(-6deg); }
+.who-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 10px; width: 100%; max-width: 440px; }
+.who-nums .choice { text-align: center; font-size: 26px; padding: 12px 0; }
+.throw-target.picked { background: #ffe600 !important; transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--drop); }
+/* 🎯 Preokreti */
+.closest-hint { display: inline-block; margin: 0 auto 6px; padding: 4px 14px; background: #00c2ff; color: #111118; border: 3px solid #111118; border-radius: 10px; box-shadow: 3px 3px 0 #111118; font-weight: 800; font-size: 20px; }
+.closest-hint b { font-size: 1.3em; }
+body.player .closest-hint { font-size: 15px; }
+.closest-avg { font-size: 20px; margin-left: 10px; }
+.closest-reveal .timeline .target-line.avg-line { background: #ff8a00; width: 3px; opacity: .9; z-index: 1; }
+.closest-reveal .timeline .mark.out { opacity: .45; filter: grayscale(.6); }
+.closest-reveal .timeline.ranges .span {
+  position: absolute; bottom: calc(36px + var(--row, 0) * 36px); height: 12px; background: #00c2ff; border: 2px solid #111118; border-radius: 6px;
+  animation: b2-drop .5s cubic-bezier(.2, 1.5, .4, 1) backwards; animation-delay: calc(.3s + var(--row, 0) * 120ms);
+}
+.closest-reveal .timeline.ranges .span.best { background: #19d38a; z-index: 3; }
+.closest-reveal .timeline.ranges .span.out { background: #bbb; opacity: .6; }
+.closest-reveal .timeline.ranges .span .avatar { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; margin-right: 2px; }
+.closest-range input { min-width: 0; flex: 1; }
+.closest-range span { align-self: center; font-weight: 900; font-size: 22px; }

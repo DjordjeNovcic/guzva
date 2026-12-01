@@ -6,9 +6,12 @@
 // Senzor: devicemotion (promena ubrzanja + rotacija). Telefon bez senzora ovu igru samo gleda.
 // Telefon spušten na sto je „previše miran“ (ruka uvek malo drhti) — tada piše „Podigni telefon!“
 // i voda počne da curi. Telefon koji prestane da se javlja (zaključan, u pozadini) — prosuo je.
+// Svaka runda je drugačija: dužina runde i razmak između zadataka su nasumični (40+ zadataka),
+// a preokreti menjaju pravila: zemljotres (zadaci brzo), ples (dok svira — mrdaj; kad stane — ni mrd),
+// na jednoj nozi, ogledalo, puna čaša (osetljivije), konobar (telefon na dlanu kao poslužavnik).
 import { esc, shuffle } from '../ui.js';
 import { L, byLang } from '../i18n.js';
-import { reactBar, resultsAttrs, revealSound } from './common.js';
+import { pickTwists, randStep, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
 
 export const meta = {
   id: 'statue',
@@ -20,8 +23,20 @@ export const meta = {
   },
 };
 
+// 🌀 Preokreti (prvi je klasika).
+const POOL = [
+  { id: 'classic', weight: 2, emoji: '🗿', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'quake', emoji: '🌋', get name() { return L('Zemljotres', 'Earthquake'); }, get hint() { return L('Zadaci stižu jedan za drugim — brzo!', 'Tasks come one after another — fast!'); } },
+  { id: 'dance', emoji: '💃', get name() { return L('Ples', 'Freeze dance'); }, get hint() { return L('Dok svira muzika — PLEŠI! Kad stane — ni mrd!', 'While the music plays — DANCE! When it stops — freeze!'); } },
+  { id: 'leg', emoji: '🦩', get name() { return L('Na jednoj nozi', 'One leg'); }, get hint() { return L('Cela runda na jednoj nozi!', 'The whole round on one leg!'); } },
+  { id: 'mirror', emoji: '🪞', get name() { return L('Ogledalo', 'Mirror'); }, get hint() { return L('Stani naspram nekoga i radi sve što i on — kao ogledalo', 'Face someone and copy everything they do — like a mirror'); } },
+  { id: 'tight', emoji: '🥛', get name() { return L('Puna čaša', 'Full glass'); }, get hint() { return L('Čaša je puna do vrha — prosipa se mnogo lakše (runda je kraća)', 'The glass is full to the brim — it spills much more easily (shorter round)'); } },
+  { id: 'tray', emoji: '🍽️', get name() { return L('Konobar', 'Waiter'); }, get hint() { return L('Telefon na otvorenom dlanu, ekranom gore — kao poslužavnik', 'Phone flat on your open palm, screen up — like a tray'); } },
+];
+const twistOf = (g) => POOL.find((t) => t.id === g.twist) ?? POOL[0];
+
 const ROUNDS = 3;
-const MAX_ROUND = 45000; // ms
+const MAX_ROUND = 45000; // ms — najduža runda (stvarna dužina je nasumična, vidi roundPlan)
 // Poeni po rundi: ko izdrži do kraja +3; ispali: +1 za svakog koga je nadživeo, najviše +2.
 const SURVIVOR_PTS = 3;
 const OUTLAST_MAX = 2;
@@ -29,6 +44,33 @@ const SILENT_MS = 3500; // telefon koji se toliko ne javi (zaključan, u pozadin
 const SKIP_MS = 5000;
 const COMMANDS = () => byLang({
   sr: [
+    'Napravi pačje usne 🦆',
+    'Pogledaj u plafon… polako 👆',
+    'Namigni levim okom 😉',
+    'Izgovori svoje ime unazad 🔁',
+    'Napravi facu kao da si video/la duha 👻',
+    'Odglumi da se smrzavaš 🥶',
+    'Stani kao kip slobode 🗽',
+    'Zevni najveće zevanje 🥱',
+    'Pomeri obrve gore-dole 🤨',
+    'Kaži „Ludnica!“ šapatom 🤫',
+    'Pravi se da žvaćeš žvaku 🫧',
+    'Okreni glavu levo… pa desno 👀',
+    'Zatvori jedno oko i broj do pet 🖐️',
+    'Isplazi jezik i drži 👅',
+    'Pucni prstima slobodne ruke 🫰',
+    'Pravi se da si robot 🤖',
+    'Izgovori „miš“ kao mačka 🐱',
+    'Stisni zube i nasmeši se 😬',
+    'Zamisli da ti je nos zasvrbeo 🤧',
+    'Polako kleči na jedno koleno 🧎',
+    'Imitiraj kokošku — bez mahanja! 🐔',
+    'Udahni i zadrži dah 5 sekundi 🫁',
+    'Duni u šiške 💨',
+    'Mrdni ušima (ako umeš) 👂',
+    'Otpevaj „aaaaa“ najdublje što možeš 🎵',
+    'Pogledaj najbližeg igrača i namigni 😜',
+    'Napravi najozbiljniju facu ikad 😐',
     'Podigni jednu nogu 🦩',
     'Zatvori oči 🙈',
     'Polako čučni… pa ustani 🐢',
@@ -42,8 +84,38 @@ const COMMANDS = () => byLang({
     'Duboko udahni… i izdahni 🌬️',
     'Nasmej se najširim osmehom 😁',
     'Skoči! …šalim se, NE SKAČI 😈',
+    'Pravi se da ti je hladno u nogama 🦶',
+    'Prekrsti noge 🦵',
+    'Klimni glavom tri puta 🙆',
   ],
   en: [
+    'Make duck lips 🦆',
+    'Look up at the ceiling… slowly 👆',
+    'Wink with your left eye 😉',
+    'Say your name backwards 🔁',
+    'Pull a face like you’ve seen a ghost 👻',
+    'Act like you’re freezing 🥶',
+    'Strike the Statue of Liberty pose 🗽',
+    'Do the biggest yawn ever 🥱',
+    'Wiggle your eyebrows up and down 🤨',
+    'Whisper “Ludnica!” 🤫',
+    'Pretend to chew bubble gum 🫧',
+    'Turn your head left… then right 👀',
+    'Close one eye and count to five 🖐️',
+    'Stick out your tongue and hold it 👅',
+    'Snap the fingers of your free hand 🫰',
+    'Pretend you’re a robot 🤖',
+    'Say “mouse” like a cat 🐱',
+    'Clench your teeth and smile 😬',
+    'Imagine your nose is itchy 🤧',
+    'Slowly kneel on one knee 🧎',
+    'Do a chicken impression — no flapping! 🐔',
+    'Breathe in and hold it for 5 seconds 🫁',
+    'Blow your fringe up 💨',
+    'Wiggle your ears (if you can) 👂',
+    'Sing “aaaah” as deep as you can 🎵',
+    'Look at the nearest player and wink 😜',
+    'Make the most serious face ever 😐',
     'Lift one leg 🦩',
     'Close your eyes 🙈',
     'Slowly squat… and stand back up 🐢',
@@ -57,8 +129,20 @@ const COMMANDS = () => byLang({
     'Breathe in deeply… and out 🌬️',
     'Give your biggest, widest smile 😁',
     'Jump! …just kidding, DON’T JUMP 😈',
+    'Pretend your feet are cold 🦶',
+    'Cross your legs 🦵',
+    'Nod your head three times 🙆',
   ],
 });
+
+// Plan runde po preokretu: dužina runde i razmak između zadataka (ms) — nasumično svaki put.
+function roundPlan(twist) {
+  if (twist === 'quake') return { maxMs: randStep(28000, 40000, 1000), first: randStep(1500, 2500, 100), gap: () => randStep(2000, 3200, 100) };
+  if (twist === 'tight') return { maxMs: randStep(24000, 34000, 1000), first: randStep(2000, 4000, 100), gap: () => randStep(3500, 7000, 100), sens: 1.6 };
+  if (twist === 'dance') return { maxMs: randStep(34000, 48000, 1000), first: 0, gap: () => 0 };
+  return { maxMs: randStep(30000, MAX_ROUND + 10000, 1000), first: randStep(2000, 4500, 100), gap: () => randStep(3500, 8000, 100) };
+}
+const DANCE_GRACE = 1000; // ms posle prestanka muzike dok se ne računa (da svi stignu da stanu)
 
 // ---------------------------------------------------------------------------
 // Glavni ekran
@@ -77,6 +161,10 @@ export function start(ctx) {
     command: null,
     splash: null,
     result: null,
+    twist: 'classic',
+    music: null,
+    sens: 1,
+    _twists: pickTwists('statue', POOL, ROUNDS).map((t) => t.id),
     _seen: {},
   };
   ctx.broadcast();
@@ -105,38 +193,76 @@ function nextRound(ctx) {
   g.command = null;
   g.splash = null;
   g.result = null;
+  g.twist = g._twists[g.round - 1] ?? 'classic';
+  g.music = null;
   g.step = 'ready';
   ctx.broadcast();
-  ctx.after(4000, () => live(ctx, g.round));
+  ctx.after(g.twist === 'classic' ? 4000 : 5500, () => live(ctx, g.round)); // preokret: vreme da se pročita
   return undefined;
 }
 
 function live(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round) return;
+  const plan = roundPlan(g.twist);
   g.step = 'live';
   g.startedAt = performance.now();
-  g.maxMs = MAX_ROUND;
+  g.maxMs = plan.maxMs;
+  g.sens = plan.sens ?? 1;
   const now = performance.now();
   g._seen = Object.fromEntries(g.ids.map((id) => [id, now]));
   ctx.sound('go');
   ctx.broadcast();
 
-  // Zadaci sa TV-a: prvi posle 3 s, pa na svakih 6 s.
-  const commands = shuffle(COMMANDS());
-  let t = 3000;
-  commands.forEach((text, i) => {
-    if (t > MAX_ROUND - 2000) return;
-    ctx.after(t, () => {
-      g.command = { text, seq: i + 1 };
-      ctx.sound('pass');
-      ctx.broadcast();
+  // Vreme runde je stvarno (fizički izazov), ne skraćujemo ga u ubrzanom režimu (zato / ctx.speed).
+  if (g.twist === 'dance') dance(ctx, round, plan.maxMs);
+  else {
+    // Zadaci sa TV-a: prvi posle par sekundi, pa u nasumičnim razmacima.
+    const commands = shuffle(COMMANDS());
+    let t = plan.first;
+    commands.forEach((text, i) => {
+      if (t > plan.maxMs - 2000) return;
+      ctx.after(t / ctx.speed, () => {
+        g.command = { text, seq: i + 1 };
+        ctx.sound('pass');
+        ctx.broadcast();
+      });
+      t += plan.gap();
     });
-    t += 6000;
-  });
-  // Vreme rundi je stvarno (fizički izazov), ne skraćujemo ga u ubrzanom režimu.
-  ctx.after(MAX_ROUND / ctx.speed, () => finishRound(ctx, round));
+  }
+  ctx.after(plan.maxMs / ctx.speed, () => finishRound(ctx, round));
   watch(ctx, round);
+}
+
+// 💃 „Ples“: muzika (3–6 s) pa tišina (4–8 s), naizmenično. Dok svira, pokret se ne računa.
+// Telefon to zna iz stanja (g.music) i ima sekund predaha kad muzika stane.
+function dance(ctx, round, maxMs) {
+  const g = ctx.state.game;
+  let t = randStep(2500, 4000, 100); // prvo malo tišine — kao obična statua
+  let on = true;
+  while (t < maxMs - 3000) {
+    const at = t;
+    const music = on;
+    ctx.after(at / ctx.speed, () => {
+      if (g.round !== round || g.step !== 'live') return;
+      g.music = music;
+      g.command = { text: music ? L('💃 PLEŠI! 🎶', '💃 DANCE! 🎶') : L('🧊 STOJ! Ni mrd!', '🧊 FREEZE!'), seq: Math.round(at) };
+      ctx.sound(music ? 'go' : 'out');
+      ctx.broadcast();
+      if (music) beat(ctx, round, Math.round(at));
+    });
+    t += music ? randStep(3000, 6000, 100) : randStep(4000, 8000, 100);
+    on = !on;
+  }
+}
+// Muzika za ples: kratka melodija od „blipova“ dok traje g.music.
+const TUNE = [523, 659, 784, 659, 587, 698, 880, 698];
+function beat(ctx, round, seq, k = 0) {
+  const g = ctx.state.game;
+  if (g.round !== round || g.step !== 'live' || !g.music || g.command?.seq !== seq) return;
+  ctx.sound('blip', { freq: TUNE[k % TUNE.length] });
+  if (k % 2 === 0) ctx.sound('tick');
+  ctx.after(260 / ctx.speed, () => beat(ctx, round, seq, k + 1));
 }
 
 // Ko se ne javlja (telefon zaključan / u pozadini / otišao) — prosuo je.
@@ -215,6 +341,7 @@ function finishRound(ctx, round) {
   g.result = rows;
   g.step = 'result';
   g.command = null;
+  g.music = null;
   g.splash = null;
   ctx.broadcast();
   revealSound(ctx, rows.length);
@@ -238,7 +365,7 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${L(`${g.rounds} runde · do ${MAX_ROUND / 1000} s · igra se pomeranjem telefona (senzori) 📱`, `${g.rounds} rounds · up to ${MAX_ROUND / 1000} s · played by moving your phone (sensors) 📱`)}</p>
+        <p class="muted">${L(`${g.rounds} runde · svaka drugačije duga, sa drugim zadacima 🌀 · igra se pomeranjem telefona (senzori) 📱`, `${g.rounds} rounds · each a different length, with different tasks 🌀 · played by moving your phone (sensors) 📱`)}</p>
       </section>`;
   }
 
@@ -258,9 +385,10 @@ export function renderHost(ctx) {
     return `
       <section class="statue-live">
         ${label}
-        <div class="huge">🗿</div>
-        <h1>${L('Uzmi telefon u ruku…', 'Pick up your phone…')}</h1>
-        <p class="rules">${L('Drži ga ispred sebe. Od sad — ni mrd!', 'Hold it out in front of you. From now on — freeze!')}</p>
+        ${twistBadge(twistOf(g), true)}
+        <div class="huge">${g.twist === 'classic' ? '🗿' : twistOf(g).emoji}</div>
+        <h1>${g.twist === 'tray' ? L('Telefon na dlan, ekranom gore…', 'Phone flat on your palm, screen up…') : L('Uzmi telefon u ruku…', 'Pick up your phone…')}</h1>
+        <p class="rules">${g.twist === 'dance' ? L('Kad svira — pleši! Kad stane — ni mrd!', 'When it plays — dance! When it stops — freeze!') : L('Drži ga ispred sebe. Od sad — ni mrd!', 'Hold it out in front of you. From now on — freeze!')}</p>
       </section>`;
   }
 
@@ -309,9 +437,10 @@ export function renderHost(ctx) {
       </div>` : '';
 
   return `
-    <section class="statue-live">
+    <section class="statue-live ${g.music ? 'dancing' : ''}">
       ${label}
-      <div class="command ${g.command ? 'show' : ''}" ${g.command ? `data-seq="${g.command.seq}"` : ''}>${g.command ? esc(g.command.text) : L('Ni mrd… 🤫', 'Freeze… 🤫')}</div>
+      ${twistBadge(twistOf(g))}
+      <div class="command ${g.command ? 'show' : ''} ${g.music ? 'music' : ''}" ${g.command ? `data-seq="${g.command.seq}"` : ''}>${g.command ? esc(g.command.text) : L('Ni mrd… 🤫', 'Freeze… 🤫')}</div>
       ${g.out.length ? `<p class="muted">${L('Ko je ispao: zasmejavaj ostale! 🤡', 'If you’re out: make the others laugh! 🤡')}</p>` : ''}
       <div class="statue-grid">${cards}</div>
       ${splash}
@@ -379,15 +508,25 @@ function listen() {
 
     if (!activePc) return;
     const pc = activePc;
-    // Tokom početnog predaha samo pamtimo kako je telefon „mirno“ postavljen.
-    if (playing(pc) && performance.now() - pc.local.liveAt < GRACE) motion.base = { ...motion.grav };
+    // Tokom početnog predaha (i dok traje ples) samo pamtimo kako je telefon „mirno“ postavljen.
+    const free = dancing(pc, now);
+    if (playing(pc) && (performance.now() - pc.local.liveAt < GRACE || free)) motion.base = { ...motion.grav };
     paintLevel();
+    if (free) { pc.local.stillSince = null; drain(pc, 0); return; }
     let amount = Math.max(0, gyro - GYRO_FREE) * GYRO_RATE
       + Math.max(0, tilt - TILT_FREE) * TILT_RATE
       + Math.max(0, jolt - JOLT_FREE) * JOLT_RATE;
+    amount *= pc.state.game?.sens ?? 1; // „Puna čaša“: osetljivije
     amount += tooStill(pc, still, now);
     drain(pc, amount * dt);
   });
+}
+
+// „Ples“: dok svira muzika (i sekund posle) pokret se ne računa.
+function dancing(pc, now) {
+  const g = pc.state?.game;
+  if (g?.twist !== 'dance') return false;
+  return !!g.music || now - (pc.local.musicOffAt ?? -1e9) < DANCE_GRACE;
 }
 
 // Telefon na stolu: posle 2,5 s „Podigni telefon!“, posle 4 s voda curi.
@@ -494,7 +633,15 @@ export function renderPlayer(pc) {
     local.sentLevel = 100;
     local.stillSince = null;
     local.stillWarn = false;
+    local.lastMusic = false;
+    local.musicOffAt = null;
     motion.base = null;
+  }
+  // „Ples“: muzika je upravo stala — sekund predaha od trenutka kad je telefon to saznao.
+  if (!!g.music !== local.lastMusic) {
+    if (local.lastMusic) local.musicOffAt = performance.now();
+    local.lastMusic = !!g.music;
+    if (g.music) navigator.vibrate?.(60);
   }
 
   if (g.step === 'intro') {
@@ -546,8 +693,9 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone statue-phone ready">
         <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+        ${twistBadge(twistOf(g), true)}
         ${cup(100, true)}
-        <h2>${L('Drži telefon ispred sebe — mirno', 'Hold your phone out in front of you — steady')}</h2>
+        <h2>${g.twist === 'tray' ? L('Telefon na otvoren dlan, ekranom gore 🍽️', 'Phone flat on your open palm, screen up 🍽️') : L('Drži telefon ispred sebe — mirno', 'Hold your phone out in front of you — steady')}</h2>
         ${motion.ok ? '' : noSensorText()}
       </section>`;
   }
@@ -556,13 +704,14 @@ export function renderPlayer(pc) {
   if (local.liveAt == null) local.liveAt = performance.now();
   checkSensor(pc);
   return `
-    <section class="tap-zone statue-phone ${local.stillWarn ? 'too-still' : ''}">
+    <section class="tap-zone statue-phone ${local.stillWarn ? 'too-still' : ''} ${g.music ? 'dancing' : ''}">
       <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+      ${g.twist !== 'classic' ? `<div class="statue-tw">${twistOf(g).emoji} ${twistOf(g).name}</div>` : ''}
       ${local.stillWarn ? `<p class="phone-command still-warn">✋ ${L('Podigni telefon! Na stolu se ne važi — voda curi!', 'Pick up your phone! No tables — it’s leaking!')}</p>`
         : `<p class="phone-command">${g.command ? esc(g.command.text) : L('Ni mrd… 🤫', 'Freeze… 🤫')}</p>`}
       ${cup(local.level, true)}
       <div class="level"><div class="level-ring"></div><div id="bubble" class="bubble"></div></div>
-      <p class="muted">${L('Mehurić u krug — drži mirno…', 'Keep the bubble in the circle — hold steady…')}</p>
+      <p class="muted">${g.music ? L('Pleši! Dok svira, pokret se ne računa 🎶', 'Dance! While it plays, moving doesn’t count 🎶') : L('Mehurić u krug — drži mirno…', 'Keep the bubble in the circle — hold steady…')}</p>
     </section>`;
 }
 

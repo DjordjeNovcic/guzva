@@ -87,3 +87,135 @@ body.host .straws-reveal .stick-col small.muted, body.board-body .straws-reveal 
 
 /* 🍾 Šampanjac: 📳 mućka / 👆 tapka */
 .fizz-how { font-size: .8em; margin-left: 2px; }
+
+/* 🌀 Preokreti (grupa c): zajedničko */
+.mem-flash .sym.off.odd { box-shadow: inset 0 0 0 4px #ffe600; }
+.sym-row.big.long .sym { font-size: 62px; width: 92px; height: 100px; }
+body.player .sym-row.slots .sym { min-width: 0; }
+.mem-shown { font-size: 22px; letter-spacing: 2px; }
+.mem-phone .twist-badge { margin: 2px auto 4px; }
+
+/* 🌀 Lavirint: veličina se menja svake runde */
+.maze.tv { aspect-ratio: var(--ar, 9 / 13); }
+.maze.phone { width: min(calc(94 * var(--vw1, 1vw)), calc((calc(100 * var(--dvh1, 1dvh)) - var(--board-top, 0px) - 150px) * var(--arn, .6923))); aspect-ratio: var(--ar, 9 / 13); }
+.maze-how { font-weight: 900; color: #ffe600; margin: 0; font-size: 15px; }
+.maze-live .twist-badge, .mole-live .twist-badge { width: fit-content; justify-self: center; align-self: center; }
+
+/* 🎯 Zaustavi u okviru: preokreti na TV-u */
+.stop-track.anim.shrink .stop-window { animation: stop-shrink 8s linear forwards; }
+@keyframes stop-shrink { to { transform: scaleX(var(--s, .35)); } }
+.stop-track.ghost .stop-marker { opacity: 0; }
+.stop-track.ghost::after { content: '👻'; position: absolute; right: -6px; top: -34px; font-size: 30px; }
+.stopper-phone .stop-marker { transition: opacity .12s; }
+.stopper-phone .twist-badge { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 40px); left: 0; right: 0; width: fit-content; }
+
+/* ✊ KPM: više ruku i pravila */
+.rps-rules { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; font-size: 22px; margin: 2px 0 6px; }
+.rps-rules span { background: #fff; color: #111118; border: 2px solid #111118; border-radius: 10px; padding: 0 8px; white-space: nowrap; }
+body.player .rps-rules { font-size: 15px; }
+.rps-phone.hands-4 .rps-buttons, .rps-phone.hands-5 .rps-buttons { grid-template-columns: repeat(3, 1fr); }
+.rps-phone.hands-4 .rps-btn, .rps-phone.hands-5 .rps-btn { padding: 10px 4px; font-size: 14px; }
+.rps-phone.hands-4 .rps-btn span, .rps-phone.hands-5 .rps-btn span { font-size: 40px; }
+.rps-count span.fav { outline: 4px dashed #ff8a00; outline-offset: 3px; }
+.rps-phone .twist-badge { margin: 0 auto; }
+
+/* 🔨 Krtica: 6/9/12 rupa, mrak, legenda */
+.mole-grid { grid-template-columns: repeat(var(--cols, 3), 1fr); }
+.mole-hole.rat { background: radial-gradient(circle at 50% 65%, #1a1410 0 55%, #4a3a2c 56% 100%); }
+.mole-hole.clover { background: radial-gradient(circle at 50% 65%, #0a2a10 0 55%, #1d8a3a 56% 100%); }
+.mole-hole.dark { background: radial-gradient(circle at 50% 65%, #050505 0 55%, #2a2a2a 56% 100%); }
+.mole-phone.dark { background: #0b0f0a; }
+.mole-grid.tv .pop.clover { background: radial-gradient(circle at 50% 65%, #0a2a10 0 55%, #1d8a3a 56% 100%); }
+.mole-tv.dark .pop i { font-style: normal; grid-area: 1 / 1; }
+.mole-tv.dark .pop .real { animation: mole-gone 0s linear forwards; }
+.mole-tv.dark .pop .eyes { visibility: hidden; animation: mole-show 0s linear forwards; }
+@keyframes mole-gone { to { visibility: hidden; } }
+@keyframes mole-show { to { visibility: visible; } }
+.mole-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-weight: 900; font-size: 20px; margin: 4px 0; }
+.mole-legend span { white-space: nowrap; }
+body.player .mole-legend { font-size: 17px; }
+.mole-tw { margin: 0; font-weight: 900; color: #ffe600; }
+
+/* 🔥 Šibice: džoker, provirivanje, cm */
+.stick-joker { font-size: 30px; animation: rps-beat .4s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.straws-note { margin: 2px 0; font-weight: 800; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 10px; padding: 2px 10px; }
+.straws-phone .twist-badge { margin: 0 auto; }
+
+/* ⚽ Penali: vetar, šest polja, široki golman */
+.pen-buttons.n2 { grid-template-columns: repeat(2, 1fr); }
+.pen-buttons.n6 .pen-btn { padding: 12px 0; }
+.pen-bar { position: absolute; left: 0; right: 0; top: 50%; border-top: 3px dashed #ffffff66; }
+.pen-ball.shot-left.low { animation-name: shot-left-low; }
+.pen-ball.shot-mid.low { animation-name: shot-mid-low; }
+.pen-ball.shot-right.low { animation-name: shot-right-low; }
+@keyframes shot-left-low { to { left: 16%; bottom: 24px; } }
+@keyframes shot-mid-low { to { left: 50%; bottom: 20px; } }
+@keyframes shot-right-low { to { left: 84%; bottom: 24px; } }
+.pen-keeper.dive-left.low { animation-name: dive-left-low; }
+.pen-keeper.dive-right.low { animation-name: dive-right-low; }
+.pen-keeper.dive-mid.low { animation-name: dive-mid-low; }
+@keyframes dive-left-low { to { left: 18%; transform: translateX(-50%) rotate(-90deg); } }
+@keyframes dive-right-low { to { left: 82%; transform: translateX(-50%) rotate(90deg); } }
+@keyframes dive-mid-low { to { transform: translateX(-50%) scale(1.2, .75); } }
+.pen-wind { font-size: 24px; font-weight: 900; margin: 0; animation: pen-wind 1.2s ease-in-out infinite alternate; }
+@keyframes pen-wind { from { transform: translateX(-8px); } to { transform: translateX(8px); } }
+.pen-fans { margin: 4px 0; font-weight: 800; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 10px; padding: 2px 10px; }
+.pen-phone .twist-badge { margin: 0 auto; }
+body.player .pen-wind { font-size: 17px; }
+
+/* 🪑 Stolice: zamrzni, zadirkivanje, usporavanje */
+.chairs-phone.freeze { background: #0c3a7a; }
+.chairs-phone.fake.tease { background: #6b5a00; }
+.chairs-phone.fake.slow { background: #241a40; }
+.chairs-live.freeze .chairs-cue { color: #7cc4ff; }
+.chairs-live.fake.tease .chairs-cue { color: #ffe600; }
+.chairs-live.fake.slow .player-chip.dancing { animation: dance 1.4s ease-in-out infinite alternate; }
+.chairs-phone .twist-badge { margin: 0 auto 6px; }
+
+/* 🔫 Vodeni pištolj: više komora, smer */
+.squirt-cyl .cham.wet2 { background: #3b82f688; border-color: #93c5fd; }
+.squirt-dir { font-weight: 900; font-size: 22px; margin: 0; }
+.squirt-phone .twist-badge { margin: 0 auto; }
+
+/* 🍾 Šampanjac: crveno-zeleno, naslepo */
+.fizz-live.red > h1 { color: #ff4d4d; }
+.fizz-phone.red { background: #6a0f0f; }
+.fizz-glass.blind i { display: none; }
+.fizz-phone .twist-badge { margin: 0 auto; }
+
+/* 🤠 Rodeo: Simon kaže, kombinacije */
+.rodeo-buttons { grid-template-columns: repeat(5, 1fr); }
+.rodeo-btn { font-size: 30px; }
+.rodeo-phone.cmd-flat { background: #0d5a4a; }
+.rodeo-phone.cmd-combo { background: #6a4a06; }
+.rodeo-phone.fake { background: #3a3a3a; }
+.rodeo-phone.fake .rodeo-word, .rodeo-live.cmd.fake .rodeo-cmd { color: #a9a9a9; }
+.rodeo-simon { display: block; font-size: .42em; letter-spacing: 1px; color: #ffe600; }
+.rodeo-simon.fake { color: #a9a9a9; font-style: italic; text-transform: none; }
+.rodeo-stage { font-size: 34px; margin: 4px 0; }
+.rodeo-stage span { opacity: .45; }
+.rodeo-stage span.now { opacity: 1; display: inline-block; animation: rps-beat .4s cubic-bezier(.2, 1.6, .4, 1); }
+.rodeo-stage span.done { opacity: 1; filter: grayscale(1); }
+.rodeo-tw { margin: 0; font-weight: 900; color: #ffe600; }
+.rodeo-live .rodeo-cmd { line-height: 1.05; }
+.rodeo-phone.cmd-combo .rodeo-word, .rodeo-phone.fake .rodeo-word { font-size: clamp(30px, calc(9 * var(--vw1, 1vw)), 56px); }
+
+/* 🎣 Pecanje: mutna voda, dugo drmanje, ajkula */
+@keyframes fish-nib2 { 0%, 100% { transform: translate(-50%, -60%) rotate(0); } 15% { transform: translate(-46%, -50%) rotate(-12deg); } 30% { transform: translate(-54%, -56%) rotate(10deg); } 45% { transform: translate(-47%, -48%) rotate(-8deg); } 60% { transform: translate(-53%, -55%) rotate(6deg); } }
+.fish-pond.murky { background: linear-gradient(#a7b39a 0 38%, #5b5a36 38%); }
+.fish-pond.murky .fish-float.under { top: 50%; font-size: 30px; opacity: .8; }
+.fish-phone.bite.murky { background: #2e2c18; }
+.fish-phone.wait.murky { background: #2e2c18; }
+.fish-pulls { font-size: 28px; font-weight: 900; margin: 0; }
+.fish-phone .twist-badge { margin: 0 auto; }
+
+/* 🥔 Vruć krompir: faze */
+.potato-phone.cold { background: #0c2f5a; }
+.potato-phone.hot { background: #6a1506; }
+.potato-phone.red { background: #4a0a0a; }
+.potato-live.cold > h1 { color: #7cc4ff; }
+.potato-live.red > h1 { color: #ff4d4d; }
+.potato-phone .round-label { white-space: normal; }
+.potato-phone .twist-badge { margin: 0 auto; }
+/* Skrivena šibica (.hidden u style.css je visibility:hidden — ovde treba da se vidi kao „poleđina“). */
+.stick.hidden { visibility: visible; }

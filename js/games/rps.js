@@ -3,10 +3,13 @@
 // i otkrije sve odjednom. Svako igra protiv svakog. Poeni po rundi:
 //   +1 ako si pobedio/la više duela nego što si izgubio/la,
 //   +1 (veština) ako tvoja ruka pobeđuje NAJPOPULARNIJU ruku runde (čitaš društvo).
-// Poslednja runda nosi duple poene. Ko ne izabere — bira mu sreća. Ko je otišao (bez izbora) ne igra.
+// Raznolikost: broj rundi (4–6) i vreme za izbor su nasumični, a runde imaju preokrete:
+// 🦎 Gušter-Spok (5 ruku), 🔄 obrnuto (gubitnik pobeđuje), 🕳️ bunar (4 ruke), ⭐ tajni favorit,
+// ✖️2 dupli poeni, 🐑 manjina pobeđuje, ⚡ brzi prsti. Ko ne izabere — bira mu sreća.
+// Ko je otišao (bez izbora) ne igra.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone, startTimer, stopTimer, timerHost, timerPhone } from './common.js';
+import { P, intro, introPhone, pickTwists, randPick, randStep, reactBar, startTimer, stopTimer, timerHost, timerPhone, twistBadge } from './common.js';
 
 export const meta = {
   id: 'rps',
@@ -15,24 +18,43 @@ export const meta = {
   blitz: true,
   get rules() {
     return L(
-      'Svi biraju u isto vreme — <b>svako igra protiv svakog</b>. Više pobeda nego poraza <b>+1</b>, a ruka koja pobeđuje <b>najpopularniju ruku</b> još <b>+1</b>. Poslednja runda nosi <b>duplo</b>.',
-      'Everyone picks at the same time — <b>it\'s everyone against everyone</b>. More wins than losses <b>+1</b>, and the hand that beats <b>the most popular hand</b> another <b>+1</b>. The last round counts <b>double</b>.',
+      'Svi biraju u isto vreme — <b>svako igra protiv svakog</b>. Više pobeda nego poraza <b>+1</b>, a ruka koja pobeđuje <b>najpopularniju ruku</b> još <b>+1</b>. Pazi na preokrete runde!',
+      'Everyone picks at the same time — <b>it\'s everyone against everyone</b>. More wins than losses <b>+1</b>, and the hand that beats <b>the most popular hand</b> another <b>+1</b>. Watch out for round twists!',
     );
   },
 };
 
-const ROUNDS = 5;
-const PICK_MS = 8000;
 const BEAT_MS = 550;   // „Kamen… papir… makaze… SAD!“ — jedan takt
 const REVEAL_MS = 5000;
-const HANDS = { rock: '✊', paper: '✋', scissors: '✌️' };
-const handName = (k) => ({ rock: L('Kamen', 'Rock'), paper: L('Papir', 'Paper'), scissors: L('Makaze', 'Scissors') })[k];
-const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
-const KEYS = Object.keys(HANDS);
-const randomHand = () => KEYS[Math.floor(Math.random() * KEYS.length)];
+const HANDS = { rock: '✊', paper: '✋', scissors: '✌️', lizard: '🦎', spock: '🖖', well: '🕳️' };
+const handName = (k) => ({ rock: L('Kamen', 'Rock'), paper: L('Papir', 'Paper'), scissors: L('Makaze', 'Scissors'), lizard: L('Gušter', 'Lizard'), spock: L('Spok', 'Spock'), well: L('Bunar', 'Well') })[k];
+// Pravila: ko koga pobeđuje (za svaki skup ruku).
+const CLASSIC = { rock: ['scissors'], paper: ['rock'], scissors: ['paper'] };
+const RULES = {
+  classic: CLASSIC,
+  lizard: { rock: ['scissors', 'lizard'], paper: ['rock', 'spock'], scissors: ['paper', 'lizard'], lizard: ['spock', 'paper'], spock: ['scissors', 'rock'] },
+  well: { rock: ['scissors'], paper: ['rock', 'well'], scissors: ['paper'], well: ['rock', 'scissors'] },
+  // Obrnuto: pobeđuje ruka koja bi inače izgubila.
+  reverse: { rock: ['paper'], paper: ['scissors'], scissors: ['rock'] },
+};
+export const rulesFor = (twist) => RULES[twist] ?? CLASSIC;
+
+export const TWISTS = [
+  { id: 'classic', weight: 2, emoji: '✊', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'lizard', emoji: '🦎', get name() { return L('Gušter-Spok', 'Lizard-Spock'); }, get hint() { return L('Pet ruku: svaka pobeđuje dve i gubi od dve', 'Five hands: each beats two and loses to two'); } },
+  { id: 'reverse', emoji: '🔄', get name() { return L('Obrnuto', 'Upside down'); }, get hint() { return L('Pobeđuje ruka koja bi inače izgubila', 'The hand that would normally lose wins'); } },
+  { id: 'well', emoji: '🕳️', get name() { return L('Bunar', 'The Well'); }, get hint() { return L('Bunar guta kamen i makaze, a papir ga pokriva', 'The well swallows rock and scissors, paper covers it'); } },
+  { id: 'fav', emoji: '⭐', get name() { return L('Tajni favorit', 'Secret favourite'); }, get hint() { return L('Jedna ruka tajno nosi +1 — otkriva se na kraju', 'One hand secretly pays +1 — revealed at the end'); } },
+  { id: 'double', emoji: '✖️', get name() { return L('Dupli poeni', 'Double points'); }, get hint() { return L('Ova runda nosi duplo', 'This round counts double'); } },
+  { id: 'minority', emoji: '🐑', get name() { return L('Manjina pobeđuje', 'Minority wins'); }, get hint() { return L('Bez duela: najređa ruka nosi +2', 'No duels: the rarest hand gets +2'); } },
+  { id: 'fast', emoji: '⚡', get name() { return L('Brzi prsti', 'Quick fingers'); }, get hint() { return L('Imaš samo 3 sekunde!', 'You only get 3 seconds!'); } },
+];
+const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 
 export function start(ctx) {
-  ctx.state.game = { id: 'rps', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro' };
+  const rounds = randStep(4, 6);
+  const twists = pickTwists('rps', TWISTS, rounds).map((t) => t.id);
+  ctx.state.game = { id: 'rps', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds, step: 'intro', _twists: twists };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
 }
@@ -41,19 +63,23 @@ function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   g.ids = ctx.activePlayers().map((p) => p.id);
-  // _hands: izbori su tajni dok se ne otkriju (telefoni vide samo ko je izabrao).
-  Object.assign(g, { step: 'pick', picked: {}, _hands: {}, hands: null, result: null, beat: 0, double: g.round === g.rounds });
-  startTimer(ctx, g, PICK_MS);
+  const twist = g._twists[g.round - 1] ?? 'classic';
+  const keys = Object.keys(rulesFor(twist));
+  // _hands: izbori su tajni dok se ne otkriju (telefoni vide samo ko je izabrao). _fav: tajni favorit.
+  Object.assign(g, { step: 'pick', twist, keys, picked: {}, _hands: {}, hands: null, result: null, beat: 0, fav: null, _fav: twist === 'fav' ? randPick(keys) : null });
+  const ms = twist === 'fast' ? 3500 : randStep(6000, 9000, 500);
+  startTimer(ctx, g, ms);
   ctx.sound('go');
   ctx.broadcast();
-  ctx.after(PICK_MS, () => chant(ctx, g.round));
+  const round = g.round;
+  ctx.after(ms, () => chant(ctx, round));
 }
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
   if (type !== 'hand' || !g || g.step !== 'pick' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from) || g.picked[from]) return;
-  const hand = payload.hand === 'random' ? randomHand() : payload.hand;
-  if (!HANDS[hand]) return;
+  const hand = payload.hand === 'random' ? randPick(g.keys) : payload.hand;
+  if (!g.keys.includes(hand)) return;
   g._hands[from] = { hand, random: payload.hand === 'random' };
   g.picked[from] = true;
   ctx.sound('pass');
@@ -82,27 +108,38 @@ function chant(ctx, round) {
   }
 }
 
-// Ruke koje su „najpopularnije“ (najviše igrača) — osim kad su sve tri podjednako zastupljene ili su svi isti.
-export function popularHands(hands) {
-  const counts = Object.fromEntries(KEYS.map((k) => [k, hands.filter((h) => h === k).length]));
+// Ruke koje su „najpopularnije“ (najviše igrača) — osim kad su sve podjednako zastupljene ili su svi isti.
+export function popularHands(hands, keys = Object.keys(CLASSIC)) {
+  const counts = Object.fromEntries(keys.map((k) => [k, hands.filter((h) => h === k).length]));
   const max = Math.max(...Object.values(counts));
-  const top = KEYS.filter((k) => counts[k] === max);
-  const used = KEYS.filter((k) => counts[k] > 0);
-  return { counts, top: used.length < 2 || top.length === 3 ? [] : top };
+  const top = keys.filter((k) => counts[k] === max);
+  const used = keys.filter((k) => counts[k] > 0);
+  return { counts, top: used.length < 2 || top.length === keys.length ? [] : top };
 }
 
-export function scoreRound(handOf, ids, mult = 1) {
-  const { counts, top } = popularHands(ids.map((id) => handOf[id]));
+export function scoreRound(handOf, ids, mult = 1, twist = 'classic', fav = null) {
+  const rules = rulesFor(twist);
+  const keys = Object.keys(rules);
+  const { counts, top } = popularHands(ids.map((id) => handOf[id]), keys);
   const gained = {}; const bonus = {}; const record = {};
+  // 🐑 Manjina: najređa ruka (među odigranim) nosi +2 — osim kad su sve odigrane podjednako česte.
+  const used = keys.filter((k) => counts[k] > 0);
+  const min = Math.min(...used.map((k) => counts[k]));
+  const rare = twist === 'minority' && used.length > 1 && used.some((k) => counts[k] !== min) ? used.filter((k) => counts[k] === min) : [];
   for (const a of ids) {
     const h = handOf[a];
-    const wins = counts[BEATS[h]];
-    const losses = KEYS.filter((k) => BEATS[k] === h).reduce((n, k) => n + counts[k], 0);
-    bonus[a] = top.includes(BEATS[h]);
+    const wins = rules[h].reduce((n, k) => n + counts[k], 0);
+    const losses = keys.filter((k) => rules[k].includes(h)).reduce((n, k) => n + counts[k], 0);
     record[a] = { wins, losses };
-    gained[a] = ((wins > losses ? 1 : 0) + (bonus[a] ? 1 : 0)) * mult;
+    if (twist === 'minority') {
+      bonus[a] = false;
+      gained[a] = rare.includes(h) ? 2 : 0;
+      continue;
+    }
+    bonus[a] = rules[h].some((k) => top.includes(k));
+    gained[a] = ((wins > losses ? 1 : 0) + (bonus[a] ? 1 : 0)) * mult + (fav && h === fav ? 1 : 0);
   }
-  return { gained, bonus, record, counts, top };
+  return { gained, bonus, record, counts, top: twist === 'minority' ? [] : top, rare, fav };
 }
 
 function reveal(ctx, round) {
@@ -110,14 +147,15 @@ function reveal(ctx, round) {
   if (g.round !== round) return;
   // Ko je otišao bez izbora ne igra (inače bi drugi „pobeđivali“ duh).
   g.ids = g.ids.filter((id) => g._hands[id] || ctx.player(id)?.connected);
-  for (const id of g.ids) g._hands[id] ??= { hand: randomHand(), random: true, late: true };
+  for (const id of g.ids) g._hands[id] ??= { hand: randPick(g.keys), random: true, late: true };
   const handOf = Object.fromEntries(g.ids.map((id) => [id, g._hands[id].hand]));
-  const res = scoreRound(handOf, g.ids, g.double ? 2 : 1);
+  const res = scoreRound(handOf, g.ids, g.twist === 'double' ? 2 : 1, g.twist, g._fav);
   for (const [id, pts] of Object.entries(res.gained)) {
     const p = ctx.player(id);
     if (p) p.score += pts;
   }
   g.hands = { ...g._hands };
+  g.fav = g._fav;
   g.result = res;
   g.step = 'reveal';
   ctx.after(250, () => ctx.sound(Object.values(res.gained).some(Boolean) ? 'end' : 'fake'));
@@ -126,16 +164,21 @@ function reveal(ctx, round) {
 }
 
 const CHANT = () => [L('Kamen…', 'Rock…'), L('papir…', 'paper…'), L('makaze…', 'scissors…'), L('SAD!', 'SHOOT!')];
+// Kratak „ko koga pobeđuje“ za neobične skupove ruku.
+const rulesLine = (twist) => (['lizard', 'well', 'reverse'].includes(twist)
+  ? `<p class="rps-rules">${Object.entries(rulesFor(twist)).map(([k, v]) => `<span>${HANDS[k]} &gt; ${v.map((x) => HANDS[x]).join('')}</span>`).join('')}</p>` : '');
 
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} rundi · 🎲 = neka sreća bira · ko ne izabere na vreme, bira mu se nasumično`, `${g.rounds} rounds · 🎲 = let luck decide · miss the timer and you get a random pick`));
-  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}${g.double ? L(' · ⭐ DUPLI POENI', ' · ⭐ DOUBLE POINTS') : ''}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} rundi · 🎲 = neka sreća bira · skoro svaka runda ima neki preokret 🌀`, `${g.rounds} rounds · 🎲 = let luck decide · almost every round has a twist 🌀`));
+  const tw = twistOf(g);
+  const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>${twistBadge(tw, g.step === 'pick')}`;
   if (g.step === 'pick') {
     return `
-      <section class="talk-live">${label}
-        <h1 class="rps-title">✊ ✋ ✌️</h1>
+      <section class="talk-live" data-twist="${g.twist}">${label}
+        <h1 class="rps-title">${g.keys.map((k) => HANDS[k]).join(' ')}</h1>
+        ${rulesLine(g.twist)}
         <p class="rules">${L('Biraj na telefonu!', 'Pick on your phone!')} · ${Object.keys(g.picked).length}/${g.ids.length}</p>
         ${timerHost(g)}
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.picked[id] ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.picked[id] ? '🤜' : '🤔'}</span></li>`).join('')}</ul>
@@ -143,46 +186,51 @@ export function renderHost(ctx) {
   }
   if (g.step === 'chant') {
     return `
-      <section class="talk-live rps-chant">${label}
+      <section class="talk-live rps-chant" data-twist="${g.twist}">${label}
         <h1 class="rps-beat" data-key="b${g.beat}">${CHANT()[g.beat]}</h1>
         <div class="rps-fists">${g.ids.map((id) => `<span>${P(players, id)?.avatar ?? ''}<b>✊</b></span>`).join('')}</div>
       </section>`;
   }
   const res = g.result;
-  const count = `<div class="rps-count">${KEYS.map((k) => `<span class="${res.top.includes(k) ? 'top' : ''}">${HANDS[k]} <b>${res.counts[k]}</b>${res.top.includes(k) ? `<small>${L('najpopularnija', 'most popular')}</small>` : ''}</span>`).join('')}</div>`;
+  const mark = (k) => res.top.includes(k) || res.rare?.includes(k);
+  const count = `<div class="rps-count">${g.keys.map((k) => `<span class="${mark(k) ? 'top' : ''} ${g.fav === k ? 'fav' : ''}">${HANDS[k]} <b>${res.counts[k]}</b>${res.top.includes(k) ? `<small>${L('najpopularnija', 'most popular')}</small>` : res.rare?.includes(k) ? `<small>${L('najređa', 'rarest')}</small>` : ''}${g.fav === k ? `<small>⭐ ${L('favorit', 'favourite')}</small>` : ''}</span>`).join('')}</div>`;
   const rows = [...g.ids].sort((a, b) => res.gained[b] - res.gained[a]);
   return `
-    <section class="talk-live rps-reveal">${label}
+    <section class="talk-live rps-reveal" data-twist="${g.twist}" data-fav="${g.fav ?? ''}">${label}
       ${count}
       <div class="rps-grid">${rows.map((id, i) => `
         <div class="rps-card ${res.gained[id] ? 'win' : ''}" style="--i:${i}">
           <span class="rps-hand">${HANDS[g.hands[id].hand]}</span>
           <span class="avatar">${P(players, id)?.avatar ?? ''}</span>
           <span class="name">${esc(P(players, id)?.name ?? '')}${g.hands[id].random ? ' 🎲' : ''}</span>
-          <small class="muted">${res.record[id].wins}–${res.record[id].losses}${res.bonus[id] ? ' · 🧠' : ''}</small>
+          <small class="muted">${g.twist === 'minority' ? '' : `${res.record[id].wins}–${res.record[id].losses}`}${res.bonus[id] ? ' · 🧠' : ''}${g.fav && g.hands[id].hand === g.fav ? ' · ⭐' : ''}</small>
           <b class="pts ${res.gained[id] ? 'plus' : ''}">+${res.gained[id]}</b>
         </div>`).join('')}</div>
       ${res.top.length ? `<p class="muted">🧠 ${L(`+1 za ruku koja pobeđuje najpopularniju (${res.top.map((k) => HANDS[k]).join(' ')})`, `+1 for the hand that beats the most popular (${res.top.map((k) => HANDS[k]).join(' ')})`)}</p>` : ''}
+      ${g.fav ? `<p class="muted">⭐ ${L(`Tajni favorit je bio ${HANDS[g.fav]} — ko ga je igrao +1`, `The secret favourite was ${HANDS[g.fav]} — whoever played it +1`)}</p>` : ''}
     </section>`;
 }
 
 export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
-  if (g.step === 'intro') return introPhone(meta, L('Biraš jedno od tri — ili 🎲 neka sreća odluči.', 'Pick one of three — or 🎲 let luck decide.'));
+  if (g.step === 'intro') return introPhone(meta, L('Biraš ruku — ili 🎲 neka sreća odluči.', 'Pick a hand — or 🎲 let luck decide.'));
   const key = `${g.nonce}:${g.round}`;
+  const tw = twistOf(g);
   if (g.step === 'pick') {
-    if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You\'re in from next round')}</h2></section>`;
+    if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You\'re in from next round')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
     if (g.picked?.[id] || local.pickedKey === key) {
       return `<section class="tap-zone intro"><div class="huge">${local.pickedKey === key ? (HANDS[local.hand] ?? '🎲') : '🤜'}</div><h2>${L('Izabrano!', 'Picked!')}</h2><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}</section>`;
     }
     return `
-      <section class="tap-zone talk-phone rps-phone">
-        <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}${g.double ? L(' · ⭐ duplo', ' · ⭐ double') : ''}</div>
+      <section class="tap-zone talk-phone rps-phone hands-${g.keys.length}">
+        <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+        ${twistBadge(tw)}
         <h2>${L('Šta biraš?', 'What\'s your pick?')}</h2>
+        ${rulesLine(g.twist)}
         ${timerPhone(g, local)}
         <div class="rps-buttons">
-          ${KEYS.map((k) => `<button class="rps-btn" data-g="hand" data-v="${k}"><span>${HANDS[k]}</span>${handName(k)}</button>`).join('')}
+          ${g.keys.map((k) => `<button class="rps-btn" data-g="hand" data-v="${k}"><span>${HANDS[k]}</span>${handName(k)}</button>`).join('')}
           <button class="rps-btn random" data-g="hand" data-v="random"><span>🎲</span>${L('Nasumično', 'Random')}</button>
         </div>
       </section>`;
@@ -197,9 +245,12 @@ export function renderPlayer(pc) {
   return `
     <section class="tap-zone result">
       <div class="huge">${mine ? HANDS[mine.hand] : '🍿'}</div>
-      <h2>${mine ? `${handName(mine.hand)}${mine.random ? ' (🎲)' : ''} — ${L(`${rec.wins} pobeda, ${rec.losses} poraza`, `${rec.wins} wins, ${rec.losses} losses`)}` : L('Gledao/la si', 'You watched')}</h2>
+      <h2>${mine ? `${handName(mine.hand)}${mine.random ? ' (🎲)' : ''}${g.twist === 'minority' ? '' : ` — ${L(`${rec.wins} pobeda, ${rec.losses} poraza`, `${rec.wins} wins, ${rec.losses} losses`)}`}` : L('Gledao/la si', 'You watched')}</h2>
       ${mine && g.result.bonus[id] ? `<p>🧠 ${L('Pobedio/la si najpopularniju ruku! +1', 'You beat the most popular hand! +1')}</p>` : ''}
+      ${mine && g.twist === 'minority' && pts ? `<p>🐑 ${L('Tvoja ruka je bila najređa!', 'Your hand was the rarest!')}</p>` : ''}
+      ${mine && g.fav && mine.hand === g.fav ? `<p>⭐ ${L('Igrao/la si tajnog favorita! +1', 'You played the secret favourite! +1')}</p>` : ''}
       <p class="pts-big">+${pts}</p>
+      ${mine ? '' : reactBar(L('Navijaj:', 'Cheer:'))}
     </section>`;
 }
 

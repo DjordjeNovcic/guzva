@@ -7,7 +7,8 @@ const BASE = process.argv[2] || 'http://localhost:4180';
 const SHOTS = process.argv[3] || null;
 // Podrazumevano lokalno; LUDNICA_NET=emu → preko Firebase emulatora
 const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
-const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 'yellow' };
+const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 'yellow', 'LJUBIČASTU': 'purple', 'NARANDŽASTU': 'orange' };
+const INK_TO_COLOR = { CRVENOM: 'red', PLAVOM: 'blue', ZELENOM: 'green', 'ŽUTOM': 'yellow', 'LJUBIČASTOM': 'purple', 'NARANDŽASTOM': 'orange' };
 
 (async () => {
   const browser = await chromium.launch();
@@ -18,7 +19,7 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.3`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&only&twist=off&speed=0.3`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const players = [];
@@ -44,7 +45,7 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
   }
   await players[0].page.click('[data-action=start]');
 
-  const stats = { wire: 0, math: 0, taps: 0, pump: 0, odd: 0, code: 0, arrow: 0, cool: 0, overload: 0, wrong: 0, throws: 0 };
+  const stats = { wire: 0, math: 0, taps: 0, pump: 0, odd: 0, code: 0, arrow: 0, cool: 0, order: 0, count: 0, spell: 0, max: 0, stroop: 0, overload: 0, wrong: 0, throws: 0 };
   let finished = false;
   const shot = {};
 
@@ -63,11 +64,31 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
             else stats.wire++;
             if (SHOTS && !shot.wire) { shot.wire = 1; await page.screenshot({ path: `${SHOTS}/b3-telefon-zica.png` }); }
             await page.click(`.wire-${color}`);
+          } else if (await page.locator('.count-grid').count()) {
+            const items = await page.locator('.count-grid span').allInnerTexts();
+            stats.count++;
+            await page.click(`.option:text-is("${items.filter((x) => x === '💣').length}")`);
+          } else if (await page.locator('.max-grid').count()) {
+            const nums = (await page.locator('.max-grid .option').allInnerTexts()).map(Number);
+            stats.max++;
+            await page.click(`.option:text-is("${Math.max(...nums)}")`);
           } else if (await page.locator('.option').count()) {
-            const text = (await page.locator('.math').innerText()).replace('= ?', '').replace('−', '-');
+            const text = (await page.locator('.math').innerText()).replace('= ?', '').replace('−', '-').replace('×', '*');
             const answer = Function(`return (${text})`)();
             stats.math++;
             await page.click(`.option:text-is("${answer}")`);
+          } else if (await page.locator('.order-grid').count()) {
+            const n = await page.locator('.order-grid button').count();
+            stats.order++;
+            for (let k = 1; k <= n; k++) await page.click(`.order-cell[data-v="${k}"]`);
+          } else if (await page.locator('.spell-pad').count()) {
+            const word = (await page.locator('.code-digits b').allInnerTexts()).join('');
+            stats.spell++;
+            for (const ch of word) await page.locator('.spell-pad .key:not([disabled])', { hasText: ch }).first().click();
+          } else if (await page.locator('.stroop-grid').count()) {
+            const ink = INK_TO_COLOR[(await page.locator('.bomb-task h2 .ink').innerText()).trim()];
+            stats.stroop++;
+            await page.click(`.stroop-word[data-ink="${ink}"]`);
           } else if (await page.locator('.tap-bomb').count()) {
             const need = Number((await page.locator('.tap-bomb span').innerText()).split('/')[1]);
             stats.taps++;
@@ -104,7 +125,7 @@ const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 
             const box = await page.locator('.cool-btn').boundingBox();
             await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
             await page.mouse.down();
-            await page.waitForTimeout(1800 * 1);
+            await page.waitForTimeout(2800);
             await page.mouse.up();
           } else if (await page.locator('.throw-target').count()) {
             if (SHOTS && !shot.throw) { shot.throw = 1; await page.screenshot({ path: `${SHOTS}/b4-telefon-baci.png` }); }

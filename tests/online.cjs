@@ -18,7 +18,7 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   // Đorđe pravi online sobu.
   const creator = await context.newPage();
   watch(creator, 'Đorđe');
-  await creator.goto(`${BASE}/?online${FLAG}&only&speed=0.5`);
+  await creator.goto(`${BASE}/?online${FLAG}&only&twist=off&speed=0.5`);
   await creator.fill('input[name=name]', 'Đorđe');
   await creator.click('button[type=submit]');
   await creator.waitForSelector('.invite-code');

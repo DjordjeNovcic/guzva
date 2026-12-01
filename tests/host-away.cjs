@@ -49,9 +49,11 @@ const FLAG = `&${process.env.LUDNICA_NET || 'emu'}`;
 
   // Domaćin zatvori stranicu. Osvežavanje i zatvaranje izgledaju isto, pa soba čeka (osvežena stranica
   // je preuzima); gost vidi „Čekamo domaćina…“, a posle ~25 s i dugme za izlazak.
+  // Zatvaranje stranice iz Playwright-a ne okida uvek „pagehide“ — tada sobu označi baza kad primeti
+  // da je veza pukla (onDisconnect), što na emulatoru ume da potraje i 20-ak sekundi.
   await creator.close();
-  await mika.waitForSelector('.host-away', { timeout: 15000 }).catch(() => errors.push('posle zatvaranja gost ne vidi „Čekamo domaćina…“'));
-  console.log('domaćin zatvorio stranicu → gost:', (await mika.locator('h2').first().innerText()));
+  await mika.waitForSelector('.host-away', { timeout: 40000 }).catch(async () => { errors.push('posle zatvaranja gost ne vidi „Čekamo domaćina…“'); await mika.screenshot({ path: '/tmp/claude-0/-home-user/6919c227-fb77-5abd-a208-39c0430c407d/scratchpad/ha-fail.png' }); console.log('mika:', (await mika.locator('#app').innerText()).slice(0, 300)); });
+  console.log('domaćin zatvorio stranicu → gost:', await mika.locator('.host-away h2').first().innerText({ timeout: 2000 }).catch(() => '(nema)'));
   await mika.waitForSelector('.host-away a.btn', { timeout: 35000 }).catch(() => errors.push('posle dugog čekanja nema dugmeta za izlazak'));
   console.log('posle čekanja gost može da izađe ✅');
 

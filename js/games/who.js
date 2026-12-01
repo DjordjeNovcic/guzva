@@ -4,7 +4,7 @@
 // Ko je za koga glasao ostaje tajna (`_votes`) — na otkrivanju se vidi samo koliko je ko dobio glasova.
 import { esc } from '../ui.js';
 import { L, byLang, getLang } from '../i18n.js';
-import { P, intro, introPhone, pickFresh, reactBar, REVEAL_STEP, revealSound, since, startTimer, stopTimer, timerHost, timerPhone } from './common.js';
+import { P, intro, introPhone, pickFresh, pickTwists, randPick, randStep, reactBar, REVEAL_STEP, revealSound, since, startTimer, stopTimer, timerHost, timerPhone, twistBadge } from './common.js';
 
 export const meta = {
   id: 'who',
@@ -14,8 +14,6 @@ export const meta = {
   get rules() { return L('Pitanje o vama — svi <b>anonimno glasaju</b> za nekog iz sobe. Ko glasa <b>kao većina</b> dobija <b>+2</b>.', 'A question about you lot — everyone <b>votes anonymously</b> for someone in the room. Vote <b>with the majority</b> to get <b>+2</b>.'); },
 };
 
-const ROUNDS = 5;
-const VOTE_MS = 20000;
 const MAJORITY = 2;
 const PROMPTS = () => byLang({ sr: [
   'Ko bi preživeo zombi apokalipsu?',
@@ -151,10 +149,50 @@ const PROMPTS = () => byLang({ sr: [
   'Who would fight a seagull for their chips?',
 ] });
 
+// 🌀 Preokreti (vidi pickTwists u common.js). Prvi je „klasika“.
+const TWISTS = [
+  { id: 'classic', weight: 2, emoji: '👀', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'least', emoji: '🔻', get name() { return L('Ko NAJMANJE?', 'Who LEAST?'); }, get hint() { return L('Obrnuto pitanje — pažljivo čitaj!', 'Reversed question — read carefully!'); } },
+  { id: 'double', emoji: '✌️', get name() { return L('Dupli glas', 'Double vote'); }, get hint() { return L('Glasaš za DVOJE · +1 za svaki glas kao većina', 'Vote for TWO people · +1 for each vote with the majority'); } },
+  { id: 'self', emoji: '🪞', get name() { return L('Pogodi sebe', 'Guess yourself'); }, get hint() { return L('Posle glasanja pogodi koliko ćeš TI glasova dobiti: tačno +1', 'After voting, guess how many votes YOU will get: exact +1'); } },
+  { id: 'blind', emoji: '🙈', get name() { return L('Naslepo', 'Blind vote'); }, get hint() { return L('Glasaš BEZ pitanja — pitanje se vidi tek na kraju!', 'Vote WITHOUT the question — it’s revealed at the end!'); } },
+  { id: 'notself', emoji: '🚫', get name() { return L('Ne za sebe', 'Not yourself'); }, get hint() { return L('Ovog puta ne možeš da glasaš za sebe', 'This time you can’t vote for yourself'); } },
+  { id: 'fast', emoji: '⚡', get name() { return L('Brzo!', 'Quick!'); }, get hint() { return L('Samo 8 sekundi — ne razmišljaj!', 'Only 8 seconds — don’t think!'); } },
+  { id: 'pair', emoji: '🆚', get name() { return L('Ovo dvoje', 'These two'); }, get hint() { return L('Biraš samo između dvoje igrača', 'Choose between just two players'); } },
+];
+const twistOf = (g) => TWISTS.find((t) => t.id === g?.tw) ?? TWISTS[0];
+const voteMs = (tw) => (tw === 'fast' ? 8 : tw === 'double' || tw === 'self' ? 25 : randStep(15, 25, 5)) * 1000;
+
+// 🔻 „Ko NAJMANJE?“ — obrnuta pitanja.
+const LEAST = () => byLang({ sr: [
+  'Ko bi NAJMANJE verovatno zakasnio na avion?', 'Ko bi POSLEDNJI pojeo nešto što je palo na pod?', 'Ko NAJMANJE verovatno plače na filmovima?',
+  'Ko bi POSLEDNJI skočio padobranom?', 'Ko bi NAJMANJE verovatno zaboravio nečiji rođendan?', 'Ko bi POSLEDNJI uzeo mikrofon na karaokama?',
+  'Ko NAJMANJE verovatno ima nered u sobi?', 'Ko bi POSLEDNJI preživeo na pustom ostrvu?', 'Ko bi NAJMANJE verovatno slagao da bi se izvukao?',
+  'Ko bi POSLEDNJI izgubio živce u redu u banci?', 'Ko NAJMANJE verovatno gleda horor filmove?', 'Ko bi POSLEDNJI ustao da igra na svadbi?',
+  'Ko bi NAJMANJE verovatno dao otkaz bez plana?', 'Ko bi POSLEDNJI primetio da ima nešto među zubima?', 'Ko NAJMANJE verovatno odmah odgovara na poruke?',
+  'Ko bi POSLEDNJI probao pečene skakavce?', 'Ko bi NAJMANJE verovatno postao influenser?', 'Ko bi POSLEDNJI pristao na tetovažu?',
+  'Ko NAJMANJE verovatno zna gde mu je punjač?', 'Ko bi NAJMANJE verovatno odao tajnu?', 'Ko bi POSLEDNJI ustao ujutru na kampovanju?',
+  'Ko bi NAJMANJE verovatno sam pojeo celu picu?', 'Ko bi POSLEDNJI poverovao u duhove?', 'Ko bi NAJMANJE verovatno postao političar?',
+], en: [
+  'Who is LEAST likely to miss a flight?', 'Who would be the LAST to eat something off the floor?', 'Who is LEAST likely to cry at a film?',
+  'Who would be the LAST to go skydiving?', 'Who is LEAST likely to forget a birthday?', 'Who would be the LAST to grab the karaoke mic?',
+  'Who is LEAST likely to have a messy room?', 'Who would be the LAST to survive on a desert island?', 'Who is LEAST likely to lie their way out of trouble?',
+  'Who would be the LAST to lose their temper in a queue?', 'Who is LEAST likely to watch horror films?', 'Who would be the LAST to get up and dance at a wedding?',
+  'Who is LEAST likely to quit their job without a plan?', 'Who would be the LAST to notice food in their teeth?', 'Who is LEAST likely to reply to messages straight away?',
+  'Who would be the LAST to try fried grasshoppers?', 'Who is LEAST likely to become an influencer?', 'Who would be the LAST to agree to a tattoo?',
+  'Who is LEAST likely to know where their charger is?', 'Who is LEAST likely to spill a secret?', 'Who would be the LAST to get up on a camping trip?',
+  'Who is LEAST likely to eat a whole pizza alone?', 'Who would be the LAST to believe in ghosts?', 'Who is LEAST likely to become a politician?',
+] });
+
 export function start(ctx) {
+  const rounds = randPick([4, 5, 5, 6]);
+  const twists = pickTwists('who', TWISTS, rounds);
+  const lang = getLang();
+  const main = pickFresh(`who:${lang}`, PROMPTS(), rounds);
+  const least = pickFresh(`who-least:${lang}`, LEAST(), rounds);
   ctx.state.game = {
-    id: 'who', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro',
-    _prompts: pickFresh(`who:${getLang()}`, PROMPTS(), ROUNDS),
+    id: 'who', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds, step: 'intro',
+    _plan: twists.map((t, i) => ({ tw: t.id, prompt: t.id === 'least' ? least[i] : main[i] })),
   };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
@@ -163,23 +201,68 @@ export function start(ctx) {
 function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
-  Object.assign(g, { prompt: g._prompts[(g.round - 1) % g._prompts.length], voted: [], _votes: {}, result: null, step: 'vote' });
-  g.ids = ctx.activePlayers().map((p) => p.id);
-  startTimer(ctx, g, VOTE_MS);
+  const plan = g._plan[(g.round - 1) % g._plan.length];
+  const ids = ctx.activePlayers().map((p) => p.id);
+  let tw = plan.tw;
+  if ((tw === 'notself' || tw === 'double') && ids.length < 3) tw = 'classic';
+  const blind = tw === 'blind';
+  Object.assign(g, {
+    tw, prompt: blind ? null : plan.prompt, _prompt: plan.prompt, voted: [], guessed: [], _votes: {}, _guess: {}, _gained: {}, result: null, step: 'vote', ids,
+    // 🆚 dva nasumična kandidata
+    cands: tw === 'pair' ? [...ids].sort(() => Math.random() - 0.5).slice(0, 2) : null,
+  });
+  const ms = voteMs(tw);
+  startTimer(ctx, g, ms);
   ctx.sound('go');
   ctx.broadcast();
-  ctx.after(VOTE_MS, () => reveal(ctx, g.round));
+  ctx.after(ms, () => reveal(ctx, g.round));
 }
+
+// Za koga sme da se glasa u ovoj rundi.
+const candidatesFor = (g, voter) => (g.cands ?? g.ids).filter((id) => !(g.tw === 'notself' && id === voter));
+const done = (ctx, g) => g.ids.every((id) => !ctx.player(id)?.connected || (id in g._votes && (g.tw !== 'self' || id in g._guess)));
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'vote' || g.step !== 'vote' || payload.nonce !== g.nonce || payload.round !== g.round) return;
-  if (!g.ids.includes(from) || !g.ids.includes(payload.on) || from in g._votes) return;
-  g._votes[from] = payload.on;
-  g.voted.push(from);
+  if (!g || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids?.includes(from)) return;
+  // Telefon posle osvežavanja ne zna svoje poene — pita.
+  if (type === 'pts' && g.step === 'reveal') { sendPts(ctx, g, from); return; }
+  if (g.step !== 'vote') return;
+  if (type === 'vote' && !(from in g._votes)) {
+    const ok = candidatesFor(g, from);
+    const on = (Array.isArray(payload.on) ? payload.on : [payload.on]).map(String);
+    if (on.length !== (g.tw === 'double' ? 2 : 1) || new Set(on).size !== on.length || !on.every((x) => ok.includes(x))) return;
+    g._votes[from] = on;
+    g.voted.push(from);
+  } else if (type === 'guess' && g.tw === 'self' && (from in g._votes) && !(from in g._guess)) {
+    const n = Math.round(Number(payload.n));
+    if (!(n >= 0 && n <= g.ids.length * 2)) return;
+    g._guess[from] = n;
+    g.guessed.push(from);
+  } else return;
   ctx.sound('pass');
-  if (g.ids.every((id) => id in g._votes || !ctx.player(id)?.connected)) reveal(ctx, g.round);
+  if (done(ctx, g)) reveal(ctx, g.round);
   else ctx.broadcast();
+}
+
+const sendPts = (ctx, g, id) => ctx.sendTo(id, 'who-pts', { nonce: g.nonce, round: g.round, pts: g._gained[id] ?? 0, voted: id in g._votes });
+
+// Bodovanje (po preokretu): tally = koliko je ko dobio glasova; gained = poeni glasača.
+export function score(tw, votes, guesses = {}) {
+  const tally = {};
+  for (const list of Object.values(votes)) for (const on of list) tally[on] = (tally[on] ?? 0) + 1;
+  const top = Math.max(0, ...Object.values(tally));
+  const winners = top > 0 ? Object.keys(tally).filter((id) => tally[id] === top) : [];
+  const gained = {};
+  const per = tw === 'double' ? 1 : MAJORITY;
+  for (const [voter, list] of Object.entries(votes)) {
+    const hits = top > 1 ? list.filter((on) => winners.includes(on)).length : 0;
+    gained[voter] = Math.min(hits, tw === 'double' ? 2 : 1) * per;
+  }
+  // 🪞 tačno pogođen broj sopstvenih glasova +1
+  const selfHit = Object.keys(guesses).filter((id) => guesses[id] === (tally[id] ?? 0));
+  for (const id of selfHit) gained[id] = (gained[id] ?? 0) + 1;
+  return { tally, top, winners, gained, selfHit };
 }
 
 // Stubići rastu jedan po jedan (od najmanjeg), pa kruna — tek tada telefoni pokažu poene.
@@ -190,60 +273,70 @@ function reveal(ctx, round) {
   if (g.round !== round || g.step !== 'vote') return;
   ctx.clearTimers();
   stopTimer(g);
-  const tally = {};
-  for (const on of Object.values(g._votes)) tally[on] = (tally[on] ?? 0) + 1;
-  const top = Math.max(0, ...Object.values(tally));
-  const winners = top > 0 ? Object.keys(tally).filter((id) => tally[id] === top) : [];
-  for (const [voter, on] of Object.entries(g._votes)) {
-    if (winners.includes(on) && top > 1) {
-      const p = ctx.player(voter);
-      if (p) p.score += MAJORITY;
-    }
+  const { tally, top, winners, gained, selfHit } = score(g.tw, g._votes, g.tw === 'self' ? g._guess : {});
+  for (const [id, pts] of Object.entries(gained)) {
+    const p = ctx.player(id);
+    if (p) p.score += pts;
   }
-  const rows = Object.keys(tally).length;
-  // Javno je samo koliko je ko dobio glasova — ne i ko je za koga glasao.
-  g.result = { tally, winners, top, ms: revealMs(rows) };
+  g._gained = gained;
+  const rows = Object.keys(tally).length + (g.cands ? g.cands.filter((id) => !tally[id]).length : 0);
+  // Javno je samo koliko je ko dobio glasova — ne i ko je za koga glasao (ni ko je dobio poene).
+  g.result = { tally, winners, top, ms: revealMs(rows), selfHit: g.tw === 'self' ? selfHit : null };
+  g.prompt = g._prompt;
   g.step = 'reveal';
   ctx.broadcast();
+  for (const id of g.ids) sendPts(ctx, g, id);
   revealSound(ctx, rows);
   ctx.after(6500 + rows * REVEAL_STEP, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
+const promptOf = (g) => g.prompt ?? `🙈 ${L('Pitanje stiže posle glasanja…', 'The question comes after the vote…')}`;
+
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · glasanje je tajno 🤫`, `${g.rounds} questions · the vote is secret 🤫`));
-  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
-  const q = `<h1 class="big-question">${esc(g.prompt)}</h1>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · glasanje je tajno 🤫 · pazi na preokrete 🌀`, `${g.rounds} questions · the vote is secret 🤫 · watch out for twists 🌀`));
+  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(twistOf(g), g.step === 'vote')}`;
+  const q = `<h1 class="big-question ${g.prompt ? '' : 'who-hidden'}">${esc(promptOf(g))}</h1>`;
+  const chip = (id) => `<span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span>`;
   if (g.step === 'vote') {
+    const status = (id) => (g.voted.includes(id) && (g.tw !== 'self' || g.guessed.includes(id)) ? '🤫' : g.voted.includes(id) ? '🪞' : '🤔');
     return `
-      <section class="talk-live">${label}${q}
+      <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
+        ${g.cands ? `<div class="who-vs">${chip(g.cands[0])}<b>🆚</b>${chip(g.cands[1])}</div>` : ''}
         <p class="rules">${L('Glasajte na telefonu', 'Vote on your phones')} · ${g.voted.length}/${g.ids.length}</p>
         ${timerHost(g)}
-        <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.voted.includes(id) ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.voted.includes(id) ? '🤫' : '🤔'}</span></li>`).join('')}</ul>
+        <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${status(id) === '🤫' ? 'cashed' : ''}">${chip(id)}<span>${status(id)}</span></li>`).join('')}</ul>
       </section>`;
   }
   const r = g.result;
   const max = Math.max(1, ...Object.values(r.tally));
-  const rows = Object.keys(r.tally).sort((a, b) => r.tally[b] - r.tally[a]);
-  const none = g.ids.filter((id) => !r.tally[id]);
+  const rows = [...new Set([...Object.keys(r.tally), ...(g.cands ?? [])])].sort((a, b) => (r.tally[b] ?? 0) - (r.tally[a] ?? 0));
+  const none = g.cands ? [] : g.ids.filter((id) => !r.tally[id]);
   const split = r.top === 1 && rows.length > 1;
   const verdict = r.top > 1 && r.winners.length === 1
     ? `👑 ${P(players, r.winners[0])?.avatar ?? ''} ${esc(P(players, r.winners[0])?.name ?? '')}!`
     : r.top > 1 ? `🤝 ${L('Nerešeno', 'It’s a tie')}: ${r.winners.map((id) => P(players, id)?.avatar ?? '').join(' ')}`
       : split ? `🙃 ${L('Svako na svoju stranu — nema poena', 'Everyone voted differently — no points')}` : '';
   return `
-    <section class="talk-live who-reveal">${label}${q}
+    <section data-twist="${g.tw ?? 'classic'}" class="talk-live who-reveal">${label}${q}
       <div class="bars" style="--n:${rows.length}">${rows.map((id, i) => `
         <div class="bar-row ${r.top > 1 && r.winners.includes(id) ? 'win' : ''}" style="--i:${i}">
-          <span class="avatar">${P(players, id)?.avatar ?? ''}</span>
-          <span class="name">${esc(P(players, id)?.name ?? '')}</span>
-          <span class="bar"><span style="width:${(r.tally[id] / max) * 100}%"></span></span>
-          <b>${r.tally[id]}</b>
+          ${chip(id)}
+          <span class="bar"><span style="width:${((r.tally[id] ?? 0) / max) * 100}%"></span></span>
+          <b>${r.tally[id] ?? 0}</b>
         </div>`).join('')}</div>
       ${none.length ? `<p class="muted who-none" style="--late:${r.ms - 300}ms">${L('Bez glasova', 'No votes')}: ${none.map((id) => P(players, id)?.avatar ?? '').join(' ')}</p>` : ''}
+      ${r.selfHit ? `<p class="muted who-none" style="--late:${r.ms - 300}ms">🪞 ${L('Pogodili sebe (+1)', 'Guessed themselves (+1)')}: ${r.selfHit.length ? r.selfHit.map((id) => P(players, id)?.avatar ?? '').join(' ') : '—'}</p>` : ''}
       ${verdict ? `<h2 class="who-title" style="--late:${r.ms}ms">${verdict}</h2>` : ''}
     </section>`;
+}
+
+export function onPrivate(pc, type, payload) {
+  const g = pc.state.game;
+  if (type !== 'who-pts' || !g || payload.nonce !== g.nonce || payload.round !== g.round) return;
+  pc.local.pts = { key: `${payload.nonce}:${payload.round}`, pts: payload.pts, voted: payload.voted };
+  pc.render();
 }
 
 export function renderPlayer(pc) {
@@ -253,39 +346,74 @@ export function renderPlayer(pc) {
   if (g.step === 'intro') return introPhone(meta, L('Niko ne vidi za koga si glasao/la 😇', 'Nobody can see who you voted for 😇'));
   const key = `${g.nonce}:${g.round}`;
   const cheer = reactBar(L('Navijaj:', 'Cheer:'));
-  if (!g.ids?.includes(id)) return `<section class="tap-zone intro"><div class="huge">👀</div><h2>${L('Gledaš ovu rundu', 'You’re watching this round')}</h2><p class="muted">${esc(g.prompt ?? '')}</p>${cheer}</section>`;
+  const badge = twistBadge(twistOf(g));
+  if (!g.ids?.includes(id)) return `<section class="tap-zone intro"><div class="huge">👀</div><h2>${L('Gledaš ovu rundu', 'You’re watching this round')}</h2><p class="muted">${esc(promptOf(g))}</p>${cheer}</section>`;
   if (g.step === 'vote') {
-    if (g.voted?.includes(id) || local.vote?.key === key) {
+    const voted = g.voted?.includes(id) || local.vote?.key === key;
+    // 🪞 Drugi korak: koliko glasova misliš da ćeš dobiti?
+    if (voted && g.tw === 'self' && !g.guessed?.includes(id) && local.guess !== key) {
+      const most = g.tw === 'double' ? g.ids.length * 2 : g.ids.length;
+      return `
+      <section class="tap-zone talk-phone">
+        ${badge}
+        <h2>${L('Koliko glasova ćeš TI dobiti?', 'How many votes will YOU get?')} 🪞</h2>
+        ${timerPhone(g, local)}
+        <div class="who-nums">${Array.from({ length: most + 1 }, (_, n) => `<button class="choice" data-g="guess" data-v="${n}">${n}</button>`).join('')}</div>
+      </section>`;
+    }
+    if (voted) {
       return `<section class="tap-zone intro"><div class="huge">🤫</div><h2>${L('Glasao/la si', 'You voted')}</h2><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}${cheer}</section>`;
     }
+    const picked = local.pick?.key === key ? local.pick.on : null;
     return `
       <section class="tap-zone talk-phone">
-        <h2>${esc(g.prompt)}</h2>
+        ${badge}
+        <h2 class="${g.prompt ? '' : 'who-hidden'}">${esc(promptOf(g))}</h2>
+        ${g.tw === 'double' ? `<p class="muted">${picked ? L('Izaberi još jednog', 'Pick one more') : L('Izaberi dvoje', 'Pick two people')}</p>` : ''}
         ${timerPhone(g, local)}
-        <div class="throw-grid">${g.ids.map((pid) => `
-          <button class="throw-target" data-g="vote" data-v="${pid}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}${pid === id ? L(' (ja)', ' (me)') : ''}</span></button>`).join('')}</div>
+        <div class="throw-grid">${candidatesFor(g, id).map((pid) => `
+          <button class="throw-target ${picked === pid ? 'picked' : ''}" data-g="vote" data-v="${pid}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}${pid === id ? L(' (ja)', ' (me)') : ''}</span></button>`).join('')}</div>
       </section>`;
   }
   const r = g.result;
-  // Svoj glas zna samo telefon (domaćin ga ne objavljuje); posle osvežavanja ga više nema.
-  const mine = local.vote?.key === key ? local.vote.on : null;
-  const pts = mine && r.top > 1 && r.winners.includes(mine) ? MAJORITY : 0;
+  // Svoje poene telefon dobija tajno od domaćina (niko drugi ne sazna ko je glasao kao većina).
+  const mine = local.pts?.key === key ? local.pts : null;
+  if (!mine && local.askedPts !== key) { local.askedPts = key; pc.send('pts', { nonce: g.nonce, round: g.round }); }
+  const pts = mine?.pts ?? 0;
   const me = r.top > 1 && r.winners.includes(id);
   return `
     <section class="tap-zone result">
       <div class="b2-late" style="--late:${r.ms}ms; --since:${since(local, 'who-res', key)}">
         <div class="huge">${me ? '😳' : pts ? '🎯' : '🤷'}</div>
         <h2>${me ? L('To si TI, po mišljenju većine!', 'It’s YOU, says the majority!') : pts ? L('Glasao/la si kao većina', 'You voted with the majority') : r.top > 1 ? L('Drugačije si mislio/la', 'You thought differently') : L('Nije bilo većine', 'There was no majority')}</h2>
-        ${mine ? `<p class="pts-big">+${pts}</p>` : ''}
+        ${mine?.voted ? `<p class="pts-big">+${pts}</p>` : ''}
       </div>
     </section>`;
 }
 
 export function playerTap(pc, event) {
-  const btn = event?.target?.closest?.('[data-g="vote"]');
   const g = pc.state.game;
-  if (!btn || g.step !== 'vote') return;
-  pc.local.vote = { key: `${g.nonce}:${g.round}`, on: btn.dataset.v };
-  pc.send('vote', { nonce: g.nonce, round: g.round, on: btn.dataset.v });
+  if (g.step !== 'vote') return;
+  const key = `${g.nonce}:${g.round}`;
+  const guess = event?.target?.closest?.('[data-g="guess"]');
+  if (guess) {
+    pc.local.guess = key;
+    pc.send('guess', { nonce: g.nonce, round: g.round, n: Number(guess.dataset.v) });
+    pc.render();
+    return;
+  }
+  const btn = event?.target?.closest?.('[data-g="vote"]');
+  if (!btn) return;
+  const on = btn.dataset.v;
+  if (g.tw === 'double') {
+    const first = pc.local.pick?.key === key ? pc.local.pick.on : null;
+    if (!first || first === on) { pc.local.pick = first === on ? null : { key, on }; pc.render(); return; }
+    pc.local.vote = { key, on: [first, on] };
+    pc.send('vote', { nonce: g.nonce, round: g.round, on: [first, on] });
+    pc.render();
+    return;
+  }
+  pc.local.vote = { key, on };
+  pc.send('vote', { nonce: g.nonce, round: g.round, on });
   pc.render();
 }

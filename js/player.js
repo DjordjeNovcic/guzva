@@ -65,7 +65,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
       // Telefon priča jezikom sobe (pitanja, pravila i tabla su na tom jeziku).
       if (state.lang) setLang(state.lang, false);
       hostGone = false;
-      hostAway = false;
+      // Preko Firebase-a „odsutan/vratio se“ javlja baza (closed); stanje koje zakasni posle odlaska domaćina
+      // ne sme da sakrije „Čekamo domaćina…“. Lokalno (probe) toga nema, pa stanje znači da je domaćin tu.
+      if (net.kind !== 'firebase') hostAway = false;
       const me = state.players.find((p) => p.id === id);
       if (me && !joined) {
         joined = true;

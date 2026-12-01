@@ -2020,3 +2020,16 @@ body.host:not(.board-body) .stage, body.host:not(.board-body) .ready-strip, body
   body.host .sound-line { margin: 2px 0; }
   body.host .start-btn { padding-top: 10px; padding-bottom: 10px; }
 }
+
+/* 🌀 Preokret runde: žuta „nalepnica“ sa nazivom i kratkim objašnjenjem */
+.twist-badge { display: inline-grid; justify-items: center; gap: 2px; margin: 6px auto 10px; padding: 6px 16px; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 12px; box-shadow: 4px 4px 0 #111118; transform: rotate(-2deg); animation: twist-in .5s cubic-bezier(.2, 1.6, .4, 1) backwards; max-width: min(92%, 720px); text-align: center; }
+.twist-badge b { font-weight: 900; font-size: 20px; letter-spacing: .3px; }
+.twist-badge small { font-size: 14px; font-weight: 700; opacity: .85; }
+.twist-badge.big b { font-size: 34px; }
+.twist-badge.big small { font-size: 20px; }
+/* Telefon se crta iznova pri svakom stanju — nalepnica „uleti“ samo jednom po ekranu (--t, vidi player.js). */
+body.player .twist-badge { animation-delay: var(--t, 0ms); }
+body.player .twist-badge b { font-size: 17px; }
+body.player .twist-badge small { font-size: 13px; }
+@keyframes twist-in { from { transform: scale(2) rotate(-12deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .twist-badge { animation: none; } }

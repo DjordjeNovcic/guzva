@@ -3,10 +3,12 @@
 // odlučuje kad izlazi i uzima trenutnu vrednost. Balon pukne u tajnom trenutku —
 // ko je još unutra, dobija 0. Prvi koji izađe je 🐔 Kukavica runde, a ko je izašao
 // poslednji pre pucanja je 🦁 Lav runde i dobija bonus.
+// Svaka runda je drugačija: brzina rasta i „raspodela“ pucanja su nasumične, a preokreti
+// (zlatni balon ×2, brzi balon, lažno pucketanje, veliki lav, slepo posle 3, lud balon) menjaju pravila.
 // Ko je izašao je tajna do pucanja (g._cashed ostaje na glavnom ekranu; telefon pamti svoje).
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { reactBar, resultsAttrs, revealSound } from './common.js';
+import { pickTwists, randStep, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
 
 export const meta = {
   id: 'chicken',
@@ -21,31 +23,49 @@ export const meta = {
   },
 };
 
+// 🌀 Preokreti (prvi je klasika).
+const POOL = [
+  { id: 'classic', weight: 2, emoji: '🎈', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'gold', emoji: '🪙', get name() { return L('Zlatni balon', 'Golden balloon'); }, get hint() { return L('Sve vredi DUPLO', 'Everything is worth DOUBLE'); } },
+  { id: 'fast', emoji: '🚀', get name() { return L('Brzi balon', 'Speed balloon'); }, get hint() { return L('Poeni rastu duplo brže — i puca brže', 'Points grow twice as fast — and so does the pop'); } },
+  { id: 'crack', emoji: '💢', get name() { return L('Lažno pucketanje', 'Fake cracks'); }, get hint() { return L('Balon krcka i trese se… ali ne mora da znači ništa', 'The balloon creaks and shakes… but it may mean nothing'); } },
+  { id: 'lion', emoji: '🦁', get name() { return L('Veliki lav', 'Big lion'); }, get hint() { return L('Ko izađe poslednji pre pucanja: +3 umesto +1', 'Last one out before the pop: +3 instead of +1'); } },
+  { id: 'blind', emoji: '🙈', get name() { return L('Slepo', 'Blind'); }, get hint() { return L('Posle 3 broj se više ne vidi — oseti sam', 'After 3 the number disappears — feel it'); } },
+  { id: 'wild', emoji: '🎲', get name() { return L('Lud balon', 'Wild balloon'); }, get hint() { return L('Može da pukne bilo gde — i na 2 i na 14', 'It can pop anywhere — at 2 or at 14'); } },
+];
+const twistOf = (g) => POOL.find((t) => t.id === g.twist) ?? POOL[0];
+
 const ROUNDS = 3;
 const LION_BONUS = 1;
+const BIG_LION = 3;
 
 // Vrednost u zavisnosti od vremena igre (ms): 1 već posle ~0,6 s, pa sve brže.
-// 4 s ≈ 2, 6 s ≈ 3, 9 s ≈ 5, 11 s ≈ 7, 13,5 s ≈ 12.
+// Brzina (rate) je nasumična svake runde: 0,2 → 4 s ≈ 2, 6 s ≈ 3, 9 s ≈ 5, 11 s ≈ 7, 13,5 s ≈ 12.
 const RATE = 0.2;
 const SCALE = 0.8;
 const FIRST_MS = 600;
-export const valueAt = (ms) => (ms < FIRST_MS ? 0 : Math.floor(1 + SCALE * (Math.exp((RATE * ms) / 1000) - 1)));
-const msFor = (value) => (value <= 1 ? FIRST_MS : (Math.log((value - 1) / SCALE + 1) / RATE) * 1000);
+export const valueAt = (ms, rate = RATE) => (ms < FIRST_MS ? 0 : Math.floor(1 + SCALE * (Math.exp((rate * ms) / 1000) - 1)));
+const msFor = (value, rate = RATE) => (value <= 1 ? FIRST_MS : (Math.log((value - 1) / SCALE + 1) / rate) * 1000);
 // Koliko je balon naduvan (0..1) posle `ms` igre — raste brzo pa sve sporije, da se vidi od prve sekunde.
 const GROW_MS = 7000;
-const growAt = (ms) => 1 - Math.exp(-ms / GROW_MS);
+const growMs = (rate) => (GROW_MS * RATE) / rate;
+const growAt = (ms, rate) => 1 - Math.exp(-ms / growMs(rate));
 
-// Gde balon puca: ponekad baš rano (2), uglavnom 3–6, retko preko 9.
-function rollBust() {
-  if (Math.random() < 0.15) return 2;
-  return Math.min(12, 3 + Math.floor(-Math.log(1 - Math.random()) * 2.5));
+// Gde balon puca: ponekad baš rano (2), uglavnom 3–6, retko preko 9 — a „rep“ je drugačiji svake runde.
+function rollBust(twist) {
+  if (twist === 'wild') return 2 + Math.floor(Math.random() * 13);
+  if (Math.random() < randStep(0.08, 0.2, 0.01)) return 2;
+  const tail = randStep(1.8, 3.4, 0.1);
+  return Math.min(13, 3 + Math.floor(-Math.log(1 - Math.random()) * tail));
 }
+// Prikazana vrednost: zlatni balon ×2, „Slepo“: posle 3 samo ❓.
+const shown = (g, v) => (g.twist === 'blind' && v >= 3 ? '❓' : v * (g.mult ?? 1));
 
 // Tajne glavnog ekrana (balon se crta samo na TV-u, a vreme kreće sa rundom).
 let paint = { startedAt: 0, lastValue: 0, loop: false };
 
 const gameMs = (ctx, g) => (g._startedAt ? (performance.now() - g._startedAt) / ctx.speed : 0);
-const shownValue = (ctx, g) => Math.max(0, Math.min(valueAt(gameMs(ctx, g)), g._bust - 1));
+const shownValue = (ctx, g) => Math.max(0, Math.min(valueAt(gameMs(ctx, g), g.rate), g._bust - 1));
 
 // ---------------------------------------------------------------------------
 // Glavni ekran
@@ -62,6 +82,10 @@ export function start(ctx) {
     ids: [],
     elapsed: 0,
     value: 0,
+    twist: 'classic',
+    rate: RATE,
+    mult: 1,
+    _twists: pickTwists('chicken', POOL, ROUNDS).map((t) => t.id),
     _cashed: {}, // tajna: ko je izašao i na kojoj vrednosti
     _bust: 0,
     _startedAt: 0,
@@ -75,7 +99,8 @@ function sync(ctx) {
   const g = ctx.state.game;
   if (g.step === 'live') {
     g.elapsed = Math.round(gameMs(ctx, g));
-    g.value = shownValue(ctx, g);
+    const v = shownValue(ctx, g);
+    g.value = g.twist === 'blind' && v >= 3 ? null : v; // „Slepo“: ni tabla ne zna broj
   }
   ctx.broadcast();
 }
@@ -87,12 +112,33 @@ function nextRound(ctx) {
   g._cashed = {};
   g.result = null;
   g.step = 'live';
-  g._bust = rollBust();
+  g.twist = g._twists[g.round - 1] ?? 'classic';
+  g.rate = g.twist === 'fast' ? randStep(0.34, 0.44, 0.01) : randStep(0.15, 0.27, 0.01);
+  g.mult = g.twist === 'gold' ? 2 : 1;
+  g.crack = null;
+  g._bust = rollBust(g.twist);
   g._startedAt = performance.now();
   g.value = 0;
   paint.lastValue = 0;
   sync(ctx);
-  ctx.after(msFor(g._bust), () => pop(ctx, g.round));
+  const popAt = msFor(g._bust, g.rate);
+  ctx.after(popAt, () => pop(ctx, g.round));
+  // „Lažno pucketanje“: 2–4 krckanja u nasumičnim trenucima pre (pravog) pucanja.
+  if (g.twist === 'crack') {
+    const round = g.round;
+    const n = 2 + Math.floor(Math.random() * 3);
+    for (let k = 0; k < n; k++) {
+      const at = 1200 + Math.random() * Math.max(800, popAt - 1700);
+      ctx.after(at, () => {
+        if (g.round !== round || g.step !== 'live') return;
+        g.crack = (g.crack ?? 0) + 1;
+        ctx.sound('tick');
+        ctx.after(90, () => ctx.sound('tick'));
+        ctx.after(200, () => ctx.sound('blip', { freq: 140 }));
+        sync(ctx);
+      });
+    }
+  }
   startHostLoop(ctx);
 }
 
@@ -108,9 +154,10 @@ export function onMessage(ctx, from, type, payload) {
   }
   if (type === 'ask') return;
 
-  const value = valueAt(gameMs(ctx, g));
-  if (value >= g._bust) return pop(ctx, g.round);
-  if (value < 1) return; // pre prvog poena nema izlaska
+  const base = valueAt(gameMs(ctx, g), g.rate);
+  if (base >= g._bust) return pop(ctx, g.round);
+  if (base < 1) return; // pre prvog poena nema izlaska
+  const value = base * g.mult;
   g._cashed[from] = { value, at: Math.round(gameMs(ctx, g)) };
   ctx.sendTo(from, 'cashed', { nonce: g.nonce, round: g.round, value });
   // Bez zvuka i bez oznake na tabli — niko ne sme da zna da je neko izašao (inače svi odmah za njim).
@@ -130,7 +177,7 @@ function pop(ctx, round, allOut = false) {
   const lion = order.length ? order[order.length - 1][0] : null;
   const chicken = order.length > 1 ? order[0][0] : null;
   const timeline = order.map(([id, c]) => {
-    const bonus = id === lion ? LION_BONUS : 0;
+    const bonus = id === lion ? (g.twist === 'lion' ? BIG_LION : LION_BONUS) : 0;
     return { id, value: c.value, bonus, pts: c.value + bonus };
   });
   const caught = g.ids.filter((id) => !(id in g._cashed));
@@ -142,7 +189,7 @@ function pop(ctx, round, allOut = false) {
 
   g.step = 'pop';
   g.elapsed = 0;
-  g.result = { bust: g._bust, allOut, lion, chicken, timeline, caught };
+  g.result = { bust: g._bust * g.mult, allOut, lion, chicken, timeline, caught };
   ctx.sound(allOut ? 'end' : 'boom');
   ctx.broadcast();
   const rows = timeline.length + 1;
@@ -164,13 +211,14 @@ function startHostLoop(ctx) {
     const value = shownValue(ctx, g);
     if (value !== paint.lastValue) {
       paint.lastValue = value;
-      const grow = growAt(gameMs(ctx, g));
-      ctx.sound('blip', { freq: 320 + grow * 900 });
+      const grow = growAt(gameMs(ctx, g), g.rate);
+      // „Slepo“: posle 3 nema ni „blipa“ — inače bi se brojalo po zvuku.
+      if (!(g.twist === 'blind' && value >= 3)) ctx.sound('blip', { freq: 320 + grow * 900 });
       sync(ctx);
     }
     if (!ctx.online) {
       const number = document.getElementById('crash-value');
-      if (number) number.textContent = value;
+      if (number) number.textContent = shown(g, value);
     }
     if (ctx.online) setTimeout(frame, 100);
     else requestAnimationFrame(frame);
@@ -182,13 +230,16 @@ function startHostLoop(ctx) {
 // Što je veći, to se više trese.
 function balloon(ctx, g) {
   const ms = gameMs(ctx, g);
-  const grow = growAt(ms);
+  const grow = growAt(ms, g.rate);
   const mood = grow > 0.7 ? 'panic' : grow > 0.45 ? 'nervous' : '';
+  // „Lažno pucketanje“: svako krckanje — trzaj i 💢 (nov element, pa animacija krene ispočetka).
+  const crack = g.crack ? `<div class="chick-crack" data-key="cr${g.round}:${g.crack}">💢</div>` : '';
   return `
-    <div class="balloon-stage">
-      <div class="chick-balloon" data-key="b${g.round}" style="--grow-ms:${Math.round(GROW_MS * 3 * ctx.speed)}ms">
-        <div class="chick-wobble ${mood}">🎈</div>
+    <div class="balloon-stage ${g.twist === 'gold' ? 'gold' : ''}">
+      <div class="chick-balloon" data-key="b${g.round}" style="--grow-ms:${Math.round(growMs(g.rate) * 3 * ctx.speed)}ms">
+        <div class="chick-wobble ${mood}">${g.crack ? `<div class="chick-jolt" data-key="j${g.crack}">🎈</div>` : '🎈'}</div>
       </div>
+      ${crack}
     </div>`;
 }
 
@@ -202,7 +253,7 @@ export function renderHost(ctx) {
         <div class="huge">${meta.emoji}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
-        <p class="muted">${L(`${g.rounds} runde · prvi koji izađe je 🐔 · poslednji preživeli je 🦁 (+${LION_BONUS})`, `${g.rounds} rounds · first one out is the 🐔 · last survivor is the 🦁 (+${LION_BONUS})`)}</p>
+        <p class="muted">${L(`${g.rounds} runde · prvi koji izađe je 🐔 · poslednji preživeli je 🦁 (+${LION_BONUS}) · svaka runda raste drugačije 🌀`, `${g.rounds} rounds · first one out is the 🐔 · last survivor is the 🦁 (+${LION_BONUS}) · every round grows differently 🌀`)}</p>
       </section>`;
   }
 
@@ -216,7 +267,7 @@ export function renderHost(ctx) {
       const p = ctx.player(row.id);
       const tags = [
         row.id === r.chicken ? `<span class="tag-pill chick">🐔 ${L('Kukavica', 'Chicken')}</span>` : '',
-        row.id === r.lion ? `<span class="tag-pill lion">🦁 ${L('Lav', 'Lion')} +${LION_BONUS}</span>` : '',
+        row.id === r.lion ? `<span class="tag-pill lion">🦁 ${L('Lav', 'Lion')} +${row.bonus}</span>` : '',
       ].join('');
       return `
         <li class="result-row" style="--i:${n - 1 - k}">
@@ -258,8 +309,9 @@ export function renderHost(ctx) {
   return `
     <section class="chicken-live">
       ${roundLabel}
+      ${twistBadge(twistOf(g), true)}
       ${balloon(ctx, g)}
-      <div id="crash-value" class="crash-value">${shownValue(ctx, g)}</div>
+      <div id="crash-value" class="crash-value ${g.twist === 'gold' ? 'gold' : ''}">${shown(g, shownValue(ctx, g))}</div>
       <p class="muted">${L('Ko je još unutra? 🤫', 'Who’s still in? 🤫')}</p>
       <ul class="player-row">${chips}</ul>
     </section>`;
@@ -271,7 +323,7 @@ export function renderHost(ctx) {
 
 function phoneValue(pc) {
   const g = pc.state.game;
-  return valueAt(pc.local.elapsed + (performance.now() - pc.local.receivedAt) / (g.speed || 1));
+  return valueAt(pc.local.elapsed + (performance.now() - pc.local.receivedAt) / (g.speed || 1), g.rate);
 }
 
 function startPhoneLoop(pc) {
@@ -284,7 +336,7 @@ function startPhoneLoop(pc) {
       pc.local.loop = false;
       return;
     }
-    el.textContent = phoneValue(pc);
+    el.textContent = shown(g, phoneValue(pc));
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -357,7 +409,8 @@ export function renderPlayer(pc) {
   return `
     <section class="tap-zone chicken-phone">
       <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
-      <div class="chicken-now"><span id="p-value">${phoneValue(pc)}</span><small>${L('poena', 'points')}</small></div>
+      ${twistBadge(twistOf(g))}
+      <div class="chicken-now ${g.twist === 'gold' ? 'gold' : ''}"><span id="p-value">${shown(g, phoneValue(pc))}</span><small>${L('poena', 'points')}</small></div>
       <div class="cash-btn">${L('IZLAZIM!', 'I’M OUT!')} 🏃</div>
       <p class="muted">${L('ili čekaj još malo… 😈', 'or hold on a bit longer… 😈')}</p>
     </section>`;

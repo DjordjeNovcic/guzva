@@ -1,8 +1,10 @@
 // Automatska proba Sabotera: 3 igrača. Svako drži prst da vidi ulogu, igrači rešavaju zadatke
 // (čitaju tačan odgovor sa TV-a), saboter dugim pritiskom otvara moći i sabotira, Đorđe i Mika glasaju tačno.
 // Proverava i da svi telefoni izgledaju isto.
+// Dve partije: klasika (?twist=off) pa nametnuti preokreti (runda bez sabotera, tajne sabotaže, trag, turbo).
 //   python3 -m http.server 4180 &
 //   node tests/sabotage.cjs [http://localhost:4180] [folder-za-slike]
+//   TWIST=none,hush node tests/sabotage.cjs …   → samo jedna partija sa tim preokretima
 const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4180';
@@ -10,16 +12,17 @@ const SHOTS = process.argv[3] || null;
 // Podrazumevano lokalno; LUDNICA_NET=emu → preko Firebase emulatora
 const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 
-(async () => {
-  const browser = await chromium.launch();
+async function game(browser, TWIST) {
   const context = await browser.newContext();
   const errors = [];
+  const forced = TWIST === 'off' ? [] : TWIST.split(',');
+  console.log(`--- partija: twist=${TWIST}`);
   const watch = (page, label) => page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
 
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.5`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&only&speed=0.5&twist=${TWIST}`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const bots = [{ name: 'Đorđe', smart: true }, { name: 'Mika', smart: true }, { name: 'Žika' }];
@@ -97,8 +100,9 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
           await press(p, '.sab-phone.tasks');
           await p.waitForSelector('.sab-panel.powers', { timeout: 1500 });
           await release(p);
-          const powers = ['freeze', 'shuffle', 'shrink', 'flip'];
-          await tap(p, `[data-sab=power][data-v=${powers[n % 4]}]`);
+          const powers = await p.locator('[data-sab=power]').evaluateAll((els) => els.map((e) => e.dataset.v));
+          if (powers.length !== 4) errors.push(`moći: očekivane 4, ima ${powers.length}`);
+          await tap(p, `[data-sab=power][data-v=${powers[n % powers.length]}]`);
           const targets = await p.locator('[data-sab=target]').count();
           await tap(p, `.sab-panel [data-sab=target]:nth-of-type(${(n % targets) + 1})`);
           lastSab = Date.now();
@@ -106,14 +110,16 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
           if (await p.locator('.sab-panel').count()) await tap(p, '.sab-panel [data-sab=close]');
           else { sabotages++; n++; }
         }
-        if (await p.locator('.color-btn').count()) { // i saboter tapka boje, kao svi
-          const answer = await host.locator('.sab-word').getAttribute('data-answer', { timeout: 100 }).catch(() => null);
-          if (answer) await tap(p, `.color-btn.c-${answer}`);
+        if (await p.locator('[data-sab=ans]').count()) { // i saboter tapka odgovore, kao svi
+          const answer = await host.locator('.sab-task').getAttribute('data-answer', { timeout: 100 }).catch(() => null);
+          if (answer) await tap(p, `[data-sab=ans][data-v="${answer}"]`);
         } else if (await p.locator('[data-sab=vote]').count()) {
           const sab = saboteurs[await round()];
           const mine = sab && bot.smart && sab !== bot.name ? sab : null;
           const options = p.locator('[data-sab=vote]');
           let target = 0;
+          // Niko od botova nije video „SABOTER“ → runda bez sabotera: pametni glasaju „Niko“.
+          if (!sab && bot.smart && peeked === await round()) { await tap(p, '[data-sab=vote][data-v=none]'); continue; }
           if (mine) {
             const names = await options.locator('.name').allInnerTexts();
             target = Math.max(0, names.indexOf(mine));
@@ -128,7 +134,23 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 
   const reveals = [];
   const shot = {};
+  const kinds = new Set();
+  const per = {}; // po rundi: najveći broj zadataka, tekstovi upozorenja, trag
   while (!(await host.locator('.final').count())) {
+    const r0 = await round();
+    const pr = (per[r0] ??= { total: 0, alerts: new Set(), clue: null, badge: null });
+    const kind = await host.locator('.sab-task').getAttribute('data-kind', { timeout: 50 }).catch(() => null);
+    if (kind) kinds.add(kind);
+    const q = await host.locator('.sab-q').innerText({ timeout: 50 }).catch(() => '');
+    const tot = Number(q.match(/\/(\d+)/)?.[1] ?? 0);
+    if (tot) pr.total = Math.max(pr.total, tot);
+    const al = await host.locator('.sab-alert:not(.empty)').innerText({ timeout: 50 }).catch(() => '');
+    if (al) pr.alerts.add(al);
+    const clue = await host.locator('.sab-clue b').innerText({ timeout: 50 }).catch(() => '');
+    if (clue) pr.clue = clue;
+    const badge = await host.locator('.sab-live .twist-badge b').first().innerText({ timeout: 50 }).catch(() => '');
+    // Natpis se pripisuje rundi samo ako se runda u međuvremenu nije promenila (prelaz runde).
+    if (badge && !(await host.locator('.sab-reveal').count()) && (await round()) === r0) pr.badge = badge;
     if (SHOTS && !shot.task && (await host.locator('.sab-alert:not(.empty)').count())) {
       shot.task = 1;
       await host.screenshot({ path: `${SHOTS}/x1-zadatak.png` });
@@ -139,7 +161,8 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
       if (!reveals[r]) {
         const who = (await host.locator('.sab-unmask').innerText()).replace(/[^\p{L}]/gu, '');
         const caught = await host.locator('h1.caught').count();
-        reveals[r] = { who, caught: !!caught };
+        const none = await host.locator('.sab-verdict.none').count();
+        reveals[r] = { who, caught: !!caught, none: !!none };
         if (SHOTS && !shot.reveal) { shot.reveal = 1; await host.waitForTimeout(900); await host.screenshot({ path: `${SHOTS}/x2-otkrivanje.png` }); }
       }
     }
@@ -147,6 +170,8 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   }
   finished = true;
   await Promise.all(running);
+  console.log('vrste zadataka:', [...kinds].join(', '));
+  if (kinds.size < 3) errors.push(`premalo vrsta zadataka: ${[...kinds]}`);
 
   console.log('saboteri (telefoni):', JSON.stringify(saboteurs));
   console.log('otkriveno na TV-u:', JSON.stringify(reveals.filter(Boolean)));
@@ -163,14 +188,35 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   if (Math.max(...scores) > 20) errors.push(`pobednik ima previše poena: ${Math.max(...scores)}`);
 
   for (let r = 1; r <= 4; r++) {
+    const tw = forced[r - 1] ?? 'classic';
+    const pr = per[r] ?? { alerts: new Set() };
     if (!reveals[r]) errors.push(`runda ${r} nije otkrivena`);
-    else if (reveals[r].who !== saboteurs[r]) errors.push(`runda ${r}: TV kaže ${reveals[r].who}, telefon je rekao ${saboteurs[r]}`);
+    else if (tw === 'none') {
+      if (saboteurs[r]) errors.push(`runda ${r}: bez sabotera, a ${saboteurs[r]} je saboter`);
+      if (!reveals[r].none) errors.push(`runda ${r}: TV ne kaže da nije bilo sabotera`);
+      if (pr.badge) errors.push(`runda ${r}: skriveni preokret se video tokom runde (${pr.badge})`);
+    } else if (reveals[r].who !== saboteurs[r]) errors.push(`runda ${r}: TV kaže ${reveals[r].who}, telefon je rekao ${saboteurs[r]}`);
+    if (tw !== 'classic' && tw !== 'none' && !pr.badge) errors.push(`runda ${r}: nema natpisa za preokret ${tw}`);
+    if (tw === 'hush' && [...pr.alerts].some((a) => /Đorđe|Mika|Žika/.test(a))) errors.push(`runda ${r}: tajne sabotaže, a TV kaže koga: ${[...pr.alerts]}`);
+    if (tw === 'clue' && (!pr.clue || pr.clue === saboteurs[r])) errors.push(`runda ${r}: trag pogrešan (${pr.clue}, saboter ${saboteurs[r]})`);
+    if (tw === 'turbo' && pr.total < 7) errors.push(`runda ${r}: turbo, a samo ${pr.total} zadataka`);
+    if (tw === 'classic' && (pr.total < 5 || pr.total > 8)) errors.push(`runda ${r}: ${pr.total} zadataka (5–8)`);
+    console.log(`  runda ${r}: ${tw} · zadataka ${pr.total} · saboter ${saboteurs[r] ?? '—'} · trag ${pr.clue ?? '—'} · ${[...pr.alerts].slice(0, 2).join(' / ')}`);
   }
   // Saboter se bira nasumično svake runde (može isti više puta) — proveravamo samo da TV i telefon kažu isto.
   if (seenFx.size < 2) errors.push(`premalo vrsta sabotaže viđeno na telefonima: ${[...seenFx]}`);
   // Kad sabotira Žika, Đorđe i Mika ga pogode → uhvaćen.
   const zr = Object.entries(saboteurs).find(([, n]) => n === 'Žika')?.[0];
   if (zr && !reveals[zr]?.caught) errors.push('Žika je trebalo da bude uhvaćen');
+  await context.close();
+  return errors;
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const runs = process.env.TWIST ? [process.env.TWIST] : ['off', 'none,hush,clue,turbo'];
+  const errors = [];
+  for (const t of runs) errors.push(...(await game(browser, t)).map((e) => `[${t}] ${e}`));
   await browser.close();
   if (errors.length) { console.error('GREŠKE:', errors); process.exit(1); }
   console.log('OK ✅');

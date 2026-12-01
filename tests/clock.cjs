@@ -1,5 +1,5 @@
-// Automatska proba Unutrašnjeg sata: Đorđe staje tačno, Mika kasni 0,4 s,
-// Žika u 1. rundi zaboravi da stane, posle žuri 0,9 s.
+// Automatska proba Unutrašnjeg sata (klasičan raspored, bez preokreta): Đorđe staje tačno, Mika kasni 0,55 s,
+// Žika u 1. rundi zaboravi da stane, posle žuri 1,5 s. (Preokreti: tests/twists-a.cjs clock)
 //   python3 -m http.server 4180 &
 //   node tests/clock.cjs [http://localhost:4180] [folder-za-slike]
 const { chromium } = require('playwright');
@@ -19,13 +19,13 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
   const host = await context.newPage();
   await host.setViewportSize({ width: 1440, height: 900 });
   watch(host, 'host');
-  await host.goto(`${BASE}/?host${FLAG}&autoready&clockfixed&only&speed=0.4`);
+  await host.goto(`${BASE}/?host${FLAG}&autoready&clockfixed&twist=off&only&speed=0.4`);
   const code = (await host.locator('.room-code').innerText()).replace(/\s/g, '');
 
   const bots = [
     { name: 'Đorđe', off: () => 0 },
-    { name: 'Mika', off: () => 400 },
-    { name: 'Žika', off: (round) => (round === 1 ? null : -900) },
+    { name: 'Mika', off: () => 550 },
+    { name: 'Žika', off: (round) => (round === 1 ? null : -1500) },
   ];
   for (const [i, bot] of bots.entries()) {
     bot.page = await context.newPage();
@@ -94,7 +94,8 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
   const podium = await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
   console.log('postolje:', podium.join(' | '));
   const score = (name) => Number(podium.find((t) => t.includes(name))?.match(/(-?\d+) p/)?.[1]);
-  // Đorđe (tačno): 5 × (2 + 1) = 15 ; Mika (0,4 s): 5 × 1 = 5 ; Žika (0,9 s): 0
+  // Tolerancija raste sa ciljem (5 s: ±0,25/±0,65 … 12 s: ±0,39/±1,0).
+  // Đorđe (tačno): 5 × (2 + 1) = 15 ; Mika (0,55 s): 5 × 1 = 5 ; Žika (1,5 s): 0
   if (!(score('Đorđe') >= 14 && score('Đorđe') <= 15)) errors.push(`Đorđe je trebalo da ima ~15, ima ${score('Đorđe')}`);
   if (!(score('Mika') >= 4 && score('Mika') <= 5)) errors.push(`Mika je trebalo da ima ~5, ima ${score('Mika')}`);
   if (!(score('Žika') <= 1)) errors.push(`Žika je trebalo da ima 0, ima ${score('Žika')}`);

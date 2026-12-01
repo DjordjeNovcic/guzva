@@ -1,12 +1,14 @@
 // 🍾 Šampanjac
 // Svi mućkaju telefon što jače mogu. Svakom na tabli raste pritisak u boci — kome prvom
-// izleti čep, pobeđuje rundu. Tri runde, svaka traži malo više mućkanja.
+// izleti čep, pobeđuje rundu.
+// Raznolikost: koliko mućkova treba za čep i koliko traje runda su nasumični svake runde, a runde
+// imaju preokrete: 🚦 crveno-zeleno, 🕳️ boca curi, 🏃 sprint, 🏔️ maraton, 🙈 naslepo, 🙃 naopako.
 // Mućkanje broji sam telefon (senzor pokreta); bez senzora se tapka po ekranu (📳/👆 na TV-u).
 // Pobednik runde: najkraće vreme do čepa koje izmeri SAM telefon. Kad prvi javi čep, glavni
 // ekran čeka još GRACE ms na ostale javke (da sporija mreža ne odluči).
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone, reactBar, startTimer, stopTimer, timerHost } from './common.js';
+import { P, intro, introPhone, pickTwists, randStep, reactBar, startTimer, stopTimer, timerHost, twistBadge } from './common.js';
 import { fakeShake, handlePerm, listenMotion, motion, onMotion, permButton, sensorNote } from './motion.js';
 
 export const meta = {
@@ -23,39 +25,88 @@ export const meta = {
 };
 
 const ROUNDS = 3;
-const SHAKE_MS = 14000;
-const GOALS = [45, 60, 80]; // koliko mućkova treba za čep, po rundama
 const POINTS = [3, 2, 1];
 const MAX_PER_MSG = 14; // zaštita od „čudnih“ skokova
 const GRACE = 300;      // ms posle prvog čepa — čekamo javke sa sporijih telefona
 const TRUST = 1000;     // vreme sa telefona sme da bude najviše toliko bolje od onoga što vidi glavni ekran
+const READY_MS = 2400;
+const RED_GRACE = 400;  // 🚦 ms posle crvenog kad mućkanje još ne kažnjava (reakcija)
+const LEAK = 4;         // 🕳️ koliko mućkova u sekundi iscuri kad ne mućkaš
+
+export const TWISTS = [
+  { id: 'classic', weight: 2, emoji: '🍾', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
+  { id: 'redlight', emoji: '🚦', get name() { return L('Crveno-zeleno', 'Red light, green light'); }, get hint() { return L('Na 🔴 NE mućkaj — svaki mućak tada ispušta pritisak', 'On 🔴 DON’T shake — every shake then loses pressure'); } },
+  { id: 'leak', emoji: '🕳️', get name() { return L('Boca curi', 'Leaky bottle'); }, get hint() { return L('Čim staneš, pritisak pada', 'Stop for a moment and the pressure drops'); } },
+  { id: 'sprint', emoji: '🏃', get name() { return L('Sprint', 'Sprint'); }, get hint() { return L('Mala boca — za par sekundi je gotovo', 'A tiny bottle — over in seconds'); } },
+  { id: 'marathon', emoji: '🏔️', get name() { return L('Maraton', 'Marathon'); }, get hint() { return L('Ogromna boca — izdrži!', 'A huge bottle — keep going!'); } },
+  { id: 'blind', emoji: '🙈', get name() { return L('Naslepo', 'Blind'); }, get hint() { return L('Ne vidi se koliko je ko napumpao', 'Nobody can see the pressure'); } },
+  { id: 'upside', emoji: '🙃', get name() { return L('Naglavačke', 'Upside down'); }, get hint() { return L('Mućkaj sa telefonom okrenutim naopako (bez senzora: tapkaj)', 'Shake with your phone upside down (no sensors: tap)'); } },
+];
+const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 
 let flush = null;
 
 export function start(ctx) {
-  ctx.state.game = { id: 'fizz', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro' };
+  const twists = pickTwists('fizz', TWISTS, ROUNDS).map((t) => t.id);
+  ctx.state.game = { id: 'fizz', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro', _twists: twists };
   ctx.broadcast();
   ctx.after(6000, () => nextRound(ctx));
+}
+
+// 🚦 Raspored svetla: [od, do] ms crvenih perioda (isti za sve).
+function lights(ms) {
+  const red = [];
+  let t = randStep(1500, 3000, 100);
+  while (t < ms - 1000) {
+    const len = randStep(1200, 2200, 100);
+    red.push([t, Math.min(ms, t + len)]);
+    t += len + randStep(1500, 3500, 100);
+  }
+  return red;
 }
 
 function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   g.ids = ctx.activePlayers().map((p) => p.id);
-  Object.assign(g, { step: 'shake', goal: GOALS[g.round - 1] ?? 80, n: {}, winner: null, result: null, closing: false, _times: {} });
-  startTimer(ctx, g, SHAKE_MS);
+  const twist = g._twists[g.round - 1] ?? 'classic';
+  const goal = twist === 'sprint' ? randStep(14, 22) : twist === 'marathon' ? randStep(110, 150) : randStep(35, 90);
+  const ms = twist === 'sprint' ? 7000 : twist === 'marathon' ? 22000 : randStep(12000, 16000, 1000);
+  Object.assign(g, { twist, goal, ms, red: twist === 'redlight' ? lights(ms) : null, n: {}, winner: null, result: null, closing: false, _times: {} });
+  if (twist === 'classic') return go(ctx);
+  g.step = 'ready';
+  stopTimer(g);
+  ctx.sound('count');
+  ctx.broadcast();
+  ctx.after(READY_MS, () => go(ctx));
+  return undefined;
+}
+
+function go(ctx) {
+  const g = ctx.state.game;
+  g.step = 'shake';
+  startTimer(ctx, g, g.ms);
   g._startedAt = performance.now();
   ctx.sound('go');
   ctx.broadcast();
-  ctx.after(SHAKE_MS, () => finishRound(ctx, g.round));
+  const round = g.round;
+  // 🚦 Zvuk na promenu svetla (crveno = zujalica, zeleno = znak).
+  for (const [a, b] of g.red ?? []) {
+    ctx.after(a, () => { if (g.round === round && g.step === 'shake') { ctx.sound('fake'); ctx.broadcast(); } });
+    ctx.after(b, () => { if (g.round === round && g.step === 'shake') { ctx.sound('go'); ctx.broadcast(); } });
+  }
+  ctx.after(g.ms, () => finishRound(ctx, round));
 }
+
+export const isRed = (g, t) => !!g.red?.some(([a, b]) => t >= a && t < b);
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
   if (type !== 'fizz' || !g || g.step !== 'shake' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
   const prev = g.n[from] ?? 0;
-  const n = Math.max(prev, Math.min(prev + MAX_PER_MSG, Number(payload.n) || 0));
-  g.n[from] = n;
+  // Pritisak može i da padne (🚦 crveno, 🕳️ curenje), ali ne može da skoči.
+  const n = Math.max(0, Math.min(prev + MAX_PER_MSG, Math.round(Number(payload.n) || 0)));
+  g.n[from] = Math.max(n, g._times[from] != null ? g.goal : 0);
   if (n >= g.goal && g._times[from] == null) {
     // Vreme do čepa sa telefona (bez kašnjenja mreže), ali ne „bolje“ od TRUST u odnosu na glavni ekran.
     const hostMs = performance.now() - g._startedAt;
@@ -99,28 +150,35 @@ function finishRound(ctx, round) {
 }
 
 const pct = (g, id) => Math.min(100, Math.round(((g.n?.[id] ?? 0) / g.goal) * 100));
+// Glavni ekran: da li je sad crveno (po vremenu od početka runde).
+const hostRed = (g) => g.step === 'shake' && g.red && g._startedAt != null && isRed(g, performance.now() - g._startedAt);
 
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · svaka traži više mućkanja · telefon čvrsto u šaku!`, `${g.rounds} rounds · each needs more shaking · grip your phone!`));
-  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · svaka boca je drugačija · i preokreti 🌀 · telefon čvrsto u šaku!`, `${g.rounds} rounds · every bottle is different · plus twists 🌀 · grip your phone!`));
+  const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(twistOf(g), g.step === 'ready')}`;
   const order = g.step === 'pop' ? g.result.ranked : g.ids;
+  const hide = g.twist === 'blind' && g.step !== 'pop';
   const bottles = order.map((id) => {
     const popped = g.step === 'pop' && g.winner === id;
     return `
       <div class="fizz-bottle ${popped ? 'popped' : ''}" data-key="${id}">
         <span class="fizz-cork">${popped ? '💥' : ''}</span>
-        <div class="fizz-glass"><i style="height:${pct(g, id)}%"></i><span>🍾</span></div>
+        <div class="fizz-glass ${hide ? 'blind' : ''}"><i style="height:${hide ? 0 : pct(g, id)}%"></i><span>${hide ? '❓' : '🍾'}</span></div>
         <b>${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} <span class="fizz-how" title="${P(players, id)?.sensor === 'ok' ? L('mućka', 'shakes') : L('tapka', 'taps')}">${P(players, id)?.sensor === 'ok' ? '📳' : '👆'}</span></b>
-        ${g.step === 'pop' ? `<span class="pts ${g.result.gained[id] ? 'plus' : ''}">+${g.result.gained[id]}</span>${g.result.times?.[id] != null ? `<small>${L((g.result.times[id] / 1000).toFixed(2).replace('.', ','), (g.result.times[id] / 1000).toFixed(2))} s</small>` : ''}` : `<small>${pct(g, id)}%</small>`}
+        ${g.step === 'pop' ? `<span class="pts ${g.result.gained[id] ? 'plus' : ''}">+${g.result.gained[id]}</span>${g.result.times?.[id] != null ? `<small>${L((g.result.times[id] / 1000).toFixed(2).replace('.', ','), (g.result.times[id] / 1000).toFixed(2))} s</small>` : ''}` : `<small>${hide ? '?' : `${pct(g, id)}%`}</small>`}
       </div>`;
   }).join('');
   const w = P(players, g.winner);
+  const red = hostRed(g);
+  const title = g.step === 'pop' ? (w ? `🍾 ${L('PUF!', 'POP!')} ${w.avatar} ${esc(w.name)}` : L('Vreme! Niko nije izbacio čep 😮‍💨', 'Time! Nobody popped the cork 😮‍💨'))
+    : g.step === 'ready' ? L('Spremi se… 🍾', 'Get ready… 🍾') : red ? L('🔴 STANI!', '🔴 STOP!') : g.red ? L('🟢 MUĆKAJ!', '🟢 SHAKE!') : L('MUĆKAJ! 🍾', 'SHAKE! 🍾');
   return `
-    <section class="talk-live fizz-live ${g.step}">${label}
-      <h1>${g.step === 'pop' ? (w ? `🍾 ${L('PUF!', 'POP!')} ${w.avatar} ${esc(w.name)}` : L('Vreme! Niko nije izbacio čep 😮‍💨', 'Time! Nobody popped the cork 😮‍💨')) : L('MUĆKAJ! 🍾', 'SHAKE! 🍾')}</h1>
+    <section class="talk-live fizz-live ${g.step === 'ready' ? 'ready' : g.step} ${red ? 'red' : ''}" data-twist="${g.twist}">${label}
+      <h1>${title}</h1>
       ${g.step === 'shake' ? timerHost(g) : ''}
+      ${g.step !== 'pop' && g.goal ? `<p class="muted">${hide ? L('Cilj: ❓ mućkova', 'Goal: ❓ shakes') : L(`Cilj: ${g.goal} mućkova`, `Goal: ${g.goal} shakes`)}</p>` : ''}
       <div class="fizz-row">${bottles}</div>
     </section>`;
 }
@@ -128,6 +186,30 @@ export function renderHost(ctx) {
 // --- telefon ----------------------------------------------------------------
 let cur = null; // igrač koji trenutno mućka (za brojanje)
 let wired = false;
+let loop = null;
+
+const paint = (pc) => {
+  const g = pc.state.game;
+  const { local } = pc;
+  const blind = g.twist === 'blind';
+  const fill = document.getElementById('fizz-fill');
+  if (fill) fill.style.height = `${blind ? 0 : Math.min(100, (local.n / g.goal) * 100)}%`;
+  const num = document.getElementById('fizz-n');
+  if (num) num.textContent = blind ? '❓' : `${Math.min(100, Math.round((local.n / g.goal) * 100))}%`;
+};
+
+function report(pc, force = false) {
+  const g = pc.state.game;
+  const { local } = pc;
+  const now = performance.now();
+  if (local.n >= g.goal && local.doneMs == null) local.doneMs = Math.round(now - local.startAt); // vreme do čepa meri telefon
+  if (force || now - (local.sentAt ?? 0) > 220 || (local.n >= g.goal && !local.doneSent)) {
+    local.sentAt = now;
+    if (local.n >= g.goal) local.doneSent = true;
+    pc.send('fizz', { nonce: g.nonce, round: g.round, n: local.n, ms: local.doneMs });
+  }
+}
+
 function wire() {
   if (wired) return;
   wired = true;
@@ -137,19 +219,42 @@ function wire() {
     const g = pc.state?.game;
     if (!g || g.id !== 'fizz' || g.step !== 'shake' || !g.ids.includes(pc.id)) return;
     const { local } = pc;
-    local.n = (local.n ?? 0) + 1;
-    const fill = document.getElementById('fizz-fill');
-    if (fill) fill.style.height = `${Math.min(100, (local.n / g.goal) * 100)}%`;
-    const num = document.getElementById('fizz-n');
-    if (num) num.textContent = `${Math.min(100, Math.round((local.n / g.goal) * 100))}%`;
-    const now = performance.now();
-    if (local.n >= g.goal && local.doneMs == null) local.doneMs = Math.round(now - local.startAt); // vreme do čepa meri telefon
-    if (now - (local.sentAt ?? 0) > 220 || (local.n >= g.goal && !local.doneSent)) {
-      local.sentAt = now;
-      if (local.n >= g.goal) local.doneSent = true;
-      pc.send('fizz', { nonce: g.nonce, round: g.round, n: local.n, ms: local.doneMs });
-    }
+    if (local.doneMs != null) return;
+    const t = performance.now() - local.startAt;
+    local.lastShake = performance.now();
+    // 🙃 Naglavačke: sa senzorom se broji samo kad je telefon okrenut naopako.
+    if (g.twist === 'upside' && motion.ok && motion.gravOk && motion.gy > -3) { local.wrong = (local.wrong ?? 0) + 1; return; }
+    // 🚦 Crveno: mućkanje ispušta pritisak (posle kratke reakcije).
+    if (g.red && isRed(g, t) && isRed(g, t - RED_GRACE)) local.n = Math.max(0, (local.n ?? 0) - 1);
+    else local.n = (local.n ?? 0) + 1;
+    paint(pc);
+    report(pc);
   });
+}
+
+// Petlja telefona: 🚦 svetlo i 🕳️ curenje (zavise samo od vremena).
+function startLoop() {
+  if (loop) return;
+  loop = setInterval(() => {
+    const pc = cur;
+    const g = pc?.state?.game;
+    if (!g || g.id !== 'fizz' || g.step !== 'shake' || !g.ids.includes(pc.id)) { clearInterval(loop); loop = null; return; }
+    const { local } = pc;
+    const now = performance.now();
+    const t = now - local.startAt;
+    const zone = document.querySelector('.fizz-phone');
+    const red = isRed(g, t);
+    if (zone && zone.classList.contains('red') !== red) {
+      zone.classList.toggle('red', red);
+      const word = document.getElementById('fizz-word');
+      if (word) word.textContent = red ? L('🔴 STANI!', '🔴 STOP!') : L('🟢 MUĆKAJ!', '🟢 SHAKE!');
+      navigator.vibrate?.(red ? [60, 40, 60] : 40);
+    }
+    if (g.twist === 'leak' && local.doneMs == null && local.n > 0 && now - (local.lastShake ?? 0) > 400) {
+      local.leak = (local.leak ?? 0) + LEAK * 0.1;
+      if (local.leak >= 1) { local.n = Math.max(0, local.n - Math.floor(local.leak)); local.leak %= 1; paint(pc); report(pc); }
+    }
+  }, 100);
 }
 
 export function renderPlayer(pc) {
@@ -163,8 +268,9 @@ export function renderPlayer(pc) {
       .replace('</section>', `${permButton()}${sensorNote()}</section>`);
   }
   if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', "You're in from the next round")}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
-  const key = `${g.nonce}:${g.round}`;
-  if (local.key !== key) { local.key = key; local.n = 0; local.sentAt = 0; local.doneMs = null; local.doneSent = false; local.startAt = performance.now(); }
+  const key = `${g.nonce}:${g.round}:${g.step === 'ready' ? 'r' : 'go'}`;
+  if (local.key !== key) { local.key = key; local.n = 0; local.sentAt = 0; local.doneMs = null; local.doneSent = false; local.leak = 0; local.lastShake = 0; local.startAt = performance.now(); }
+  const tw = twistOf(g);
   if (g.step === 'pop') {
     const me = g.winner === id;
     const pts = g.result.gained[id] ?? 0;
@@ -175,13 +281,20 @@ export function renderPlayer(pc) {
         <p class="pts-big">+${pts}</p>
       </section>`;
   }
+  if (g.step === 'ready') {
+    return `<section class="tap-zone intro"><div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div><div class="huge">${tw.emoji}</div>${twistBadge(tw, true)}<h2>${L('Spremi se…', 'Get ready…')}</h2>${permButton()}</section>`;
+  }
+  startLoop();
+  const blind = g.twist === 'blind';
   const p = Math.min(100, Math.round(((local.n ?? 0) / g.goal) * 100));
+  const red = isRed(g, performance.now() - local.startAt);
   return `
-    <section class="tap-zone fizz-phone">
+    <section class="tap-zone fizz-phone ${red ? 'red' : ''}" data-twist="${g.twist}">
       <div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>
-      <h2>${L('MUĆKAJ!', 'SHAKE!')}</h2>
-      <div class="fizz-glass big"><i id="fizz-fill" style="height:${p}%"></i><span>🍾</span></div>
-      <p class="pts-big" id="fizz-n">${p}%</p>
+      ${twistBadge(tw)}
+      <h2 id="fizz-word">${g.red ? (red ? L('🔴 STANI!', '🔴 STOP!') : L('🟢 MUĆKAJ!', '🟢 SHAKE!')) : g.twist === 'upside' ? L('🙃 NAOPAKO — MUĆKAJ!', '🙃 UPSIDE DOWN — SHAKE!') : L('MUĆKAJ!', 'SHAKE!')}</h2>
+      <div class="fizz-glass big"><i id="fizz-fill" style="height:${blind ? 0 : p}%"></i><span>${blind ? '❓' : '🍾'}</span></div>
+      <p class="pts-big" id="fizz-n">${blind ? '❓' : `${p}%`}</p>
       ${motion.ok ? '' : `<p class="muted small">${L('Tapkaj po ekranu!', 'Tap the screen!')}</p>`}
       ${permButton()}
     </section>`;

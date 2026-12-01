@@ -183,3 +183,52 @@ export function pickFresh(key, list, n, idOf = (x) => (typeof x === 'string' ? x
 // Atributi za listu rezultata: otkriva se red po red (od poslednjeg), a sa više od 6 igrača ide u dve kolone na TV-u.
 // Upotreba: `<ol ${resultsAttrs(rows.length)}>` — svaki red ima style="--i:${index}".
 export const resultsAttrs = (n) => `class="results reveal ${n > 6 ? 'many' : ''}" style="--n:${n}"`;
+
+// --- 🌀 Preokreti: raznolikost da se igra ne može naučiti napamet ---------------------------
+// Svaka igra ima „bazen“ preokreta (drugačija pravila runde, brzine, mete…). Domaćin bira nasumično,
+// ali pamti šta je već viđeno (na uređaju koji vodi igru), pa se isti preokret ne vraća dok se ne prođu svi.
+// Preokret: { id, emoji, get name(), get hint(), weight? } — tekst preko gettera (L() ne sme na vrhu modula).
+// Za probe: ?twist=id1,id2 u adresi domaćina nameće preokrete redom (pa „klasika“ ako ih nema dovoljno);
+// ?twist=off isključuje sve preokrete (uvek prvi iz bazena, koji treba da bude „klasika“).
+const forcedTwists = () => {
+  try { return new URLSearchParams(location.search).get('twist'); } catch { return null; }
+};
+export function pickTwists(key, pool, n) {
+  const forced = forcedTwists();
+  if (forced === 'off') return Array.from({ length: n }, () => pool[0]);
+  if (forced) {
+    const ids = forced.split(',');
+    return Array.from({ length: n }, (_, i) => pool.find((t) => t.id === ids[i]) ?? pool[0]);
+  }
+  // Težina: neki preokreti mogu da budu češći (npr. klasika) — ponavljamo ih u bazenu.
+  // Kao viđeno se pamti samo ono što je stvarno izabrano, pa se bazen troši tačno onoliko koliko se igra.
+  const weighted = pool.flatMap((t) => Array.from({ length: Math.max(1, t.weight ?? 1) }, (_, i) => `${t.id}#${i}`));
+  const store = `ludnica:seen:twist:${key}`;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(store) ?? '[]'); } catch { /* */ }
+  const out = [];
+  const used = [];
+  for (let k = 0; k < n; k++) {
+    let free = weighted.filter((w) => !seen.includes(w) && !used.includes(w));
+    if (!free.length) { seen = []; free = weighted.filter((w) => !used.includes(w)); }
+    if (!free.length) free = weighted;
+    // Bez dva ista zaredom (ako može).
+    const prev = out[out.length - 1]?.id;
+    const varied = free.filter((w) => w.split('#')[0] !== prev);
+    const pickW = randPick(varied.length ? varied : free);
+    used.push(pickW);
+    out.push(pool.find((t) => t.id === pickW.split('#')[0]));
+  }
+  try { localStorage.setItem(store, JSON.stringify([...seen, ...used].slice(-500))); } catch { /* */ }
+  return out;
+}
+export const pickTwist = (key, pool) => pickTwists(key, pool, 1)[0];
+
+// Natpis preokreta (TV i telefon): veliki, jasan, da niko ne kaže „nisam znao“.
+export const twistBadge = (t, big = false) => (t && t.id !== 'classic'
+  ? `<div class="twist-badge ${big ? 'big' : ''}" data-key="tw-${esc(t.id)}"><b>${t.emoji ?? '🌀'} ${t.name}</b>${t.hint ? `<small>${t.hint}</small>` : ''}</div>`
+  : '');
+
+// Nasumičan broj u opsegu (sa korakom), npr. randStep(3.2, 14.8, 0.05).
+export const randStep = (min, max, step = 1) => Math.round((min + Math.random() * (max - min)) / step) * step;
+export const randPick = (list) => list[Math.floor(Math.random() * list.length)];

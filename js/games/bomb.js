@@ -9,6 +9,7 @@
 import { esc, shuffle } from '../ui.js';
 import { L, byLang } from '../i18n.js';
 import { pickTwists, reactBar, since, twistBadge } from './common.js';
+import { bombArt, boomArt, snapArt, sootFace } from '../art/bomb.js';
 
 export const meta = {
   id: 'bomb',
@@ -29,7 +30,6 @@ const POOL = [
   { id: 'ring', emoji: '🔁', get name() { return L('Samo u krug', 'Pass it on'); }, get hint() { return L('Bomba ide samo sledećem u krugu (redosled je na TV-u)', 'The bomb only goes to the next player in the circle (order on the TV)'); } },
   { id: 'short', emoji: '🧨', get name() { return L('Kratak fitilj', 'Short fuse'); }, get hint() { return L('Fitilj je baš kratak — zadaci su laki, BRZO!', 'A really short fuse — easy tasks, be QUICK!'); } },
   { id: 'potato', emoji: '🥔', get name() { return L('Vruć krompir', 'Hot potato'); }, get hint() { return L('Bez zadatka — samo je baci što pre!', 'No task — just throw it, fast!'); } },
-  { id: 'hard', emoji: '🧠', get name() { return L('Teški zadaci', 'Hard tasks'); }, get hint() { return L('Zadaci su teži, ali i fitilj je duži', 'Harder tasks, but a longer fuse too'); } },
   { id: 'silent', emoji: '🤫', get name() { return L('Tihi fitilj', 'Silent fuse'); }, get hint() { return L('Nema tiktakanja ni tresenja — ne znaš koliko je ostalo', 'No ticking, no shaking — no idea how long is left'); } },
 ];
 const twistOf = (g) => POOL.find((t) => t.id === g.twist) ?? POOL[0];
@@ -253,7 +253,7 @@ export function renderHost(ctx) {
     const first = ctx.player(g.first);
     return `
       <section class="game-intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${bombArt({ heat: 1 })}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
         <p class="muted">${L(`${g.rounds} runde · fitilj je svaki put drugačiji · prvu bombu dobija`, `${g.rounds} rounds · a different fuse every time · first bomb goes to`)} ${first?.avatar ?? ''} <b>${esc(first?.name ?? '?')}</b> 😬</p>
@@ -267,13 +267,14 @@ export function renderHost(ctx) {
     const [topId, topCount] = Object.entries(g.passes).sort((a, b) => b[1] - a[1])[0] ?? [];
     const top = ctx.player(topId);
     const ranked = [...state.players].sort((a, b) => b.score - a.score);
-    const names = victims.map((v) => `${v.p?.avatar ?? ''} ${esc(v.p?.name ?? '?')}`).join(L(' i ', ' and '));
+    // Žrtve: čađava lica (avatar pocrni i dimi se).
+    const names = victims.map((v) => `<span class="boom-victim">${sootFace(v.p?.avatar ?? '❔')} ${esc(v.p?.name ?? '?')}</span>`).join(`<small>${L(' i ', ' and ')}</small>`);
     return `
       <section class="bomb-boom">
         <div class="flash"></div>
         ${roundLabel}
-        <div class="boom-emoji">💥</div>
-        <h1>${L('BUM!', 'BOOM!')} ${names}</h1>
+        <div class="boom-emoji">${boomArt(L('BUM!', 'BOOM!'))}</div>
+        <h1 class="boom-names">${names}</h1>
         ${victims.some((v) => v.why === 'overload') ? `<p class="rules">${L('🎈 Prenapumpao/la je bombu! 😂', '🎈 Overpumped the bomb! 😂')}</p>` : ''}
         <p class="rules">${victims.length > 1 ? L('svako', 'each') : esc(victims[0]?.p?.name ?? '?')} <span class="pts minus">−2</span> · ${L('svi ostali', 'everyone else')} <span class="pts plus">+${victims.length}</span></p>
         ${top ? `<p class="muted">${L('Najbrže ruke', 'Fastest hands')}: ${top.avatar} ${esc(top.name)} (${L(`${topCount}× bacio/la`, `${topCount}× thrown`)})</p>` : ''}
@@ -284,34 +285,51 @@ export function renderHost(ctx) {
   }
 
   const live = liveBombs(g);
-  const chips = (g.ring ?? g.ids).map((id, i, list) => {
+  // Igrači stoje u jednom redu (jednake kolone), pa se zna gde je ko — bomba može da PRELETI od jednog do drugog.
+  const order = g.ring ?? g.ids;
+  const at = (id) => `${(((order.indexOf(id) + 0.5) / order.length) * 100).toFixed(2)}%`;
+  const chips = order.map((id) => {
     const p = ctx.player(id);
-    const has = live.some((b) => b.holder === id);
+    const mine = live.find((b) => b.holder === id);
     const boomed = g.booms.some((b) => b.id === id);
     return `
-      <li class="player-chip ${has ? 'has-bomb' : ''} ${p?.connected ? '' : 'away'}">
+      <li class="player-chip ${mine ? 'has-bomb' : ''} ${boomed ? 'sooty' : ''} ${p?.connected ? '' : 'away'}">
         <span class="avatar">${p?.avatar ?? '❔'}</span>
         <span class="name">${esc(p?.name ?? '?')}</span>
-        ${has ? '<span class="bomb-mini">💣</span>' : boomed ? '<span>💥</span>' : ''}
-      </li>${g.ring && i < list.length - 1 ? '<li class="ring-arrow">➜</li>' : ''}`;
+        ${mine ? `<span class="bomb-mini" data-key="m${mine.k}:${mine.seq}">${bombArt({ heat: mine.heat })}</span>` : boomed ? '<span class="chip-soot" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}
+      </li>`;
   }).join('');
-  const holderLine = live.map((b) => {
-    const holder = ctx.player(b.holder);
-    return `<h1 class="bomb-holder" data-key="${b.k}:${b.seq}">${live.length > 1 ? '💣 ' : ''}${L('Kod', 'Holding')}: ${holder?.avatar ?? ''} ${esc(holder?.name ?? '?')}</h1>`;
+  // Let bombe: od onoga ko je bacio do onoga ko je uhvatio (nov element za svako bacanje → animacija krene jednom).
+  // Na početku runde (ili kad bomba „skoči“ jer je neko otišao) pada odozgo.
+  const flights = live.filter((b) => order.includes(b.holder)).map((b) => {
+    const thrown = b.from && order.includes(b.from);
+    const hop = thrown ? Math.abs(order.indexOf(b.holder) - order.indexOf(b.from)) : 0;
+    return `<div class="bomb-fly ${thrown ? '' : 'drop'}" data-key="f${g.round}:${b.k}:${b.seq}" style="--fx:${at(thrown ? b.from : b.holder)}; --tx:${at(b.holder)}; --hop:${hop}"><i><b>${bombArt({ heat: b.heat })}</b></i></div>`;
   }).join('');
   const giver = live.length === 1 ? ctx.player(live[0].from) : null;
   // Prva bomba je pukla, druga još gori („Dve bombe“).
   const last = g.booms[g.booms.length - 1];
-  const splash = last ? `<div class="statue-splash bomb-splash" data-seq="b${g.booms.length}"><span class="drops">💥</span><b>${ctx.player(last.id)?.avatar ?? ''} ${esc(ctx.player(last.id)?.name ?? '?')}</b><span>−2 · ${L('druga bomba još gori!', 'the other bomb is still lit!')}</span></div>` : '';
+  const splash = last ? `<div class="statue-splash bomb-splash" data-seq="b${g.booms.length}"><span class="drops">${boomArt(L('BUM!', 'BOOM!'))}</span><b>${sootFace(ctx.player(last.id)?.avatar ?? '')} ${esc(ctx.player(last.id)?.name ?? '?')}</b><span>−2 · ${L('druga bomba još gori!', 'the other bomb is still lit!')}</span></div>` : '';
+  // Velika bomba: lice i fitilj prate „vrućinu“; pri svakom bacanju poskoči (nov element po bacanju). Ispod nje piše kod koga je.
+  const big = live.map((b) => {
+    const holder = ctx.player(b.holder);
+    return `
+      <div class="bm-col">
+        <div class="bm-toss h${b.heat}" data-key="t${g.round}:${b.k}:${b.seq}" aria-hidden="true"><div class="bm-wob"><div class="bm-sq">${bombArt({ heat: b.heat })}</div></div></div>
+        <h1 class="bomb-holder" data-key="${b.k}:${b.seq}">${L('Kod', 'Holding')}: ${holder?.avatar ?? ''} ${esc(holder?.name ?? '?')}</h1>
+      </div>`;
+  }).join('');
 
   return `
     <section class="bomb-live heat-${g.heat} ${live.length > 1 ? 'two-bombs' : ''}">
       ${roundLabel}
       ${twistBadge(twistOf(g), true)}
-      <div class="bomb-big" aria-hidden="true">${live.length > 1 ? '💣💣' : '💣'}</div>
-      ${holderLine}
+      <div class="bomb-big bm-row">${big}</div>
       <p class="muted">${giver ? `← ${L('dobio/la od', 'got it from')} ${giver.avatar} ${esc(giver.name)}` : L('Bacaj, bacaj!', 'Throw it, throw it!')}</p>
-      <ul class="player-row ${g.ring ? 'bomb-ring' : ''}">${chips}</ul>
+      <div class="bomb-table" style="--cols:${order.length}">
+        <ul class="player-row bomb-chips ${g.ring ? 'bomb-ring' : ''}">${chips}</ul>
+        ${flights}
+      </div>
       ${splash}
     </section>`;
 }
@@ -321,7 +339,8 @@ export function renderHost(ctx) {
 // ---------------------------------------------------------------------------
 
 // Zadatak: `level` 'easy' (kratak fitilj), 'normal' ili 'hard' (teški zadaci).
-const TASKS = ['wire', 'wire', 'math', 'taps', 'pump', 'pump', 'odd', 'code', 'arrow', 'cool', 'order', 'count', 'spell', 'max', 'stroop'];
+// Izbačeni (preteški / dosadni na pravom telefonu): hlađenje (cool), redom (order), sriči (spell), boja reči (stroop).
+const TASKS = ['wire', 'wire', 'math', 'taps', 'taps', 'pump', 'pump', 'odd', 'code', 'arrow', 'count', 'max'];
 const EASY = ['taps', 'arrow', 'wire', 'odd', 'max', 'math'];
 function makeTask(level = 'normal') {
   const hard = level === 'hard';
@@ -410,7 +429,7 @@ export function renderPlayer(pc) {
     const mine = g.first === id;
     return `
       <section class="tap-zone intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${bombArt({ heat: mine ? 2 : 0 })}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
         <p class="${mine ? 'error' : 'muted'}">${mine ? L('Prva bomba je TVOJA. Spremi se! 😬', 'The first bomb is YOURS. Get ready! 😬') : L('Drži telefon u ruci!', 'Keep your phone in hand!')}</p>
@@ -422,7 +441,7 @@ export function renderPlayer(pc) {
     const gain = g.booms.filter((b) => b.id !== id).length;
     return `
       <section class="tap-zone result ${me ? 'boom-me' : ''}">
-        <div class="huge">${me ? '💥' : '😅'}</div>
+        <div class="huge">${me ? boomArt(L('BUM!', 'BOOM!')) : '😅'}</div>
         <h2>${me ? (me.why === 'overload' ? L('BUM! Prenapumpao/la si! 🎈', 'BOOM! You overpumped it! 🎈') : L('BUM! Kod tebe je puklo.', 'BOOM! It blew up on you.')) : L('Preživeo/la si!', 'You survived!')}</h2>
         <p class="pts-big">${me ? `${gain ? `+${gain} ` : ''}−2` : `+${gain}`}</p>
       </section>`;
@@ -440,7 +459,7 @@ export function renderPlayer(pc) {
         <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
         ${twistBadge(tw)}
         <p class="muted">${live.length > 1 ? L('Bombe su kod', 'The bombs are with') : L('Bomba je kod', 'The bomb is with')}</p>
-        <div class="huge">${watched.map((p) => p?.avatar ?? '❔').join(' ')}</div>
+        <div class="huge watch-bombs">${live.map((b, i) => `<span class="wb">${watched[i]?.avatar ?? '❔'}<i class="wb-bomb h${b.heat}">${bombArt({ heat: b.heat })}</i></span>`).join(' ')}</div>
         <h2>${watched.map((p) => esc(p?.name ?? '?')).join(L(' i ', ' & '))}</h2>
         <p class="muted">${gave ? L('Rešio/la si je se! 😎', 'Got rid of it! 😎') : L('Samo da ne dođe kod tebe…', 'Just pray it doesn’t come to you…')}</p>
         ${reactBar(L('Zezaj onoga sa bombom:', 'Tease the bomb holder:'))}
@@ -466,11 +485,13 @@ export function renderPlayer(pc) {
   let view = 'task'; // za animaciju: koji deo zadatka se vidi
   if (local.thrown) {
     view = 'thrown';
-    body = local.task?.level > PUMP_MAX ? `<div class="huge">💥</div><h2>${L('Prenapumpano!', 'Overpumped!')}</h2>` : `<div class="huge fly">✈️</div><h2>${L('Leti…', 'Flying…')}</h2>`;
+    body = local.task?.level > PUMP_MAX ? `<div class="huge">${boomArt(L('BUM!', 'BOOM!'))}</div><h2>${L('Prenapumpano!', 'Overpumped!')}</h2>`
+      : `<div class="huge fly bomb-away"><i>${bombArt({ heat: bomb.heat })}</i></div><h2>${L('Leti…', 'Flying…')}</h2>`;
   } else if (local.solved) {
     view = 'solved';
     const { targets, blocked } = throwTargets(g, players, id);
     body = `
+      ${local.task ? snapArt(L('KLIK!', 'CLICK!')) : ''}
       <h2>${g.twist === 'ring' ? L('Dodaj sledećem!', 'Pass it on!') : L('Kome je baciš?', 'Who gets it?')}</h2>
       <div class="throw-grid ${targets.length === 1 ? 'one' : ''}">
         ${targets.map((p) => `
@@ -483,18 +504,18 @@ export function renderPlayer(pc) {
     view = 'lock';
     body = `<div class="huge lock">🔒</div><h2>${L('Pogrešno!', 'Wrong!')}</h2><p>${L('Sekund kazne…', 'Penalty second…')}</p>`;
   } else {
-    body = renderTask(local.task);
+    body = renderTask(local.task, bomb.heat, local);
   }
 
   return `
     <section class="tap-zone bomb-holder-phone heat-${bomb.heat}">
-      <div class="bomb-banner">💣 ${L('BOMBA JE KOD TEBE!', 'YOU’VE GOT THE BOMB!')}</div>
+      <div class="bomb-banner"><i class="bb-bomb">${bombArt({ heat: bomb.heat })}</i> ${L('BOMBA JE KOD TEBE!', 'YOU’VE GOT THE BOMB!')}</div>
       ${g.twist !== 'classic' ? `<div class="bomb-tw">${tw.emoji} ${tw.name}</div>` : ''}
       <div class="bomb-task view-${view}" style="--since:${since(local, 'bomb-task', `${key}:${view}:${view === 'task' ? local.task?.type : ''}`)}">${body}</div>
     </section>`;
 }
 
-function renderTask(task) {
+function renderTask(task, heat = 0, local = {}) {
   if (task.type === 'wire') {
     return `
       <h2>${L('Preseci', 'Cut the')} <span class="ink ink-${task.ink}">${task.word}</span> ${L('žicu', 'wire')}</h2>
@@ -586,7 +607,7 @@ function renderTask(task) {
   }
   return `
     <h2>${L(`Tapni bombu ${task.need}×`, `Tap the bomb ${task.need}×`)}</h2>
-    <button class="tap-bomb" data-bomb="tap">💣<span>${task.count}/${task.need}</span></button>`;
+    <button class="tap-bomb" data-bomb="tap"><i class="tb-art" style="--fx0:${since(local, 'bomb-tap', task.count)}">${bombArt({ heat })}</i><span>${task.count}/${task.need}</span></button>`;
 }
 
 export function playerTap(pc, event) {

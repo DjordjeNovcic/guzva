@@ -93,3 +93,317 @@ body.player .closest-hint { font-size: 15px; }
 .closest-reveal .timeline.ranges .span .avatar { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); font-size: 26px; line-height: 1; margin-right: 2px; }
 .closest-range input { min-width: 0; flex: 1; }
 .closest-range span { align-self: center; font-weight: 900; font-size: 22px; }
+
+/* =====================================================================================
+   ANIMACIJE (b2) — crteži su u js/art/*.js, zajednički efekti (pečat, čestice…) u css/games-b1.css
+   ===================================================================================== */
+
+/* ---------- 🤥 Lažov: lažljivko kome raste nos, karte se dele, pečati „LAŽ“ / „ISTINA“ ---------- */
+.liar-slot { display: grid; justify-items: center; height: clamp(86px, calc(15 * var(--dvh1, 1dvh)), 128px); margin-top: 4px; }
+.liar-pin { height: 100%; transform-origin: 30% 100%; animation: liar-sneeze .55s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes liar-sneeze { 0% { transform: scale(1.12, .86) rotate(-5deg); } 45% { transform: scale(.94, 1.08) rotate(3deg); } }
+.liar-art { display: block; height: 100%; width: auto; overflow: visible; filter: drop-shadow(5px 5px 0 #111118); }
+.liar-art .li-head { fill: #ffd3a3; stroke: #111118; stroke-width: 7; }
+.liar-art .li-shade { fill: rgba(17, 17, 24, .16); }
+.liar-art .li-cheek { fill: #ff9a8a; }
+.liar-art .li-hat { fill: #ffe600; stroke: #111118; stroke-width: 7; stroke-linejoin: round; }
+.liar-art .li-band { fill: #ff2d2d; stroke: #111118; stroke-width: 6; stroke-linejoin: round; }
+.liar-art .li-pom { fill: #ff2d2d; stroke: #111118; stroke-width: 6; }
+.liar-art .li-white { fill: #fff; stroke: #111118; stroke-width: 5; }
+.liar-art .li-pupils { fill: #111118; animation: spy-look 2.6s ease-in-out infinite; }
+.liar-art .li-brow, .liar-art .li-mouth { fill: none; stroke: #111118; stroke-width: 6; stroke-linecap: round; }
+.liar-art .li-nose { transform-origin: 134px 124px; animation: liar-nose .7s cubic-bezier(.2, 1.8, .4, 1) .12s backwards; }
+@keyframes liar-nose { from { transform: scaleX(var(--from, 1)); } }
+.liar-art .li-nose-out { fill: none; stroke: #111118; stroke-width: 30; stroke-linecap: round; }
+.liar-art .li-nose-in { fill: none; stroke: #ffb37a; stroke-width: 17; stroke-linecap: round; }
+.liar-art .li-twig { fill: #19d38a; stroke: #111118; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.liar-art .li-bird-b { fill: #00c2ff; stroke: #111118; stroke-width: 5; stroke-linejoin: round; }
+.liar-art .li-bird { transform-box: fill-box; transform-origin: 50% 100%; animation: liar-bird .5s ease-in-out infinite alternate; }
+@keyframes liar-bird { to { transform: translateY(-5px) rotate(-8deg); } }
+/* glasanje: odgovori se dele kao karte iz špila */
+.liar-options li { position: relative; transform: rotate(var(--tilt, 0deg)); }
+.host .liar-options.deal li { animation: liar-deal .5s cubic-bezier(.25, 1.1, .4, 1) backwards; animation-delay: calc(150ms + var(--n, 0) * 120ms); }
+.host .liar-options.deal li:nth-child(even) { animation-name: liar-deal-r; }
+@keyframes liar-deal { 0% { opacity: 0; transform: translate(50%, -340px) rotate(-38deg) scale(.5); } 70% { opacity: 1; transform: translate(0, 6px) rotate(calc(var(--tilt, 0deg) + 3deg)) scale(1.04); } }
+@keyframes liar-deal-r { 0% { opacity: 0; transform: translate(-50%, -340px) rotate(38deg) scale(.5); } 70% { opacity: 1; transform: translate(0, 6px) rotate(calc(var(--tilt, 0deg) - 3deg)) scale(1.04); } }
+.liar-options.deal li::before { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; margin-right: 8px; background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 50%; content: counter(a); font-size: .8em; }
+/* otkrivanje: žetoni glasova slete, pa pečati jedan po jedan (--k = redni broj pečata) */
+.liar-reveal .liar-options li { --at: calc(var(--at0, 900ms) + var(--k, 0) * var(--step, 600ms)); overflow: visible; }
+.host .liar-reveal .answer-list.reveal li { animation: fade-in .3s backwards; }
+.host .liar-reveal .answer-list.reveal li.truth, .liar-reveal .liar-options.reveal li.truth { animation: liar-truth-on .6s cubic-bezier(.2, 1.6, .4, 1) var(--at) backwards; z-index: 2; }
+@keyframes liar-truth-on { 0% { background: #fff; transform: rotate(var(--tilt, 0deg)); } 40% { background: #19d38a; transform: rotate(0) scale(1.09); } }
+.host .liar-reveal .answer-list.reveal li.lie { animation: liar-lie-on .45s ease-out var(--at) both; }
+@keyframes liar-lie-on { 0% { background: #fff; } 30% { transform: rotate(var(--tilt, 0deg)) translateY(5px) scale(.97); } 100% { background: #ffe1e1; } }
+.liar-mark { font-style: normal; display: inline-block; animation: pop .3s cubic-bezier(.2, 1.6, .4, 1) var(--at, 0ms) backwards; }
+.liar-author { display: inline-block; transform-origin: 0 50%; animation: liar-author .45s cubic-bezier(.2, 1.7, .4, 1) calc(var(--at, 0ms) + 120ms) backwards; }
+@keyframes liar-author { from { opacity: 0; transform: scale(0) rotate(-12deg); } }
+.liar-vlabel { animation: fade-in .3s var(--at, 0ms) backwards; }
+.liar-chip { display: inline-grid; place-items: center; width: 1.9em; height: 1.9em; margin-left: 2px; font-size: 17px; background: #fff; border: 3px solid #111118; border-radius: 50%; box-shadow: 2px 3px 0 #111118; animation: liar-chip .5s cubic-bezier(.3, 1.2, .5, 1) calc(300ms + var(--j, 0) * 110ms) backwards; }
+@keyframes liar-chip { 0% { opacity: 0; transform: translate(-60px, -260px) rotate(-200deg) scale(2); } 60% { opacity: 1; transform: translateY(4px) scale(1.15, .85); } 80% { transform: translateY(-5px); } }
+.liar-options .bx-stamp { position: absolute; right: 8px; top: -16px; z-index: 3; font-size: 25px; --d: var(--at, 0ms); }
+.liar-seal { position: absolute; right: -6px; top: -26px; z-index: 3; display: inline-flex; align-items: center; pointer-events: none; }
+.liar-seal .bx-stamp { position: static; font-size: 27px; --tilt: -6deg; margin-left: -10px; }
+.liar-seal .bx-sparks { font-size: 30px; --d: calc(var(--at, 0ms) + 150ms); }
+.seal-art { height: 70px; width: auto; overflow: visible; filter: drop-shadow(3px 3px 0 #111118); animation: seal-in .6s cubic-bezier(.2, 1.6, .4, 1) var(--at, 0ms) backwards, seal-swing 1.4s ease-in-out calc(var(--at, 0ms) + 600ms) infinite alternate; transform-origin: 50% 30%; }
+@keyframes seal-in { from { opacity: 0; transform: scale(3) rotate(-120deg); } }
+@keyframes seal-swing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.seal-art .se-edge { fill: #ffd000; stroke: #111118; stroke-width: 6; stroke-linejoin: round; }
+.seal-art .se-face { fill: #ffe600; stroke: #111118; stroke-width: 5; }
+.seal-art .se-tick { fill: none; stroke: #111118; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.seal-art .se-ribbon { fill: #ff2d2d; stroke: #111118; stroke-width: 6; stroke-linejoin: round; }
+.seal-art .se-shine { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+.host .liar-reveal .scoreboard .score-chip { animation-delay: calc(var(--late, 0ms) + var(--n, 0) * 60ms); }
+.liar-reveal .scoreboard { margin-top: 14px; }
+/* TELEFON */
+.liar-mini { display: inline-block; height: 120px; }
+.player .talk-phone .choice-list .choice { animation: liar-card-in .35s cubic-bezier(.2, 1.4, .4, 1) backwards; animation-delay: calc(var(--ft, 0ms) + 120ms + var(--c, 0) * 60ms); }
+.player .talk-phone .choice-list .choice:nth-child(2) { --c: 1; } .player .talk-phone .choice-list .choice:nth-child(3) { --c: 2; } .player .talk-phone .choice-list .choice:nth-child(4) { --c: 3; }
+.player .talk-phone .choice-list .choice:nth-child(5) { --c: 4; } .player .talk-phone .choice-list .choice:nth-child(6) { --c: 5; } .player .talk-phone .choice-list .choice:nth-child(n+7) { --c: 6; }
+@keyframes liar-card-in { from { opacity: 0; transform: translate(40px, -30px) rotate(8deg) scale(.8); } }
+.liar-seal.phone { position: relative; right: auto; top: auto; display: inline-flex; margin: 4px 0; --at: calc(var(--late, 0ms) + var(--since, 0ms) + 350ms); }
+.liar-result .b2-late { display: grid; justify-items: center; }
+@media (prefers-reduced-motion: reduce) {
+  .liar-art .li-pupils, .liar-art .li-bird, .seal-art { animation: none; }
+  .host .liar-options.deal li, .liar-chip, .liar-pin, .liar-art .li-nose { animation-duration: .01s; }
+}
+.liar-options li { transform: rotate(calc(var(--tilt, 0deg) * .4)); }
+.liar-reveal .liar-options.reveal li, .liar-options.deal li { background: #fff; border: 4px solid #111118; }
+.liar-options.reveal li.lie { opacity: 1; }
+.liar-options .bx-stamp { font-size: 30px; top: -18px; }
+.liar-seal .bx-stamp { font-size: 30px; }
+.liar-reveal .answer-list .answer-meta { font-size: 17px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 36px; }
+.liar-reveal .liar-options.reveal li.truth { background: #19d38a; }
+.liar-slot { height: clamp(104px, calc(19 * var(--dvh1, 1dvh)), 150px); }
+
+/* ---------- 🐑 Crna ovca: stado nacrtanih ovaca ---------- */
+.sheep-art { display: block; height: 1em; width: auto; overflow: visible; }
+.sheep-art .sh-wool { fill: #fff; stroke: #111118; stroke-width: 7; stroke-linejoin: round; }
+.sheep-art .sh-shade { fill: rgba(17, 17, 24, .14); }
+.sheep-art .sh-curl { fill: none; stroke: rgba(17, 17, 24, .28); stroke-width: 5; stroke-linecap: round; }
+.sheep-art .sh-tail { fill: #fff; stroke: #111118; stroke-width: 6; stroke-linejoin: round; }
+.sheep-art .sh-legs { fill: none; stroke: #111118; stroke-width: 11; stroke-linecap: round; }
+.sheep-art .sh-face, .sheep-art .sh-ear { fill: #4a4a5e; stroke: #111118; stroke-width: 6; stroke-linejoin: round; }
+.sheep-art .sh-tuft { fill: #fff; stroke: #111118; stroke-width: 5; stroke-linejoin: round; }
+.sheep-art .sh-white { fill: #fff; }
+.sheep-art .sh-pupil { fill: #111118; }
+.sheep-art .sh-nose { fill: #ff9ab0; stroke: #111118; stroke-width: 3; stroke-linejoin: round; }
+.sheep-art .sh-mouth { fill: none; stroke: #111118; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; display: none; }
+.sheep-art .m-happy { fill: #ff6b8e; }
+.sheep-art .sh-smile-eyes { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; display: none; }
+.sheep-art:not(.happy):not(.sad) .m-calm, .sheep-art.happy .m-happy, .sheep-art.sad .m-sad { display: block; }
+.sheep-art.happy .sh-eyes { display: none; } .sheep-art.happy .sh-smile-eyes { display: block; }
+.sheep-art.sad .sh-pupil { transform: translateY(3px); }
+.sheep-art .sh-head { transform-box: fill-box; transform-origin: 70% 30%; }
+.sheep-art .sh-eyes { transform-box: fill-box; transform-origin: center; animation: b-blink 3.8s infinite; }
+.sheep-art.black .sh-wool, .sheep-art.black .sh-tail, .sheep-art.black .sh-tuft { fill: #23232c; stroke: #fff; stroke-width: 5; }
+.sheep-art.black .sh-curl { stroke: rgba(255, 255, 255, .3); }
+.sheep-art.black .sh-face, .sheep-art.black .sh-ear { fill: #6a6a82; }
+.sheep-art.black .sh-legs { stroke: #23232c; }
+/* pisanje: svaki igrač je ovca na livadi — pase dok ne odgovori, pa poskoči */
+.flock { display: flex; justify-content: center; align-items: flex-end; gap: clamp(8px, calc(1.6 * var(--vw1, 1vw)), 22px); margin-top: 14px; padding: 6px 26px 4px; border-bottom: 8px solid #19d38a; border-radius: 0 0 14px 14px; font-size: clamp(64px, calc(8 * var(--vw1, 1vw)), 100px); line-height: 1; }
+.flock.many { font-size: clamp(50px, calc(6 * var(--vw1, 1vw)), 78px); }
+.flock-slot { display: grid; justify-items: center; animation: flock-run .7s cubic-bezier(.25, 1, .4, 1) backwards; animation-delay: calc(150ms + var(--i, 0) * 90ms); }
+@keyframes flock-run { 0% { opacity: 0; transform: translateX(calc(110 * var(--vw1, 1vw))); } 1% { opacity: 1; } 30% { transform: translateX(calc(72 * var(--vw1, 1vw))) translateY(-18px); } 50% { transform: translateX(calc(46 * var(--vw1, 1vw))); } 70% { transform: translateX(calc(20 * var(--vw1, 1vw))) translateY(-14px); } 100% { transform: none; } }
+.flock-slot small { font-size: 16px; font-weight: 800; color: #fff; margin: 2px 0 4px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flock-sheep { position: relative; display: block; transform-origin: 50% 100%; }
+.flock-sheep .sheep-art { filter: drop-shadow(4px 4px 0 #11111855); }
+.flock-tag { position: absolute; right: -6%; top: -16%; font-size: .36em; display: grid; place-items: center; width: 1.5em; height: 1.5em; background: #fff; border: .09em solid #111118; border-radius: 50%; box-shadow: .06em .08em 0 #111118; }
+.flock-mark { position: absolute; left: -4%; top: -12%; font-size: .26em; font-style: normal; }
+.flock-sheep.wait .sh-head { animation: sheep-graze 1.6s ease-in-out infinite; }
+.flock-slot:nth-child(2n) .flock-sheep.wait .sh-head { animation-delay: -.7s; }
+@keyframes sheep-graze { 0%, 100% { transform: none; } 40%, 70% { transform: rotate(-16deg) translateY(8px); } 55% { transform: rotate(-12deg) translateY(6px); } }
+.flock-sheep.in { animation: sheep-hop .7s cubic-bezier(.3, 0, .4, 1), sheep-bob 1.2s ease-in-out .7s infinite; }
+.flock-sheep.half { animation: sheep-hop .5s cubic-bezier(.3, 0, .4, 1); }
+.flock-sheep.in .flock-tag { background: #b9ffd9; }
+@keyframes sheep-hop { 0% { transform: scale(1.15, .8); } 30% { transform: translateY(-58%) scale(.9, 1.12) rotate(-10deg); } 60% { transform: translateY(0) scale(1.12, .84); } 80% { transform: translateY(-12%); } }
+@keyframes sheep-bob { 50% { transform: translateY(-5%) rotate(2deg); } }
+/* otkrivanje: stado dotrči u svaki red; najveće stado skakuće, crna ovca stoji sama pod reflektorom */
+.sheep-reveal .group { padding: 7px 22px; }
+.sheep-reveal .herd { display: flex; align-items: flex-end; gap: 4px; font-size: 52px; line-height: 1; min-height: 1em; }
+.sheep-reveal.tight .herd { font-size: 40px; }
+.sheep-reveal.tight .group { padding: 4px 20px; font-size: 22px; }
+.sheep-reveal.tight .groups { gap: 7px; }
+.herd-sheep { position: relative; display: inline-block; transform-origin: 50% 100%; animation: herd-in .6s cubic-bezier(.25, 1, .4, 1) backwards; animation-delay: calc(480ms + (var(--n, 1) - var(--i, 0) - 1) * 380ms + var(--j, 0) * 110ms); }
+@keyframes herd-in { 0% { opacity: 0; transform: translateX(420px); } 5% { opacity: 1; } 35% { transform: translateX(240px) translateY(-34%) rotate(-8deg); } 60% { transform: translateX(90px) translateY(0); } 80% { transform: translateX(20px) translateY(-20%); } 100% { transform: none; } }
+.herd-sheep b { position: absolute; right: -8%; top: -14%; font-size: .4em; display: grid; place-items: center; width: 1.45em; height: 1.45em; background: #fff; border: .09em solid #111118; border-radius: 50%; font-weight: 400; }
+.herd-sheep.win .sheep-art { animation: sheep-bob .6s ease-in-out calc(900ms + var(--n, 1) * 380ms + var(--j, 0) * 120ms) infinite; transform-origin: 50% 100%; }
+.host .sheep-reveal .group .group-who.herd, .sheep-reveal .group .group-who.herd { animation: none; }
+.herd-sheep.lone { margin: 0 34px 0 10px; }
+.herd-sheep.lone .bx-spot { font-size: .5em; --d: calc(var(--late, 0ms) - 300ms); z-index: 0; }
+.herd-sheep.lone .sheep-art { position: relative; animation: sheep-shiver .18s linear calc(var(--late, 0ms)) 8; }
+@keyframes sheep-shiver { 25% { transform: translateX(-3px) rotate(-2deg); } 75% { transform: translateX(3px) rotate(2deg); } }
+.herd-sheep.lone .bx-burst { position: absolute; left: 62%; bottom: 70%; font-size: .36em; z-index: 4; --d: var(--late, 0ms); transform-origin: 0 100%; }
+.sheep-reveal .group.sheep { overflow: visible; }
+.sheep-title .sheep-ico { display: inline-block; font-size: 1.3em; vertical-align: -.22em; }
+/* TELEFON */
+.huge.sheep-big { position: relative; display: grid; place-items: center; font-size: 150px; }
+.player .tap-zone .huge.sheep-big { font-size: 150px; }
+.sheep-big.hop .sheep-art { transform-origin: 50% 100%; animation: sheep-bob .9s ease-in-out infinite; }
+.sheep-big .bx-burst { position: absolute; left: 58%; bottom: 62%; font-size: 30px; --d: calc(var(--late, 0ms) + var(--since, 0ms) + 250ms); }
+.sheep-big .bx-sparks { font-size: 40px; --d: calc(var(--late, 0ms) + var(--since, 0ms) + 200ms); }
+@media (prefers-reduced-motion: reduce) {
+  .flock-sheep.wait .sh-head, .flock-sheep.in, .herd-sheep.win .sheep-art, .sheep-big.hop .sheep-art, .sheep-art .sh-eyes, .herd-sheep.lone .sheep-art { animation: none; }
+  .flock-slot, .herd-sheep { animation-duration: .01s; }
+}
+.flock { font-size: clamp(80px, calc(10.5 * var(--vw1, 1vw)), 136px); }
+.flock.many { font-size: clamp(56px, calc(7 * var(--vw1, 1vw)), 92px); }
+.sheep-reveal:not(.tight) .herd { font-size: 76px; margin: -32px 0 -4px; }
+.sheep-reveal:not(.tight) .groups { gap: 26px; margin-top: 30px; }
+.sheep-reveal.roomy .herd { font-size: 96px; margin: -44px 0 -4px; }
+.sheep-reveal.roomy .groups { gap: 40px; margin-top: 44px; }
+.sheep-reveal.roomy .group { font-size: 32px; padding: 12px 24px; }
+.sheep-reveal .group.sheep { background: #3d3d55; }
+.sheep-reveal .group { overflow: visible; }
+.herd-sheep > b { position: absolute; right: -8%; top: -14%; font-size: .4em; display: grid; place-items: center; width: 1.45em; height: 1.45em; background: #fff; border: .09em solid #111118; border-radius: 50%; font-weight: 400; }
+.herd-sheep.lone .bx-burst b { position: relative; right: auto; top: auto; width: auto; height: auto; background: none; border: 0; border-radius: 0; font-size: 1em; font-weight: 900; display: inline; }
+.herd-sheep.lone .bx-burst { left: auto; right: 78%; bottom: 62%; font-size: .34em; transform-origin: 100% 100%; }
+
+/* ---------- 👀 Ko bi pre?: stubovi rastu, igrač se vozi na vrhu, kruna padne na pobednika ---------- */
+.who-box { margin: 10px 0 0; }
+.who-box .bx-box { font-size: clamp(90px, calc(10 * var(--vw1, 1vw)), 130px); }
+.bars.vbars { --maxh: clamp(110px, calc(27 * var(--dvh1, 1dvh)), 230px); flex-direction: row; align-items: flex-end; justify-content: center; gap: clamp(14px, calc(3 * var(--vw1, 1vw)), 44px); width: 100%; margin: clamp(70px, calc(13 * var(--dvh1, 1dvh)), 110px) 0 6px; }
+.bars.vbars.many { gap: clamp(8px, calc(1.4 * var(--vw1, 1vw)), 20px); }
+.vcol { --bh: max(14px, calc(var(--h, 0) * var(--maxh) / 100)); --at: calc(250ms + (var(--n, 1) - var(--i, 0) - 1) * 380ms); position: relative; display: grid; justify-items: center; width: clamp(84px, calc(9 * var(--vw1, 1vw)), 128px); }
+.vbars.many .vcol { width: clamp(70px, calc(7.4 * var(--vw1, 1vw)), 104px); }
+.vcol-top { position: relative; z-index: 2; display: grid; place-items: center; font-size: clamp(46px, calc(5.2 * var(--vw1, 1vw)), 70px); line-height: 1; margin-bottom: -6px; animation: vcol-ride .7s cubic-bezier(.3, 1.25, .5, 1) var(--at) backwards; }
+.vcol-top .avatar { display: inline-block; filter: drop-shadow(.06em .06em 0 #111118); }
+@keyframes vcol-ride { 0% { opacity: 0; transform: translateY(var(--bh)); } 12% { opacity: 1; } }
+.vbar { position: relative; z-index: 1; display: grid; align-items: start; justify-items: center; width: 100%; height: var(--bh); background: #fff; border: 5px solid #111118; border-radius: 16px 16px 4px 4px; box-shadow: 6px 0 0 #111118; transform-origin: 50% 100%; animation: vcol-grow .7s cubic-bezier(.3, 1.25, .5, 1) var(--at) backwards; overflow: hidden; }
+.vbar::before { content: ""; position: absolute; left: 10%; top: 8px; bottom: 8px; width: 12%; border-radius: 8px; background: rgba(255, 255, 255, .55); }
+.vcol:nth-child(4n+1) .vbar { background: #00c2ff; } .vcol:nth-child(4n+2) .vbar { background: #ff8a00; } .vcol:nth-child(4n+3) .vbar { background: #b44dff; } .vcol:nth-child(4n) .vbar { background: #19d38a; }
+.vcol.win .vbar { background: #ffe600; }
+@keyframes vcol-grow { from { transform: scaleY(0); } }
+.vbar b { position: relative; font-size: 30px; font-weight: 900; color: #111118; line-height: 1.3; animation: pop .3s cubic-bezier(.2, 1.6, .4, 1) calc(var(--at) + 500ms) backwards; }
+.vcol .name { margin-top: 6px; max-width: 100%; font-size: 20px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: fade-in .3s var(--at) backwards; }
+.vbars.many .vcol .name { font-size: 16px; }
+.vcol.win .vcol-top .avatar { animation: vcol-cheer .6s ease-in-out calc(var(--late, 0ms) + 500ms) infinite alternate; transform-origin: 50% 100%; }
+@keyframes vcol-cheer { from { transform: rotate(-7deg); } to { transform: rotate(7deg) translateY(-6%); } }
+/* kruna pada na pobednika, reflektor i varnice */
+.who-crown { display: block; width: 1.34em; height: 1em; font-style: normal; line-height: 1; }
+.who-crown .crown-art { display: block; width: 100%; height: auto; overflow: visible; }
+.vcol-top .who-crown { position: absolute; left: 50%; bottom: 82%; font-size: .62em; margin-left: -.67em; z-index: 3; transform-origin: 50% 100%; animation: who-crown-drop .8s cubic-bezier(.3, .7, .4, 1) var(--late, 0ms) backwards, who-crown-tilt 1.2s ease-in-out calc(var(--late, 0ms) + 800ms) infinite alternate; }
+@keyframes who-crown-drop { 0% { opacity: 0; transform: translateY(-420px) rotate(-40deg); } 10% { opacity: 1; } 55% { transform: translateY(0) rotate(6deg) scale(1.2, .7); } 72% { transform: translateY(-32%) rotate(-8deg); } 88% { transform: translateY(0) scale(1.08, .9); } }
+@keyframes who-crown-tilt { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.vcol .bx-spot { font-size: clamp(40px, calc(4.6 * var(--vw1, 1vw)), 60px); bottom: 26px; height: calc(var(--bh) + 3.6em); --d: calc(var(--late, 0ms) - 250ms); z-index: 0; }
+.vcol-top .bx-sparks { font-size: .5em; --d: calc(var(--late, 0ms) + 420ms); }
+.who-crown-ico { display: inline-block; font-size: 1.1em; vertical-align: -.12em; }
+.who-reveal .who-title { margin-top: 2px; }
+.talk-live.who-reveal { animation: quake .4s linear calc(var(--late, 0ms) + 430ms); }
+/* „Naslepo“: pitanje se okrene tek na otkrivanju */
+.host .who-reveal .big-question.who-flip, .who-reveal .big-question.who-flip { animation: who-flip .9s cubic-bezier(.3, 1.3, .5, 1) .1s backwards; }
+@keyframes who-flip { 0% { transform: perspective(900px) rotateX(-180deg) scale(.8); opacity: 0; } 25% { opacity: 1; } 65% { transform: perspective(900px) rotateX(14deg) scale(1.06); } }
+/* TELEFON */
+.huge.who-me { position: relative; display: inline-grid; place-items: center; }
+.who-me .avatar { font-size: 1em; }
+.who-me .who-crown { position: absolute; left: 50%; bottom: 78%; font-size: .6em; margin-left: -.67em; transform-origin: 50% 100%; animation: who-crown-drop .8s cubic-bezier(.3, .7, .4, 1) calc(var(--late, 0ms) + var(--since, 0ms) + 350ms) backwards; }
+.who-me .bx-sparks { font-size: .4em; --d: calc(var(--late, 0ms) + var(--since, 0ms) + 750ms); }
+.player .tap-zone.result .b2-late:has(.who-me) { padding-top: 60px; }
+@media (prefers-reduced-motion: reduce) {
+  .vcol.win .vcol-top .avatar, .talk-live.who-reveal { animation: none; }
+  .vcol-top, .vbar, .vcol-top .who-crown, .who-me .who-crown, .who-reveal .big-question.who-flip { animation-duration: .01s; animation-iteration-count: 1; }
+}
+.bars.vbars { --maxh: clamp(96px, calc(22 * var(--dvh1, 1dvh)), 190px); margin-top: clamp(40px, calc(8 * var(--dvh1, 1dvh)), 66px); }
+.bars.vbars:not(.many) .vcol { width: clamp(96px, calc(10.5 * var(--vw1, 1vw)), 150px); }
+.bars.vbars:not(.many) .vcol-top { font-size: clamp(54px, calc(6.2 * var(--vw1, 1vw)), 82px); }
+.vcol-top .who-crown { font-size: .78em; bottom: 80%; }
+.who-reveal .who-none { margin: 0; }
+.who-reveal .who-title { margin: 0; font-size: 36px; }
+
+/* ---------- 🎯 Najbliži: meta sa strelicama, metar, čiode i zastavica ---------- */
+.target-art { display: block; height: 1em; width: auto; overflow: visible; }
+.target-art .ta-leg { fill: none; stroke: #111118; stroke-width: 10; stroke-linecap: round; }
+.target-art .ta-r1 { fill: #ff2d2d; stroke: #111118; stroke-width: 8; }
+.target-art .ta-r2 { fill: #fff; stroke: #111118; stroke-width: 6; }
+.target-art .ta-r3 { fill: #ff2d2d; stroke: #111118; stroke-width: 6; }
+.target-art .ta-bull { fill: #ffe600; stroke: #111118; stroke-width: 6; }
+.target-art .ta-shade { fill: rgba(17, 17, 24, .16); }
+.target-art .ta-shine { fill: none; stroke: rgba(255, 255, 255, .7); stroke-width: 8; stroke-linecap: round; }
+.target-art .ta-white { fill: #fff; stroke: #111118; stroke-width: 4; }
+.target-art .ta-pupil { fill: #111118; }
+.target-art .ta-eyes { animation: spy-look 2.8s ease-in-out infinite; }
+.target-art .ta-mouth { fill: none; stroke: #111118; stroke-width: 6; stroke-linecap: round; }
+.target-art .ta-shut { fill: none; stroke: #111118; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; display: none; }
+.target-art.ouch .ta-eyes { display: none; } .target-art.ouch .ta-shut { display: block; }
+.dart-art { display: block; width: 1em; height: 1em; overflow: visible; }
+.dart-art .da-tip { fill: none; stroke: #111118; stroke-width: 7; stroke-linecap: round; }
+.dart-art .da-body { fill: #ffe600; stroke: #111118; stroke-width: 6; stroke-linejoin: round; }
+.dart-art .da-wing { fill: #00c2ff; stroke: #111118; stroke-width: 6; stroke-linejoin: round; }
+.dart-art .da-wing.w2 { fill: #0a8fd0; }
+/* pogađanje: svaka poslata procena zabode strelicu u metu */
+.dartboard { position: relative; display: inline-block; font-size: clamp(110px, calc(14 * var(--vw1, 1vw)), 180px); line-height: 1; margin: 6px 0 2px; animation: pop .45s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+.dartboard .target-art { filter: drop-shadow(.04em .04em 0 #111118); }
+.darts { position: absolute; inset: 0; pointer-events: none; }
+.dart { position: absolute; left: var(--x, 50%); top: var(--y, 50%); width: 0; height: 0; font-size: .36em; transform: rotate(var(--r, 0deg)); animation: dart-in .32s cubic-bezier(.4, 0, .8, .6) backwards, dart-wobble .4s ease-out .32s; }
+.dart .dart-art { position: absolute; left: 0; bottom: 0; filter: drop-shadow(.06em .06em 0 #11111855); }
+@keyframes dart-in { 0% { opacity: 0; transform: translate(4.5em, -4.5em) scale(1.6) rotate(var(--r, 0deg)); } 20% { opacity: 1; } }
+@keyframes dart-wobble { 25% { transform: rotate(calc(var(--r, 0deg) + 12deg)); } 55% { transform: rotate(calc(var(--r, 0deg) - 8deg)); } 80% { transform: rotate(calc(var(--r, 0deg) + 4deg)); } }
+.dart:nth-child(3n) .da-wing { fill: #ff2d2d; } .dart:nth-child(3n) .da-wing.w2 { fill: #c81616; }
+.dart:nth-child(3n+1) .da-wing { fill: #19d38a; } .dart:nth-child(3n+1) .da-wing.w2 { fill: #0fa468; }
+/* otkrivanje: metar se razvuče, čiode popadaju, pa zastavica sa tačnim odgovorom */
+.closest-reveal .timeline { height: calc(58px + var(--rows, 1) * 40px); margin: 78px 0 10px; }
+.closest-reveal .timeline .axis { top: auto; bottom: 20px; height: 26px; border: 4px solid #111118; border-radius: 6px; box-shadow: 4px 4px 0 #111118; background: repeating-linear-gradient(90deg, #111118 0 2px, transparent 2px 5%), repeating-linear-gradient(90deg, #111118 0 2px, transparent 2px 1%) 0 100% / 100% 40% no-repeat, #ffe600; transform-origin: 0 50%; animation: tape-out .5s cubic-bezier(.3, 1.2, .5, 1) backwards; }
+@keyframes tape-out { from { transform: scaleX(0); } }
+.closest-reveal .timeline .mark.pin { bottom: calc(48px + var(--row, 0) * 40px); gap: 5px; transform: translateX(-19px); animation: pin-drop .5s cubic-bezier(.4, 0, .7, .5) backwards; animation-delay: calc(450ms + var(--k, 0) * 110ms); z-index: calc(10 - var(--row, 0)); }
+.closest-reveal .timeline .mark.pin.flip { transform: translateX(calc(-100% + 19px)); }
+@keyframes pin-drop { 0% { opacity: 0; translate: 0 -260px; scale: 1 1.2; } 15% { opacity: 1; } 70% { translate: 0 0; scale: 1.15 .8; } 85% { translate: 0 -8px; scale: .96 1.06; } 100% { translate: 0 0; scale: 1 1; } }
+.pin-head { position: relative; display: grid; place-items: center; width: 38px; height: 38px; flex: none; background: #fff; border: 4px solid #111118; border-radius: 50%; box-shadow: 3px 3px 0 #111118; }
+.closest-reveal .timeline .mark.pin .avatar { position: relative; font-size: 22px; }
+.pin-needle { position: absolute; left: 17px; top: 34px; width: 4px; height: calc(18px + var(--row, 0) * 40px); background: #111118; border-radius: 0 0 2px 2px; z-index: -1; }
+.closest-reveal .timeline .mark.pin.flip .pin-needle { left: auto; right: 17px; }
+.closest-reveal .timeline .mark.pin .t { font-size: 15px; border: 2px solid #111118; }
+.closest-reveal .timeline .mark.best .pin-head { background: #ffe600; animation: pin-win .6s cubic-bezier(.2, 1.6, .4, 1) var(--late, 0ms) 2; }
+@keyframes pin-win { 40% { transform: scale(1.5) rotate(-10deg); } }
+.host .closest-reveal .timeline .mark.best .avatar { animation: none; }
+.pin-head .bx-back { font-size: 34px; z-index: -1; animation: pop .4s cubic-bezier(.2, 1.6, .4, 1) var(--late, 0ms) backwards; }
+.pin-head .bx-back polygon { stroke-width: 9; }
+.pin-head .bx-sparks { font-size: 26px; --d: var(--late, 0ms); }
+/* zastavica: koplje je linija, platno se vijori, na njemu piše tačan odgovor */
+.closest-reveal .timeline .target-line.flag { top: -62px; bottom: 20px; width: 6px; margin-left: -3px; background: #111118; border-radius: 3px; z-index: 12; transform-origin: 50% 100%; animation: flag-drop .6s cubic-bezier(.4, 0, .7, .5) var(--flag, 1200ms) backwards; }
+.host .closest-reveal .timeline .target-line.flag { animation: flag-drop .6s cubic-bezier(.4, 0, .7, .5) var(--flag, 1200ms) backwards; }
+@keyframes flag-drop { 0% { opacity: 0; transform: translateY(-420px) rotate(-12deg); } 12% { opacity: 1; } 60% { transform: translateY(0) rotate(6deg) scaleY(.9); } 78% { transform: translateY(-14px) rotate(-4deg); } 90% { transform: rotate(2deg); } }
+.closest-reveal .target-line.flag::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 22px; height: 12px; margin-left: -11px; border-radius: 50%; background: #111118; }
+.flag-art { position: absolute; left: 5px; top: 0; display: grid; place-items: center; min-width: 96px; height: 50px; padding: 0 26px 0 14px; transform-origin: 0 50%; animation: flag-wave .9s ease-in-out infinite alternate; }
+.target-line.flag.left .flag-art { left: auto; right: 5px; transform-origin: 100% 50%; padding: 0 14px 0 26px; }
+.target-line.flag.left .flag-art svg { transform: scaleX(-1); }
+.flag-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.flag-art path { fill: #ff2d2d; stroke: #111118; stroke-width: 5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.flag-art b { position: relative; font-size: 26px; font-weight: 900; color: #fff; white-space: nowrap; text-shadow: 2px 2px 0 #111118; }
+@keyframes flag-wave { from { transform: skewY(-5deg); } to { transform: skewY(5deg) scaleX(.96); } }
+.host .closest-reveal .answer-big, .closest-reveal .answer-big { animation: title-in .5s cubic-bezier(.2, 1.6, .4, 1) calc(var(--flag, 1200ms) + 250ms) backwards; }
+.closest-reveal .timeline .target-line.avg-line { top: 0; }
+/* opseg: duži se razvuku sleva nadesno */
+.closest-reveal .timeline.ranges .span { bottom: calc(50px + var(--row, 0) * 40px); height: 16px; border-width: 3px; transform-origin: 0 50%; animation: span-out .55s cubic-bezier(.3, 1.3, .5, 1) backwards; animation-delay: calc(450ms + var(--k, 0) * 130ms); }
+@keyframes span-out { from { transform: scaleX(0); opacity: 0; } }
+.closest-reveal .timeline.ranges .span.best { animation: span-out .55s cubic-bezier(.3, 1.3, .5, 1) calc(450ms + var(--k, 0) * 130ms) backwards, soft-pop .5s ease-out var(--late, 0ms) 3; }
+/* TELEFON: najbliži — strelica u centar */
+.huge.closest-win { position: relative; display: inline-grid; place-items: center; font-size: 150px; }
+.player .tap-zone .huge.closest-win { font-size: 150px; }
+.closest-win .dart { left: 50%; top: 45%; font-size: .42em; animation: dart-in .32s cubic-bezier(.4, 0, .8, .6) calc(var(--late, 0ms) + var(--since, 0ms) + 300ms) backwards, dart-wobble .4s ease-out calc(var(--late, 0ms) + var(--since, 0ms) + 620ms); }
+.closest-win .bx-sparks { font-size: .3em; top: 45%; --d: calc(var(--late, 0ms) + var(--since, 0ms) + 620ms); }
+@media (prefers-reduced-motion: reduce) {
+  .target-art .ta-eyes, .flag-art { animation: none; }
+  .dart, .closest-reveal .timeline .mark.pin, .closest-reveal .timeline .target-line.flag, .closest-reveal .timeline .axis, .closest-reveal .timeline.ranges .span { animation-duration: .01s; }
+}
+.closest-reveal .timeline { height: calc(54px + var(--rows, 1) * 36px); margin: 58px 0 6px; }
+.closest-reveal .timeline .mark.pin { bottom: calc(46px + var(--row, 0) * 36px); z-index: calc(20 - var(--row, 0)); }
+.pin-head { width: 34px; height: 34px; border-width: 3px; }
+.closest-reveal .timeline .mark.pin .avatar { font-size: 20px; }
+.pin-needle { left: 15px; top: 30px; height: calc(18px + var(--row, 0) * 36px); }
+.closest-reveal .timeline .mark.pin.flip .pin-needle { right: 15px; }
+.closest-reveal .timeline .mark.pin { transform: translateX(-17px); }
+.closest-reveal .timeline .mark.pin.flip { transform: translateX(calc(-100% + 17px)); }
+.closest-reveal .timeline .target-line.flag { top: -50px; z-index: 5; }
+.closest-reveal .timeline.ranges .span { bottom: calc(50px + var(--row, 0) * 36px); }
+.closest-reveal .answer-big { font-size: 30px; }
+.closest-reveal .answer-big { font-size: 26px; margin: 0; line-height: 1.1; }
+.closest-reveal .timeline { margin-top: 52px; }
+
+/* Tabla u online sobi (854×480): manji crteži, da ekran ne mora mnogo da se umanji. */
+body.board-body .liar-slot { height: 84px; }
+body.board-body .flock { font-size: 70px; margin-top: 6px; } body.board-body .flock.many { font-size: 54px; }
+body.board-body .dartboard { font-size: 92px; margin: 0; }
+body.board-body .who-box .bx-box { font-size: 80px; }
+body.board-body .bars.vbars { --maxh: 96px; margin-top: 44px; }
+body.board-body .sheep-reveal:not(.tight) .herd { font-size: 56px; margin-top: -22px; }
+body.board-body .sheep-reveal:not(.tight) .groups { gap: 18px; margin-top: 22px; }
+.herd-sheep.lone .bx-burst { right: 92%; bottom: 8%; transform-origin: 100% 50%; }

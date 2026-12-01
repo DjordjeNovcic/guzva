@@ -12,6 +12,7 @@
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
 import { P, intro, introPhone, pickTwists, randStep, reactBar, resultsAttrs, revealSound, startTimer, stopTimer, timerHost, timerPhone, twistBadge } from './common.js';
+import { avatarBall, ballArt, exitProp, fireworks, flagArt, keyProp, meBall, medalArt, portalProp } from '../art/maze.js';
 
 export const meta = {
   id: 'maze',
@@ -261,9 +262,15 @@ function endRound(ctx, round) {
   ctx.after(Math.max(6500, 3000 + g.ids.length * 380), () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
-// Lavirint kao SVG (zidovi linijama), sa kuglicama.
+// Lavirint kao SVG u strip stilu (crteži: js/art/maze.js), sa kuglicama.
+// dots: [{ x, y, label, id?, me?, place? }] — na TV-u kuglice imaju ključ po igraču (isti element klizi
+// CSS prelazom od polja do polja, a za njim kasne dve tačkice — „trag“).
 // opts.dark: samo krug oko sopstvene kuglice se vidi (maska prati kuglicu, vidi paintBall).
-export function mazeSvg(maze, dots = [], cls = '', { dark = false, me = null, hasKey = false } = {}) {
+// opts.trail: poslednja polja moje kuglice (telefon); opts.fx: broj stiglih (svaki novi = vatromet na cilju).
+const cellAt = ([x, y]) => `${(x + 0.5) * 10} ${(y + 0.5) * 10}`;
+const moveTo = (x, y, dx = 0, dy = 0) => `transform:translate(${((x + 0.5) * 10 + dx).toFixed(1)}px,${((y + 0.5) * 10 + dy).toFixed(1)}px)`;
+const trailPts = (trail = []) => trail.map(([x, y]) => `${(x + 0.5) * 10},${(y + 0.5) * 10}`).join(' ');
+export function mazeSvg(maze, dots = [], cls = '', { dark = false, me = null, hasKey = false, trail = null, fx = 0, twist = '' } = {}) {
   const u = 10;
   const lines = [];
   maze.cells.forEach((c, i) => {
@@ -273,23 +280,32 @@ export function mazeSvg(maze, dots = [], cls = '', { dark = false, me = null, ha
     if (Math.floor(i / maze.w) === maze.h - 1 && c & S) lines.push(`M${x} ${y + u}h${u}`);
     if (i % maze.w === maze.w - 1 && c & E) lines.push(`M${x + u} ${y}v${u}`);
   });
-  const [ex, ey] = maze.exit;
-  const icon = ([x, y], emoji, size = 6.5) => `<text x="${(x + 0.5) * u}" y="${(y + 0.5) * u + size * 0.37}" font-size="${size}" text-anchor="middle">${emoji}</text>`;
+  const W = maze.w * u; const H = maze.h * u;
   const locked = maze.key && !hasKey;
+  const ice = twist === 'ice';
   const items = `
-      <rect x="${ex * u + 1}" y="${ey * u + 1}" width="${u - 2}" height="${u - 2}" rx="2" fill="${locked ? '#ffe60033' : '#33d17a55'}"/>
-      ${icon(maze.exit, locked ? '🔒' : '🏁')}
-      ${maze.key && !hasKey ? icon(maze.key, '🔑', 7) : ''}
-      ${(maze.portals ?? []).map(([x, y]) => `<circle cx="${(x + 0.5) * u}" cy="${(y + 0.5) * u}" r="3.6" fill="#b44dff" stroke="#e3c2ff" stroke-width="1"/>`).join('')}`;
-  const walls = `<path d="${lines.join('')}" stroke="#cfe7ff" stroke-width="1.4" stroke-linecap="round" fill="none"/>`;
-  const balls = dots.map((d) => `<text x="${(d.x + 0.5) * u}" y="${(d.y + 0.5) * u + 2.6}" font-size="${d.me ? 8 : 7}" text-anchor="middle" ${d.me ? 'id="me-ball"' : ''}>${d.label}</text>`).join('');
-  const lit = dark && me ? `
-      <defs><mask id="maze-light"><rect x="-1" y="-1" width="${maze.w * u + 2}" height="${maze.h * u + 2}" fill="#000"/>
-        <circle id="me-light" cx="${(me[0] + 0.5) * u}" cy="${(me[1] + 0.5) * u}" r="${LIGHT * u}" fill="#fff"/></mask></defs>` : '';
+      <g transform="translate(${cellAt(maze.exit)})">${exitProp(locked)}</g>
+      ${maze.key && !hasKey ? `<g transform="translate(${cellAt(maze.key)})">${keyProp()}</g>` : ''}
+      ${(maze.portals ?? []).map((c, i) => `<g transform="translate(${cellAt(c)})">${portalProp(i)}</g>`).join('')}`;
+  const floor = `
+      <rect class="mz-floor" x="0" y="0" width="${W}" height="${H}"/><rect class="mz-tiles" x="0" y="0" width="${W}" height="${H}" fill="url(#mz-chk)"/>
+      ${ice ? `<path class="mz-shine" d="M${W * 0.1} 0L0 ${W * 0.1}M${W * 0.55} 0L0 ${W * 0.55}M${W} ${H * 0.3}L${W - H * 0.3} ${H}M${W} ${H * 0.62}L${W * 0.5} ${H}"/>` : ''}`;
+  const walls = '<use href="#mz-w" class="mz-wall-sh" transform="translate(.9 1.1)"/><use href="#mz-w" class="mz-wall"/><use href="#mz-w" class="mz-wall-hi"/>';
+  const balls = dots.map((d) => {
+    if (d.me) return `<polyline id="me-trail" class="mz-trail" points="${trailPts(trail ?? [[d.x, d.y]])}"/><g id="me-ball" class="mz-me" x="${(d.x + 0.5) * u}" y="${(d.y + 0.5) * u + 2.6}" style="${moveTo(d.x, d.y)}">${meBall()}</g>`;
+    // Stigli se „rašire“ oko cilja (da se vide svi), sa medaljom.
+    const fan = d.place >= 0 ? [Math.cos(d.place * 2.2 - 2.4) * Math.min(3.4, 1.2 + d.place), Math.sin(d.place * 2.2 - 2.4) * Math.min(3.4, 1.2 + d.place)] : [0, 0];
+    return `<g class="mz-p ${d.place >= 0 ? 'fin' : ''}" ${d.id ? `data-key="p-${d.id}"` : ''}>
+        ${d.id ? `<circle class="mz-tr t2" r="1.3" style="${moveTo(d.x, d.y)}"/><circle class="mz-tr t1" r="2" style="${moveTo(d.x, d.y)}"/>` : ''}
+        <g class="mz-ball" style="${moveTo(d.x, d.y, fan[0], fan[1])}">${avatarBall(d.label, { medal: d.place ?? -1 })}</g></g>`;
+  }).join('');
+  const lit = dark && me ? `<mask id="maze-light"><rect x="-1" y="-1" width="${W + 2}" height="${H + 2}" fill="#000"/>
+        <circle id="me-light" cx="${(me[0] + 0.5) * u}" cy="${(me[1] + 0.5) * u}" r="${LIGHT * u}" fill="#fff"/></mask>` : '';
   return `
-    <svg class="maze ${cls} ${dark ? 'dark' : ''}" viewBox="-1 -1 ${maze.w * u + 2} ${maze.h * u + 2}" style="--ar:${maze.w} / ${maze.h}; --arn:${(maze.w / maze.h).toFixed(4)}" data-maze='${JSON.stringify(maze)}'>
-      ${lit}
-      <g ${lit ? 'mask="url(#maze-light)"' : ''}>${items}${walls}${balls}</g>
+    <svg class="maze ${cls} ${dark ? 'dark' : ''} ${ice ? 'ice' : ''}" viewBox="-1.5 -1.5 ${W + 3} ${H + 3}" style="--ar:${maze.w} / ${maze.h}; --arn:${(maze.w / maze.h).toFixed(4)}" data-maze='${JSON.stringify(maze)}'>
+      <defs><pattern id="mz-chk" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="10" height="10"/><rect x="10" y="10" width="10" height="10"/></pattern><path id="mz-w" d="${lines.join('')}"/>${lit}</defs>
+      <g ${lit ? 'mask="url(#maze-light)"' : ''}>${floor}${items}${walls}${balls}
+        ${fx ? `<g transform="translate(${cellAt(maze.exit)})" data-key="fw${fx}">${fireworks()}</g>` : ''}</g>
     </svg>`;
 }
 
@@ -298,14 +314,13 @@ export function renderHost(ctx) {
   const players = ctx.state.players;
   if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · svaki lavirint je drugačiji (veličina, start, izlaz) · ponekad i preokret 🌀 · na računaru: strelice`, `${g.rounds} rounds · every maze is different (size, start, exit) · sometimes a twist 🌀 · on a computer: arrow keys`));
   const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
-  const tag = (id) => `${P(players, id)?.avatar ?? '•'}`;
-  const dots = g.ids.filter((id) => g.pos[id]).map((id) => ({ x: g.pos[id][0], y: g.pos[id][1], label: tag(id) }));
-  const startDots = g.ids.filter((id) => !g.pos[id]).map((id) => ({ x: g.maze.start[0], y: g.maze.start[1], label: tag(id) }));
+  // Kuglice uvek istim redom (ključ po igraču): element ostaje isti i klizi od polja do polja.
+  const dots = g.ids.map((id) => ({ id, x: (g.pos[id] ?? g.maze.start)[0], y: (g.pos[id] ?? g.maze.start)[1], label: P(players, id)?.avatar ?? '•', place: g.finish.indexOf(id) }));
   const list = g.step === 'result'
     ? `<ol ${resultsAttrs(g.ids.length)}>${g.ids.map((id) => ({ id, pts: g.result.gained[id] ?? 0, place: g.finish.indexOf(id) })).sort((a, b) => (a.place < 0) - (b.place < 0) || a.place - b.place).map((r, i) => `
         <li class="result-row ${r.place < 0 ? 'is-out' : ''}" style="--i:${i}"><span class="place">${r.place < 0 ? '–' : r.place + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span><span class="name">${esc(P(players, r.id)?.name ?? '')}</span><span class="ms">${r.place < 0 ? L('nije stigao/la', 'didn’t make it') : `${L((g.times[r.id] / 1000).toFixed(1).replace('.', ','), (g.times[r.id] / 1000).toFixed(1))} s`}</span><span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span></li>`).join('')}</ol>`
-    : `<ul class="guess-feed">${g.finish.map((id, i) => `<li class="ok">${i + 1}. ${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} 🏁</li>`).join('')}
-        ${g.maze.key ? g.ids.filter((id) => g.keys[id] && !g.finish.includes(id)).map((id) => `<li>🔑 ${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}</li>`).join('') : ''}</ul>`;
+    : `<ul class="guess-feed">${g.finish.map((id, i) => `<li class="ok maze-fin">${medalArt(i)} ${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} 🏁</li>`).join('')}
+        ${g.maze.key ? g.ids.filter((id) => g.keys[id] && !g.finish.includes(id)).map((id) => `<li class="maze-haskey">🔑 ${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}</li>`).join('') : ''}</ul>`;
   return `
     <section class="draw-live maze-live" data-twist="${g.twist}">
       <div class="draw-side">
@@ -315,7 +330,7 @@ export function renderHost(ctx) {
         ${g.step === 'run' ? timerHost(g) : ''}
         ${list}
       </div>
-      ${mazeSvg(g.maze, [...startDots, ...dots], 'tv')}
+      ${mazeSvg(g.maze, dots, 'tv', { fx: g.finish.length, twist: g.twist })}
     </section>`;
 }
 
@@ -365,11 +380,13 @@ function move(pc, want) {
   const { local } = pc;
   const maze = g.maze;
   const dir = g.twist === 'invert' ? FLIP[want] : want;
-  if (!canMove(maze, local.at, dir)) return false;
+  if (!canMove(maze, local.at, dir)) { bumpBall(pc, dir); return false; }
   local.at = [local.at[0] + DELTA[dir][0], local.at[1] + DELTA[dir][1]];
+  local.dir = dir;
+  local.trail = [...(local.trail ?? [[...maze.start]]), [...local.at]].slice(-7);
   // 🟣 Portal: izlaziš na drugom portalu.
   const portal = maze.portals?.findIndex((c) => same(c, local.at)) ?? -1;
-  if (portal >= 0) { local.at = [...maze.portals[1 - portal]]; local.slide = null; local.ice = null; navigator.vibrate?.(25); }
+  if (portal >= 0) { local.at = [...maze.portals[1 - portal]]; local.trail = [[...local.at]]; local.warp = performance.now(); local.slide = null; local.ice = null; navigator.vibrate?.(25); }
   if (maze.key && !local.hasKey && same(local.at, maze.key)) { local.hasKey = true; navigator.vibrate?.([30, 30, 30]); pc.render(); }
   local.lastMove = performance.now();
   paintBall(pc);
@@ -427,10 +444,30 @@ function drive(pc) {
 function paintBall(pc) {
   const ball = document.getElementById('me-ball');
   if (!ball) return;
-  ball.setAttribute('x', (pc.local.at[0] + 0.5) * 10);
-  ball.setAttribute('y', (pc.local.at[1] + 0.5) * 10 + 2.6);
+  const { local } = pc;
+  const x = (local.at[0] + 0.5) * 10; const y = (local.at[1] + 0.5) * 10;
+  ball.setAttribute('x', x);
+  ball.setAttribute('y', y + 2.6);
+  ball.dataset.dir = local.dir ?? '';
+  // Portal: kuglica „iskoči“ na drugom kraju (bez klizanja preko celog lavirinta).
+  const warped = performance.now() - (local.warp ?? -1e9) < 60;
+  ball.classList.toggle('warp', warped);
+  ball.style.transform = `translate(${x}px,${y}px)`;
+  document.getElementById('me-trail')?.setAttribute('points', trailPts(local.trail));
   const light = document.getElementById('me-light');
-  if (light) { light.setAttribute('cx', (pc.local.at[0] + 0.5) * 10); light.setAttribute('cy', (pc.local.at[1] + 0.5) * 10); }
+  if (light) { light.setAttribute('cx', x); light.setAttribute('cy', y); }
+}
+
+// Udar u zid: kuglica se na tren spljošti uza zid (najviše jednom u 350 ms — nagib „gura“ stalno).
+function bumpBall(pc, dir) {
+  const now = performance.now();
+  if (now - (pc.local.bumpAt ?? 0) < 350) return;
+  pc.local.bumpAt = now;
+  const inner = document.querySelector('#me-ball .mz-me-in');
+  if (!inner) return;
+  const fresh = inner.cloneNode(true); // nov element = animacija kreće ispočetka
+  fresh.setAttribute('class', `mz-me-in bump-${dir}`);
+  inner.replaceWith(fresh);
 }
 
 // Petlja vožnje (često proverava, ali kuglica ide najviše jedno polje na STEP_MS).
@@ -470,6 +507,8 @@ export function renderPlayer(pc) {
     local.queue = [];
     local.slide = null;
     local.ice = null;
+    local.dir = null;
+    local.trail = [[...g.maze.start]];
     local.startAt = performance.now();
     tilt.base = null; // „ravno“ je položaj na početku runde
   }
@@ -479,7 +518,7 @@ export function renderPlayer(pc) {
     const pts = g.result.gained[id] ?? 0;
     return `
       <section class="tap-zone result">
-        <div class="huge">${place === 0 ? '🏆' : place > 0 ? '🏁' : '🌀'}</div>
+        <div class="huge maze-huge">${place >= 0 ? medalArt(place) : ballArt({ mood: 'sad' })}</div>
         <h2>${place >= 0 ? L(`${place + 1}. mesto`, `Place #${place + 1}`) : L('Nisi stigao/la do izlaza', 'You didn’t reach the exit')}</h2>
         <p class="pts-big">+${pts}</p>
       </section>`;
@@ -489,15 +528,15 @@ export function renderPlayer(pc) {
     return `<section class="tap-zone intro maze-ready"><div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div><div class="huge">${tw.emoji}</div>${twistBadge(tw, true)}<h2>${L('Spremi se…', 'Get ready…')}</h2></section>`;
   }
   if (local.done || g.finish.includes(id)) {
-    return `<section class="tap-zone done ok"><div class="huge">🏁</div><h2>${L('Stigao/la si!', 'You made it!')} ${g.finish.indexOf(id) >= 0 ? L(`${g.finish.indexOf(id) + 1}. mesto`, `Place #${g.finish.indexOf(id) + 1}`) : ''}</h2><p class="muted">${L('Gledaj ostale…', 'Watch the others…')}</p>${timerPhone(g, local)}${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
+    return `<section class="tap-zone done ok maze-done"><div class="huge maze-huge">${flagArt()}${g.finish.indexOf(id) >= 0 ? `<span class="maze-place">${medalArt(g.finish.indexOf(id))}</span>` : ''}</div><h2>${L('Stigao/la si!', 'You made it!')} ${g.finish.indexOf(id) >= 0 ? L(`${g.finish.indexOf(id) + 1}. mesto`, `Place #${g.finish.indexOf(id) + 1}`) : ''}</h2><p class="muted">${L('Gledaj ostale…', 'Watch the others…')}</p>${timerPhone(g, local)}${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   }
   startTiltLoop(pc);
   const others = g.ids.filter((pid) => pid !== id && g.pos?.[pid]).map((pid) => ({ x: g.pos[pid][0], y: g.pos[pid][1], label: P(players, pid)?.avatar ?? '•' }));
   const how = HOW()[g.twist];
   return `
-    <section class="tap-zone maze-phone" data-twist="${g.twist}">
+    <section class="tap-zone maze-phone" data-twist="${g.twist}" data-fx="${local.hasKey ? 'key' : ''}">
       <div class="maze-top"><span class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</span>${timerPhone(g, local)}</div>
-      ${mazeSvg(g.maze, [...others, { x: local.at[0], y: local.at[1], label: P(players, id)?.avatar ?? '🔵', me: true }], 'phone', { dark: g.twist === 'dark', me: local.at, hasKey: local.hasKey })}
+      ${mazeSvg(g.maze, [...others, { x: local.at[0], y: local.at[1], label: P(players, id)?.avatar ?? '🔵', me: true }], 'phone', { dark: g.twist === 'dark', me: local.at, hasKey: local.hasKey, trail: local.trail, twist: g.twist })}
       ${how ? `<p class="maze-how">${how}${g.twist === 'key' && local.hasKey ? ' ✅' : ''}</p>` : ''}
       <p class="muted">${tilt.ok ? L('Naginji telefon 📱 ili prevuci prstom 👆', 'Tilt your phone 📱 or swipe 👆') : L('Strelice ili prevlačenje 👆', 'Arrow keys or swipe 👆')}</p>
       ${tilt.ok ? `<button class="btn maze-center" data-maze="center">🎯 ${L('Centriraj', 'Re-centre')}</button>` : ''}

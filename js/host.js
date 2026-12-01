@@ -4,6 +4,7 @@ import { gamesWord, getLang, L } from './i18n.js';
 import { AVATARS, confetti, esc, joinUrl, makeCode, morph, qrSvg, shuffle } from './ui.js';
 import { GAMES, GAME_ORDER, KIND, MINUTES, metaOf } from './games/index.js';
 import { burstOf, count321 } from './games/common.js';
+import { crownArt, fireworks } from './art.js';
 import { isRunning, musicMuted, play, setMusicMuted, startMusic, stopMusic, unlock } from './sound.js';
 import { SPIN_MS, animateWheel, defaultPenalties, makeSpin, renderWheelHost } from './wheel.js';
 
@@ -642,7 +643,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       </section>`;
   }
 
-  function podiumHtml(ranked, key) {
+  function podiumHtml(ranked, key, crown = false) {
     const podium = [ranked[1], ranked[0], ranked[2]].filter(Boolean);
     const rest = ranked.slice(3);
     return `
@@ -651,14 +652,14 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           const place = ranked.filter((o) => (o[key] ?? 0) > (p[key] ?? 0)).length + 1; // nerešeno = isto mesto
           return `
             <div class="podium-spot place-${place}">
-              <span class="avatar">${place === 1 ? '<i class="rays" aria-hidden="true"></i>' : ''}${p.avatar}</span>
+              <span class="avatar">${place === 1 ? '<i class="rays" aria-hidden="true"></i>' : ''}${place === 1 && crown ? `<i class="crown">${crownArt()}</i>` : ''}${p.avatar}</span>
               <span class="name">${esc(p.name)}</span>
               <span class="score">${p[key] ?? 0} p${key === 'score' && p.gain ? ` <em class="gain">+${p.gain}</em>` : ''}</span>
               <div class="block">${place}</div>
             </div>`;
         }).join('')}
       </div>
-      ${rest.length ? `<ol class="rest" start="4">${rest.map((p, i) => `<li style="--i:${i}">${p.avatar} ${esc(p.name)} <b>${p[key] ?? 0} p</b>${key === 'score' && p.gain ? ` <em class="gain">+${p.gain}</em>` : ''}</li>`).join('')}</ol>` : ''}`;
+      ${rest.length ? `<ol class="rest">${rest.map((p, i) => `<li style="--i:${i}"><span class="pl">${ranked.filter((o) => (o[key] ?? 0) > (p[key] ?? 0)).length + 1}.</span> ${p.avatar} ${esc(p.name)} <b>${p[key] ?? 0} p</b>${key === 'score' && p.gain ? ` <em class="gain">+${p.gain}</em>` : ''}</li>`).join('')}</ol>` : ''}`;
   }
 
   function renderFinal() {
@@ -679,10 +680,10 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       const ranked = [...state.players].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0));
       return `
         <section class="final party-end">
-          ${confetti(36)}
+          ${confetti(36)}${fireworks()}
           <h1>🎉 ${L('Kraj žurke!', 'Party over!')}</h1>
           <p class="muted">${single ? `${GAMES[state.gameId].meta.emoji} ${GAMES[state.gameId].meta.name}` : L(`Ukupno posle ${party.index + 1} ${party.index === 0 ? 'igre' : gamesWord(party.index + 1)}`, `Total after ${party.index + 1} ${party.index === 0 ? 'game' : 'games'}`)}</p>
-          ${podiumHtml(ranked, key)}
+          ${podiumHtml(ranked, key, true)}
           <div class="actions">
             <button class="btn primary big" data-action="spin">🎡 ${L('Točak kazne za poslednjeg', 'Forfeit wheel for last place')}</button>
             <button class="btn big" data-action="lobby">${L('Nova žurka', 'New party')} 🎉</button>
@@ -704,7 +705,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           <div class="totals">
             <h2>${L('Žurka', 'Party')} <small>${L('igra', 'game')} ${party.index + 1}/${party.queue.length}</small></h2>
             <p class="muted small">${L('Za žurku: 1. mesto 10 · 2. 7 · 3. 5 · 4. 4 … · finale duplo', 'Party points: 1st 10 · 2nd 7 · 3rd 5 · 4th 4 … · final doubles')}</p>
-            <ol>${totals.map((p, i) => `<li style="--i:${i}">${p.avatar} ${esc(p.name)} <b>${p.total ?? 0}</b></li>`).join('')}</ol>
+            <ol>${totals.map((p, i) => `<li style="--i:${i}">${p.avatar} ${esc(p.name)} <b class="count-up" style="--from:${(p.total ?? 0) - (p.gain ?? 0)}; --to:${p.total ?? 0}"><span>${p.total ?? 0}</span></b>${p.gain ? `<em class="gain-fly">+${p.gain}</em>` : ''}</li>`).join('')}</ol>
           </div>
         </div>
         <div class="next-up">

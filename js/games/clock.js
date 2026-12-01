@@ -9,6 +9,8 @@ import { esc } from '../ui.js';
 import { L } from '../i18n.js';
 import { play } from '../sound.js';
 import { phoneCue, pickTwists, randStep, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
+import { bits, burst, rays } from '../art/a-fx.js';
+import { bullseyeArt, dartArt, stopwatchArt } from '../art/clock.js';
 
 export const meta = {
   id: 'clock',
@@ -222,9 +224,13 @@ function cssClock(g) {
   const secs = down ? Math.ceil(g.target / 1000) : Math.ceil((g.target + GRACE) / 1000) + 2;
   const vis = g.fakeTv ? 600000 : g.visible;
   const off = down ? Math.round(secs * 1000 - g.target) : 0;
+  // Uz brojke ide štoperica: kazaljka se vrti istom brzinom kao sat (i nestaje kad i on — tada dobije povez preko očiju).
   return `
-    <div class="tv-clock css-clock ${down ? 'down' : ''}" data-key="c${g.round}" style="--sep:'${L(',', '.')}'; --secs:${secs}; --sec-dur:${Math.round((secs * 1000) / rate)}ms; --cs-dur:${Math.round(1000 / rate)}ms; --vis:${vis}ms; --off:${-off}ms">
-      <span class="clk-run"></span><span class="clk-hid hidden-clock">${L('??,?? s', '??.?? s')}</span>
+    <div class="clk-stage ${down ? 'down' : ''}" data-key="c${g.round}" style="--sep:'${L(',', '.')}'; --secs:${secs}; --sec-dur:${Math.round((secs * 1000) / rate)}ms; --cs-dur:${Math.round(1000 / rate)}ms; --vis:${vis}ms; --off:${-off}ms">
+      <div class="clk-watch">${stopwatchArt()}</div>
+      <div class="tv-clock css-clock ${down ? 'down' : ''}">
+        <span class="clk-run"></span><span class="clk-hid hidden-clock">${L('??,?? s', '??.?? s')}</span>
+      </div>
     </div>`;
 }
 
@@ -265,7 +271,7 @@ export function renderHost(ctx) {
   if (g.step === 'intro') {
     return `
       <section class="game-intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${stopwatchArt()}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
         <p class="muted">${L(`${g.rounds} rundi · svaki put drugo vreme i neki preokret 🌀 · ćuti i broji 🤫`, `${g.rounds} rounds · a different time and a twist every round 🌀 · shh, keep counting 🤫`)}</p>
@@ -280,6 +286,7 @@ export function renderHost(ctx) {
       <section class="clock-live">
         ${roundLabel}
         ${twistBadge(tw, true)}
+        <div class="clk-hero">${stopwatchArt()}</div>
         ${goalHtml(g)}
         <p class="rules">${visibleText(g, false)}</p>
         <p class="muted">${tolText(g)} · ${L('Spremi palac…', 'Thumbs ready…')}</p>
@@ -302,7 +309,7 @@ export function renderHost(ctx) {
       ${roundLabel}
       ${twistBadge(tw)}
       <p class="clock-goal-label">${L('Cilj', 'Target')}: <b>${goalShort(g)}</b></p>
-      ${g.twist === 'rhythm' ? beats : cssClock(g)}
+      ${g.twist === 'rhythm' ? `<div class="clk-stage rhythm"><div class="clk-watch">${stopwatchArt({ cls: 'blind' })}</div>${beats}</div>` : cssClock(g)}
       <p class="muted">${visibleText(g, false)}</p>
       <ul class="player-row">${chips}</ul>
     </section>`;
@@ -328,10 +335,14 @@ function renderResult(ctx, roundLabel) {
     const p = ctx.player(r.id);
     const off = Math.abs(r.err) > span;
     // Oznaka na liniji pada u istom trenutku kad i njen red u listi (od najdaljeg ka najbližem).
+    // Strelica: pera iza avatara, igla do linije. Najbliža dobija „eksploziju“ kad se zabode.
+    const cheer = r.best ? `<span class="bull-fx">${rays(10, 'bull-rays')}${bits(10, { cls: 'bull-bits', arc: 200, from: -90, near: 1.6, far: 3.6 })}${burst(r.diff <= g.tol.two ? L('U CENTAR!', 'BULLSEYE!') : L('NAJBLIŽE!', 'CLOSEST!'), { cls: 'bull', points: 12 })}</span>` : '';
     return `
-      <div class="mark ${r.best ? 'best' : ''} ${off ? 'off' : ''}" style="left:${pos(r.err)}%; --row:${i % 3}; --i:${i}; --n:${n}">
-        <span class="avatar">${p?.avatar ?? '❔'}</span>
+      <div class="mark clk-dart ${r.best ? 'best' : ''} ${off ? 'off' : ''}" style="left:${pos(r.err)}%; --row:${i % 3}; --i:${i}; --n:${n}">
+        <span class="clkd-top">${dartArt()}<span class="avatar">${p?.avatar ?? '❔'}</span></span>
         <span class="t">${g.goals ? `Σ ${sec(r.diff)}` : fmt(r.ms)}</span>
+        <i class="clkd-pin"></i>
+        ${cheer}
       </div>`;
   }).join('');
 
@@ -356,10 +367,10 @@ function renderResult(ctx, roundLabel) {
   return `
     <section class="game-result">
       ${roundLabel}
-      <h1 class="pop-title">${L('Cilj', 'Target')}: <b>${title}</b>${story ? ` <small class="muted">(${story})</small>` : ''}</h1>
-      <div class="timeline clock-reveal">
+      <h1 class="pop-title clk-title"><i class="clk-mini">${stopwatchArt({ cls: 'pressed' })}</i>${L('Cilj', 'Target')}: <b>${title}</b>${story ? ` <small class="muted">(${story})</small>` : ''}</h1>
+      <div class="timeline clock-reveal clk-darts" style="--n:${n}">
         <div class="axis"></div>
-        <div class="target-line"><span>🎯</span></div>
+        <div class="target-line"><span>${bullseyeArt()}</span></div>
         <span class="edge left">−${span / 1000} s</span><span class="edge right">+${span / 1000} s</span>
         ${marks}
       </div>
@@ -417,7 +428,7 @@ export function renderPlayer(pc) {
   if (g.step === 'intro') {
     return `
       <section class="tap-zone intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${stopwatchArt()}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
         <p class="muted">${L('Ceo ekran je STOP dugme.', 'The whole screen is the STOP button.')}</p>
@@ -468,7 +479,7 @@ export function renderPlayer(pc) {
   if (local.stops.length >= need(g)) {
     return `
       <section class="tap-zone done ok">
-        <div class="huge">✋</div>
+        <div class="huge clk-done">${stopwatchArt({ cls: 'pressed blind' })}<span class="clk-klik">${burst(L('KLIK!', 'CLICK!'), { cls: 'snap', points: 11 })}</span></div>
         <h2>${L('Stao/la si!', 'Stopped!')}</h2>
         <p>${pc.state.online ? L('Koliko si blizu — videćeš gore na tabli 😏', 'How close were you? Check the board up top 😏') : L('Koliko si blizu — videćeš na TV-u 😏', 'How close were you? Watch the TV 😏')}</p>
       </section>`;
@@ -495,7 +506,10 @@ export function renderPlayer(pc) {
       ${twistBadge(tw)}
       <p class="muted">${L('Cilj', 'Target')}: ${goalShort(g)}</p>
       ${twoNote}
-      <div id="p-clock" class="p-clock ${first === '🙈' ? 'hidden-clock' : ''}">${first}</div>
+      <div class="clk-pair ${g.twist === 'rhythm' ? 'rhythm' : ''} ${g.twist === 'down' ? 'down' : ''}" style="--since:${Math.round(local.startAt - performance.now())}ms">
+        <div id="p-clock" class="p-clock ${first === '🙈' ? 'hidden-clock' : ''}">${first}</div>
+        <div class="clk-me">${stopwatchArt()}</div>
+      </div>
       <div class="stop-btn">STOP ✋</div>
     </section>`;
 }

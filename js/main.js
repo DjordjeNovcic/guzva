@@ -19,6 +19,8 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 const app = document.getElementById('app');
+// Brojači koji „odbrojavaju“ (CSS @property) — samo gde browser to ume; inače se odmah vidi konačan broj.
+if (window.CSS?.registerProperty) document.documentElement.classList.add('has-prop');
 
 // Ako nešto neočekivano pukne, igrač ne sme da ostane pred zaleđenim ekranom bez objašnjenja:
 // pojavi se traka sa dugmetom „Osveži“ (osvežavanje vraća igrača u istu sobu).

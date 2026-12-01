@@ -9,6 +9,8 @@
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
 import { P, intro, introPhone, pickTwists, randPick, randStep, reactBar, startTimer, stopTimer, timerHost, timerPhone, twistBadge } from './common.js';
+import { ballArt, crowdArt, flagArt, gloveArt, hitFx, keeperArt } from '../art/penalty.js';
+import { flash, heroIntro } from '../art/c1fx.js';
 
 export const meta = {
   id: 'penalty',
@@ -171,18 +173,25 @@ function reveal(ctx, round) {
 
 // --- glavni ekran -----------------------------------------------------------
 
+const SPOT = { left: 16, mid: 50, right: 84 }; // gde lopta završi (% širine gola)
 function goalHtml(g, r, runup = false) {
   const low = (s) => (s?.[0] === 'b' ? 'low' : '');
-  // 🧤 Široki golman: dve rukavice na pokrivenim stranama.
+  // 🧤 Široki golman: dve velike rukavice na pokrivenim stranama.
   const keeper = r && g.twist === 'wide'
-    ? SIDES3.filter((s) => s !== r.dive).map((s) => `<span class="pen-keeper dive-${s}">🧤</span>`).join('')
-    : `<span class="pen-keeper ${r ? `dive-${COLUMN[r.dive]} ${low(r.dive)}` : ''}">🧤</span>`;
+    ? SIDES3.filter((s) => s !== r.dive).map((s) => `<span class="pen-keeper glove dive-${s}">${gloveArt()}</span>`).join('')
+    : `<span class="pen-keeper ${r ? `dive-${COLUMN[r.dive]} ${low(r.dive)}` : ''}">${keeperArt(r ? (r.goal ? 'sad' : 'happy') : '')}</span>`;
+  // 🌬️ Vetar je skrenuo šut: lopta krene ka nišanu pa zanese (--ax → --sx).
+  const curved = r && g.twist === 'wind' && r.aim !== r.shot;
+  const ball = (extra) => `class="pen-ball ${extra} ${r ? `shot-${COLUMN[r.shot]} ${low(r.shot)}` : ''} ${curved ? 'curve' : ''}"${curved ? ` style="--ax:${SPOT[COLUMN[r.aim]]}%;--sx:${SPOT[COLUMN[r.shot]]}%"` : ''}`;
   return `
     <div class="pen-goal ${r ? (r.goal ? 'scored' : 'saved') : ''} ${runup ? 'runup' : ''} ${g.twist === 'wide' ? 'wide' : ''}" data-key="${r ? `${r.shot}-${r.dive}` : runup ? 'runup' : 'idle'}">
+      ${crowdArt()}
       <div class="pen-net"></div>
       ${g.twist === 'six' ? '<div class="pen-bar"></div>' : ''}
+      ${g.twist === 'wind' ? `${flagArt(g.wind)}<div class="pk-wind ${g.wind < 0 ? 'left' : ''}"><i></i><i></i><i></i></div>` : ''}
       ${keeper}
-      <span class="pen-ball ${r ? `shot-${COLUMN[r.shot]} ${low(r.shot)}` : ''}">⚽</span>
+      ${r ? `<span ${ball('ghost g2')}></span><span ${ball('ghost')}></span>` : ''}
+      <span ${ball('')}><span class="pk-spin">${ballArt()}</span>${r ? hitFx(r.goal, L('PAF!', 'POW!')) : ''}</span>
     </div>`;
 }
 
@@ -205,7 +214,7 @@ function historyHtml(g, players) {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} penala · svako šutira i svako brani · ostali pogađaju · skoro svaki penal ima preokret 🌀`, `${g.rounds} penalties · everyone shoots, everyone saves · the rest guess · most kicks have a twist 🌀`));
+  if (g.step === 'intro') return heroIntro(intro(meta, L(`${g.rounds} penala · svako šutira i svako brani · ostali pogađaju · skoro svaki penal ima preokret 🌀`, `${g.rounds} penalties · everyone shoots, everyone saves · the rest guess · most kicks have a twist 🌀`)), `<span class="pk-hero">${ballArt()}</span>`);
   const shooter = P(players, g.shooter);
   const keeper = P(players, g.keeper);
   const label = `<div class="round-label">${L(`Penal ${g.round}/${g.rounds}`, `Penalty ${g.round}/${g.rounds}`)}</div>${twistBadge(twistOf(g), g.step === 'pick')}`;
@@ -246,6 +255,7 @@ export function renderHost(ctx) {
       <h1 class="pen-verdict ${r.goal ? 'goal' : 'save'}">${r.goal ? L('GOOOL! ⚽', 'GOAL! ⚽') : L('ODBRANA! 🧤', 'SAVED! 🧤')}</h1>
       <p class="rules">${L('Šut', 'Shot')}: <b>${ARROW[r.shot]} ${sideLabel(r.shot)}</b>${drift}${r.lateShot ? ' (🎲)' : ''} · ${diveText}${r.lateDive ? ` (${L('nije birao/la', 'no pick')})` : ''} · ${who?.avatar ?? ''} ${esc(who?.name ?? '')} <span class="pts plus">+${r.gained[r.goal ? g.shooter : g.keeper]}</span></p>
       ${r.guessers.length ? `<p class="muted">${L('Pogodili šut', 'Called it')}: ${r.guessers.map((id) => `${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}`).join(', ')} <span class="pts plus">+1</span></p>` : ''}
+      ${r.goal ? flash('pk-flash') : ''}
     </section>`;
 }
 
@@ -261,7 +271,7 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const players = pc.state.players;
-  if (g.step === 'intro') return introPhone(meta, L('Svako šutira i svako brani. Kad nisi na redu — pogađaš kuda ide šut.', 'Everyone shoots and everyone saves. When it’s not your turn — guess where the shot goes.'));
+  if (g.step === 'intro') return heroIntro(introPhone(meta, L('Svako šutira i svako brani. Kad nisi na redu — pogađaš kuda ide šut.', 'Everyone shoots and everyone saves. When it’s not your turn — guess where the shot goes.')), `<span class="pk-hero">${ballArt()}</span>`);
   const key = `${g.nonce}:${g.round}`;
   const shooter = P(players, g.shooter);
   const role = id === g.shooter ? 'shoot' : id === g.keeper ? 'keep' : 'guess';
@@ -309,7 +319,7 @@ export function renderPlayer(pc) {
   }
 
   if (g.step === 'runup') {
-    return `<section class="tap-zone intro"><div class="huge pen-runner">${role === 'keep' ? '🧤' : '⚽'}</div><h2>${L('Zalet… 😬', 'Run-up… 😬')}</h2><p class="muted">${L('Gledaj tablu!', 'Watch the board!')}</p></section>`;
+    return `<section class="tap-zone intro"><div class="huge pen-runner pk-ph">${role === 'keep' ? gloveArt() : ballArt()}</div><h2>${L('Zalet… 😬', 'Run-up… 😬')}</h2><p class="muted">${L('Gledaj tablu!', 'Watch the board!')}</p></section>`;
   }
   const r = g.result;
   const pts = r?.gained?.[id] ?? 0;
@@ -319,7 +329,7 @@ export function renderPlayer(pc) {
   else line = r.picks?.[id] ? (r.picks[id] === r.shot ? L('Pogodio/la si gde ide šut! 🎯', 'You called the shot! 🎯') : L('Promašio/la si stranu', 'Wrong side')) : L('Nisi izabrao/la', 'You didn’t pick');
   return `
     <section class="tap-zone result">
-      <div class="huge">${r.goal ? '⚽' : '🧤'}</div>
+      <div class="huge pk-ph ${r.goal ? 'goal' : 'save'}">${r.goal ? `<span class="pk-netbox"><span class="pk-spin">${ballArt()}</span></span>` : `${gloveArt()}<span class="pk-caught">${ballArt()}</span>`}</div>
       <h2>${line}</h2>
       <p class="muted">${L('Šut', 'Shot')} ${ARROW[r.shot]} ${sideLabel(r.shot)} · ${g.twist === 'wide' ? L('prazno', 'open') : L('golman', 'keeper')} ${ARROW[r.dive]} ${sideLabel(r.dive)}</p>
       <p class="pts-big">+${pts}</p>

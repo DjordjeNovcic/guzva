@@ -9,6 +9,8 @@
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
 import { P, intro, introPhone, pickTwists, randStep, reactBar, startTimer, stopTimer, timerHost, timerPhone, twistBadge } from './common.js';
+import { pistolArt, squirtScene } from '../art/squirt.js';
+import { heroIntro } from '../art/c1fx.js';
 
 export const meta = {
   id: 'squirt',
@@ -154,8 +156,11 @@ function fire(ctx, id, late) {
 
 // --- prikaz ----------------------------------------------------------------
 
-function cylinder(g) {
-  return `<div class="squirt-cyl">${Array.from({ length: g.chambers }, (_, i) => `<span class="cham ${i < g.pulls ? 'used' : ''} ${g.step === 'splash' && i === g.pulls ? 'wet' : ''} ${g.step === 'splash' && i !== g.pulls && g.wet?.includes(i) ? 'wet2' : ''}"></span>`).join('')}</div>`;
+// Crtež: pištolj (burence sa komorama) nišani u igrača `id`.
+const gunOf = (g) => ({ chambers: g.chambers, pulls: g.pulls, wet: g.step === 'splash' ? g.wet : null });
+function scene(g, players, id, state) {
+  const p = P(players, id);
+  return squirtScene({ gun: gunOf(g), target: p?.avatar ?? '', name: esc(p?.name ?? ''), state, last: state === 'turn' && ['pull', 'pass'].includes(g.last?.move) ? g.last.move : '', key: state === 'turn' ? g.turnKey : state, click: L('KLIK!', 'CLICK!'), splash: L('PLJAS!', 'SPLASH!') });
 }
 const chance = (g) => `${g.wetCount}/${g.chambers - g.pulls}`;
 const nextPts = (g) => (g.pulls + 1) * multOf(g);
@@ -173,7 +178,7 @@ function lastLine(g, players) {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} ${g.rounds === 1 ? 'runda' : 'runde'} · pištolj ide u krug · svaka runda drugi broj komora 💦 · i preokreti 🌀`, `${g.rounds} ${g.rounds === 1 ? 'round' : 'rounds'} · the pistol goes around · a different number of chambers every round 💦 · plus twists 🌀`));
+  if (g.step === 'intro') return heroIntro(intro(meta, L(`${g.rounds} ${g.rounds === 1 ? 'runda' : 'runde'} · pištolj ide u krug · svaka runda drugi broj komora 💦 · i preokreti 🌀`, `${g.rounds} ${g.rounds === 1 ? 'round' : 'rounds'} · the pistol goes around · a different number of chambers every round 💦 · plus twists 🌀`)), pistolArt());
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(twistOf(g), g.step === 'turn' && g.pulls === 0 && !g.last)}`;
   const row = `<ul class="player-row">${g.order.map((id) => `
     <li class="player-chip ${id === current(g) && g.step === 'turn' ? 'has-bomb' : ''} ${g.splash === id ? 'wet' : ''}">
@@ -186,10 +191,9 @@ export function renderHost(ctx) {
     const w = P(players, g.splash);
     return `
       <section class="talk-live squirt-live splash" data-key="splash-${g.round}" data-twist="${g.twist}">${label}
-        <div class="squirt-gun">🔫</div>
+        ${scene(g, players, g.splash, 'splash')}
         <h1 class="squirt-verdict">💦 ${L('PLJAS!', 'SPLASH!')} ${w?.avatar ?? ''} ${esc(w?.name ?? '')}</h1>
         <p class="rules"><span class="pts minus">${g.last?.pts ?? SPLASH}</span> · ${L(`voda je bila u komori ${g.pulls + 1} (od ${g.chambers})`, `the water was in chamber ${g.pulls + 1} (of ${g.chambers})`)}</p>
-        ${cylinder(g)}
         ${row}
       </section>`;
   }
@@ -197,19 +201,17 @@ export function renderHost(ctx) {
     const c = P(players, g.clicker);
     return `
       <section class="talk-live squirt-live click" data-twist="${g.twist}">${label}
-        <div class="squirt-gun">🔫</div>
+        ${scene(g, players, g.clicker, 'click')}
         <h1 class="squirt-click">${c?.avatar ?? ''} ${L('okida… klik…', 'pulls… click…')} 😬</h1>
-        ${cylinder(g)}
         <p class="rules">${L(`šansa za vodu <b>${chance(g)}</b>`, `chance of water <b>${chance(g)}</b>`)}</p>
         ${row}
       </section>`;
   }
   const now = P(players, current(g));
   return `
-    <section class="talk-live squirt-live" data-twist="${g.twist}">${label}
-      <div class="squirt-gun">🔫</div>
+    <section class="talk-live squirt-live ${g.order.length > 6 ? 'many' : ''}" data-twist="${g.twist}">${label}
+      ${scene(g, players, current(g), 'turn')}
       <h1>${L('Na potezu', 'Up next')}: ${now?.avatar ?? ''} ${esc(now?.name ?? '?')}</h1>
-      ${cylinder(g)}
       <p class="rules">${L(`Sledeći okidač: <span class="pts plus">+${nextPts(g)}</span> · šansa za vodu <b>${chance(g)}</b>`, `Next pull: <span class="pts plus">+${nextPts(g)}</span> · chance of water <b>${chance(g)}</b>`)}</p>
       ${dirTag}
       ${timerHost(g)}
@@ -222,7 +224,7 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const players = pc.state.players;
-  if (g.step === 'intro') return introPhone(meta, L('Kad si na potezu — odluči brzo. Ostali navijaju 😈', "When it's your turn — decide fast. Everyone else cheers 😈"));
+  if (g.step === 'intro') return heroIntro(introPhone(meta, L('Kad si na potezu — odluči brzo. Ostali navijaju 😈', "When it's your turn — decide fast. Everyone else cheers 😈")), pistolArt());
   if (!g.order.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće igre', "You're in from the next game")}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   const tw = twistOf(g);
 
@@ -230,7 +232,7 @@ export function renderPlayer(pc) {
     const me = g.splash === id;
     return `
       <section class="tap-zone done ${me ? 'out' : 'ok'}">
-        <div class="huge">${me ? '💦😱' : '😅'}</div>
+        ${me ? `<div class="sq-ph">${scene(g, players, id, 'splash')}</div>` : '<div class="huge">😅</div>'}
         <h2>${me ? L('Pokvasio/la si se!', 'You got soaked!') : L('Suv/a si!', 'You stayed dry!')}</h2>
         ${me ? `<p class="pts-big">${g.last?.pts ?? SPLASH}</p>` : ''}
       </section>`;
@@ -239,7 +241,7 @@ export function renderPlayer(pc) {
   if (g.step === 'click') {
     const mine = g.clicker === id;
     const c = P(players, g.clicker);
-    return `<section class="tap-zone squirt-phone ${mine ? 'mine' : ''} click"><div class="huge squirt-gun">🔫</div><h2>${mine ? L('Klik… klik… 😬', 'Click… click… 😬') : L(`${c?.avatar ?? ''} ${esc(c?.name ?? '')} okida… 😬`, `${c?.avatar ?? ''} ${esc(c?.name ?? '')} pulls… 😬`)}</h2>${cylinder(g)}</section>`;
+    return `<section class="tap-zone squirt-phone ${mine ? 'mine' : ''} click"><div class="sq-ph">${scene(g, players, g.clicker, 'click')}</div><h2>${mine ? L('Klik… klik… 😬', 'Click… click… 😬') : L(`${c?.avatar ?? ''} ${esc(c?.name ?? '')} okida… 😬`, `${c?.avatar ?? ''} ${esc(c?.name ?? '')} pulls… 😬`)}</h2></section>`;
   }
   if (current(g) !== id) {
     const now = P(players, current(g));
@@ -247,15 +249,14 @@ export function renderPlayer(pc) {
       <section class="tap-zone squirt-phone">
         <div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>
         ${twistBadge(tw)}
-        <div class="huge">🔫</div>
+        <div class="sq-ph">${scene(g, players, current(g), 'turn')}</div>
         <h2>${L('Na potezu', 'Up next')}: ${now?.avatar ?? ''} ${esc(now?.name ?? '?')}</h2>
-        ${cylinder(g)}
         <p class="muted">${L(`Šansa za vodu: ${chance(g)}`, `Chance of water: ${chance(g)}`)}</p>
         ${timerPhone(g, local)}
         ${reactBar(L('Navijaj:', 'Cheer:'))}
       </section>`;
   }
-  if (local.sentKey === g.turnKey) return `<section class="tap-zone squirt-phone"><div class="huge">🤞</div><h2>…</h2></section>`;
+  if (local.sentKey === g.turnKey) return `<section class="tap-zone squirt-phone sent"><div class="sq-ph solo">${pistolArt(gunOf(g))}</div><h2>🤞 …</h2></section>`;
   if (local.vibeKey !== g.turnKey) { local.vibeKey = g.turnKey; navigator.vibrate?.([80, 60, 80]); }
   const canPass = !g.passed?.[id] && g.twist !== 'nopass';
   return `
@@ -263,7 +264,7 @@ export function renderPlayer(pc) {
       <div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>
       ${twistBadge(tw)}
       <h2>${L('Ti si na potezu! 🔫', 'Your turn! 🔫')}</h2>
-      ${cylinder(g)}
+      <div class="sq-ph solo">${pistolArt(gunOf(g))}</div>
       <p>${L(`Okidač nosi <b>+${nextPts(g)}</b> · voda: <b>${chance(g)}</b>`, `A pull pays <b>+${nextPts(g)}</b> · water: <b>${chance(g)}</b>`)}</p>
       ${timerPhone(g, local)}
       <div class="squirt-buttons">

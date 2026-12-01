@@ -5,6 +5,8 @@
 import { esc } from '../ui.js';
 import { L, byLang, getLang } from '../i18n.js';
 import { P, intro, introPhone, pickFresh, pickTwists, randPick, randStep, reactBar, REVEAL_STEP, revealSound, since, startTimer, stopTimer, timerHost, timerPhone, twistBadge } from './common.js';
+import { ballotBox, sparks, spot } from '../art/bfx.js';
+import { kingCrown } from '../art/who.js';
 
 export const meta = {
   id: 'who',
@@ -13,6 +15,9 @@ export const meta = {
   min: 3,
   get rules() { return L('Pitanje o vama — svi <b>anonimno glasaju</b> za nekog iz sobe. Ko glasa <b>kao većina</b> dobija <b>+2</b>.', 'A question about you lot — everyone <b>votes anonymously</b> for someone in the room. Vote <b>with the majority</b> to get <b>+2</b>.'); },
 };
+
+// Crtež umesto emotikona na uvodnom ekranu (TV i telefon).
+const hero = () => ({ ...meta, emoji: `<span class="intro-art ia-who">👀${kingCrown()}</span>` });
 
 const MAJORITY = 2;
 const PROMPTS = () => byLang({ sr: [
@@ -295,7 +300,7 @@ const promptOf = (g) => g.prompt ?? `🙈 ${L('Pitanje stiže posle glasanja…'
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · glasanje je tajno 🤫 · pazi na preokrete 🌀`, `${g.rounds} questions · the vote is secret 🤫 · watch out for twists 🌀`));
+  if (g.step === 'intro') return intro(hero(), L(`${g.rounds} pitanja · glasanje je tajno 🤫 · pazi na preokrete 🌀`, `${g.rounds} questions · the vote is secret 🤫 · watch out for twists 🌀`));
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(twistOf(g), g.step === 'vote')}`;
   const q = `<h1 class="big-question ${g.prompt ? '' : 'who-hidden'}">${esc(promptOf(g))}</h1>`;
   const chip = (id) => `<span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span>`;
@@ -304,6 +309,7 @@ export function renderHost(ctx) {
     return `
       <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
         ${g.cands ? `<div class="who-vs">${chip(g.cands[0])}<b>🆚</b>${chip(g.cands[1])}</div>` : ''}
+        <div class="vote-hero who-box">${ballotBox(g.voted.length)}</div>
         <p class="rules">${L('Glasajte na telefonu', 'Vote on your phones')} · ${g.voted.length}/${g.ids.length}</p>
         ${timerHost(g)}
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${status(id) === '🤫' ? 'cashed' : ''}">${chip(id)}<span>${status(id)}</span></li>`).join('')}</ul>
@@ -314,17 +320,19 @@ export function renderHost(ctx) {
   const rows = [...new Set([...Object.keys(r.tally), ...(g.cands ?? [])])].sort((a, b) => (r.tally[b] ?? 0) - (r.tally[a] ?? 0));
   const none = g.cands ? [] : g.ids.filter((id) => !r.tally[id]);
   const split = r.top === 1 && rows.length > 1;
+  const king = r.top > 1 && r.winners.length === 1 ? r.winners[0] : null;
   const verdict = r.top > 1 && r.winners.length === 1
-    ? `👑 ${P(players, r.winners[0])?.avatar ?? ''} ${esc(P(players, r.winners[0])?.name ?? '')}!`
+    ? `<span class="who-crown-ico">${kingCrown()}</span> ${P(players, r.winners[0])?.avatar ?? ''} ${esc(P(players, r.winners[0])?.name ?? '')}!`
     : r.top > 1 ? `🤝 ${L('Nerešeno', 'It’s a tie')}: ${r.winners.map((id) => P(players, id)?.avatar ?? '').join(' ')}`
       : split ? `🙃 ${L('Svako na svoju stranu — nema poena', 'Everyone voted differently — no points')}` : '';
   return `
-    <section data-twist="${g.tw ?? 'classic'}" class="talk-live who-reveal">${label}${q}
-      <div class="bars" style="--n:${rows.length}">${rows.map((id, i) => `
-        <div class="bar-row ${r.top > 1 && r.winners.includes(id) ? 'win' : ''}" style="--i:${i}">
-          ${chip(id)}
-          <span class="bar"><span style="width:${((r.tally[id] ?? 0) / max) * 100}%"></span></span>
-          <b>${r.tally[id] ?? 0}</b>
+    <section data-twist="${g.tw ?? 'classic'}" class="talk-live who-reveal" style="--late:${r.ms}ms">${label}${g.tw === 'blind' ? q.replace('big-question', 'big-question who-flip') : q}
+      <div class="bars vbars ${rows.length > 6 ? 'many' : ''}" style="--n:${rows.length}">${rows.map((id, i) => `
+        <div class="vcol ${r.top > 1 && r.winners.includes(id) ? 'win' : ''} ${id === king ? 'king' : ''}" style="--i:${i}; --h:${(((r.tally[id] ?? 0) / max) * 100).toFixed(1)}">
+          ${id === king ? spot() : ''}
+          <span class="vcol-top"><span class="avatar">${P(players, id)?.avatar ?? ''}</span>${id === king ? `${kingCrown()}${sparks(14)}` : ''}</span>
+          <span class="vbar"><b>${r.tally[id] ?? 0}</b></span>
+          <span class="name">${esc(P(players, id)?.name ?? '')}</span>
         </div>`).join('')}</div>
       ${none.length ? `<p class="muted who-none" style="--late:${r.ms - 300}ms">${L('Bez glasova', 'No votes')}: ${none.map((id) => P(players, id)?.avatar ?? '').join(' ')}</p>` : ''}
       ${r.selfHit ? `<p class="muted who-none" style="--late:${r.ms - 300}ms">🪞 ${L('Pogodili sebe (+1)', 'Guessed themselves (+1)')}: ${r.selfHit.length ? r.selfHit.map((id) => P(players, id)?.avatar ?? '').join(' ') : '—'}</p>` : ''}
@@ -343,7 +351,7 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const players = pc.state.players;
-  if (g.step === 'intro') return introPhone(meta, L('Niko ne vidi za koga si glasao/la 😇', 'Nobody can see who you voted for 😇'));
+  if (g.step === 'intro') return introPhone(hero(), L('Niko ne vidi za koga si glasao/la 😇', 'Nobody can see who you voted for 😇'));
   const key = `${g.nonce}:${g.round}`;
   const cheer = reactBar(L('Navijaj:', 'Cheer:'));
   const badge = twistBadge(twistOf(g));
@@ -384,7 +392,7 @@ export function renderPlayer(pc) {
   return `
     <section class="tap-zone result">
       <div class="b2-late" style="--late:${r.ms}ms; --since:${since(local, 'who-res', key)}">
-        <div class="huge">${me ? '😳' : pts ? '🎯' : '🤷'}</div>
+        <div class="huge ${me ? 'who-me' : ''}">${me ? `<span class="avatar">${P(players, id)?.avatar ?? '😳'}</span>${kingCrown()}${sparks(12)}` : pts ? '🎯' : '🤷'}</div>
         <h2>${me ? L('To si TI, po mišljenju većine!', 'It’s YOU, says the majority!') : pts ? L('Glasao/la si kao većina', 'You voted with the majority') : r.top > 1 ? L('Drugačije si mislio/la', 'You thought differently') : L('Nije bilo većine', 'There was no majority')}</h2>
         ${mine?.voted ? `<p class="pts-big">+${pts}</p>` : ''}
       </div>

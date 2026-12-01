@@ -11,6 +11,8 @@
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
 import { P, intro, introPhone, pickTwists, randPick, randStep, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
+import { puckArt } from '../art/stopper.js';
+import { comicBurst, sparks } from '../art/c2-fx.js';
 
 export const meta = {
   id: 'stopper',
@@ -163,6 +165,8 @@ function paintTrack(doc, cfg, t, ghost = false) {
   const x = markerAt(cfg, t);
   if (marker) {
     marker.style.left = `${x * 100}%`;
+    const dir = dirAt(cfg, t);
+    if (marker.dataset.dir !== dir) marker.dataset.dir = dir; // lik gleda kuda juri
     if (ghost) marker.style.opacity = nearest(cfg, t).d < widthAt(cfg, t) / 2 + 0.09 ? '0' : '1';
   }
   const w = widthAt(cfg, t);
@@ -174,9 +178,18 @@ function paintTrack(doc, cfg, t, ghost = false) {
   });
 }
 
-// Traka. Na telefonu je pomera JS (tačno vreme telefona). Na TV-u/tabli (anim) ide CSS animacija,
+// Kuda Kvadratić ide u trenutku t (1 = udesno, -1 = ulevo).
+const dirAt = (cfg, t) => (cfg.pattern === 'wrap' || markerAt(cfg, t + 8) >= markerAt(cfg, t - 8) ? '1' : '-1');
+
+// Kvadratić (crtež): linije brzine + lik. Na TV-u ga okreće CSS animacija, usklađena sa kretanjem.
+const puck = (mood = 'run', flipStyle = '', extra = '') => `<span class="puck"><span class="puck-flip" style="${flipStyle}"><span class="puck-speed"><i></i><i></i><i></i></span>${extra}<span class="puck-body">${puckArt({ mood })}</span></span></span>`;
+const MOOD = { perfect: 'star', hit: 'happy', miss: 'dizzy' };
+
+// Traka („staza“). Na telefonu je pomera JS (tačno vreme telefona). Na TV-u/tabli (anim) ide CSS animacija,
 // koja kreće kad se traka pojavi (data-key je nov svake runde).
-function track(cfg, t, stops = [], { anim = false, marker = true, key = '', ghost = false } = {}) {
+// stop: { verdict: 'perfect' | 'hit' | 'miss', dir } — Kvadratić je stao (telefon): tragovi kočenja, prašina, prasak.
+// fx: prasak iznad staze (TV, kad neko pogodi sredinu).
+function track(cfg, t, stops = [], { anim = false, marker = true, key = '', ghost = false, stop = null, fx = '' } = {}) {
   const pct = (v) => `${(v * 100).toFixed(2)}%`;
   const centers = cfg.centers ?? [cfg.center];
   const w = anim ? cfg.width : widthAt(cfg, t);
@@ -185,14 +198,21 @@ function track(cfg, t, stops = [], { anim = false, marker = true, key = '', ghos
     ? `left:${pct(clamp(centers[k]))}; --a:${pct(clamp(centers[k] - cfg.amp))}; --b:${pct(clamp(centers[k] + cfg.amp))}; animation-duration:${Math.round(Math.PI * cfg.wp)}ms; animation-delay:${-Math.round(Math.PI * cfg.wp / 2)}ms;`
     : `left:${pct(windowAt(cfg, t, k) - w / 2)};`) + (anim && cfg.shrink ? ` --s:${cfg.shrink}; animation-duration:${cfg.ms}ms;` : '');
   const p = PATTERNS[cfg.pattern] ?? PATTERNS.bounce;
+  const delay = -Math.round(((cfg.phase ?? 0) % (p.dir === 'normal' ? 1 : 2)) * cfg.period);
   const markerStyle = anim
-    ? `left:0; animation-duration:${cfg.period}ms; animation-timing-function:${p.css}; animation-direction:${p.dir}; animation-delay:${-Math.round(((cfg.phase ?? 0) % (p.dir === 'normal' ? 1 : 2)) * cfg.period)}ms`
+    ? `left:0; animation-duration:${cfg.period}ms; animation-timing-function:${p.css}; animation-direction:${p.dir}; animation-delay:${delay}ms`
     : `left:${pct(markerAt(cfg, t))}`;
+  // TV: lik se okrene na svakom kraju staze (isti takt kao kretanje: pun krug = 2 × period).
+  const flip = anim && p.dir === 'alternate' ? `animation-duration:${cfg.period * 2}ms; animation-delay:${delay}ms` : '';
+  const markerHtml = stop
+    ? `<div class="stop-marker stopped ${stop.verdict}" id="stop-marker" data-dir="${stop.dir}" style="${markerStyle}">${puck(MOOD[stop.verdict], '', '<span class="puck-skid"><i></i><i></i></span><span class="puck-dust"><i></i><i></i><i></i></span>')}${stop.verdict === 'perfect' ? sparks(10, 'gold') : ''}</div>`
+    : `<div class="stop-marker ${anim && p.dir === 'alternate' ? 'flips' : ''}" ${anim ? '' : `id="stop-marker" data-dir="${dirAt(cfg, t)}"`} style="${markerStyle}">${puck('run', flip)}</div>`;
   return `
     <div class="stop-track ${anim ? 'anim' : ''} ${anim && cfg.moving ? 'moving' : ''} ${anim && cfg.shrink ? 'shrink' : ''} ${ghost ? 'ghost' : ''}" ${key ? `data-key="${key}"` : ''}>
       ${centers.map((_, k) => `<div class="stop-window" ${anim ? '' : `id="stop-window-${k}"`} style="${winStyle(k)} width:${pct(w)}"><i class="stop-core"></i></div>`).join('')}
-      ${marker ? `<div class="stop-marker" ${anim ? '' : 'id="stop-marker"'} style="${markerStyle}"></div>` : ''}
-      ${stops.map((s, i) => `<div class="stop-pin ${s.core ? 'hit core' : s.pts ? 'hit' : ''}" style="left:${pct(Math.max(0, Math.min(1, s.x)))}; --row:${i % 3}; --i:${i}"><span>${s.label}</span></div>`).join('')}
+      ${marker ? markerHtml : ''}
+      ${stops.map((s, i) => `<div class="stop-pin ${s.core ? 'hit core' : s.pts ? 'hit' : 'miss'}" style="left:${pct(Math.max(0, Math.min(1, s.x)))}; --row:${i % 3}; --i:${i}"><span>${s.label}</span><b class="pin-puck">${puckArt({ mood: s.core ? 'star' : s.pts ? 'happy' : 'dizzy' })}</b><i class="pin-dust"></i></div>`).join('')}
+      ${fx ? `<div class="stop-fx">${fx}</div>` : ''}
     </div>`;
 }
 
@@ -222,7 +242,7 @@ export function renderHost(ctx) {
   const pins = rows.filter((r) => r.x != null).map((r) => ({ x: 0.5 + (r.x - r.c) * (g.cfg.width / (r.w || g.cfg.width)), pts: r.pts, core: r.pts === core, label: P(players, r.id)?.avatar ?? '•' }));
   return `
     <section class="talk-live stop-result" data-twist="${g.twist}">${label}
-      ${track({ ...g.cfg, center: 0.5, centers: null, moving: false, shrink: 0 }, 0, pins.reverse(), { marker: false })}
+      ${track({ ...g.cfg, center: 0.5, centers: null, moving: false, shrink: 0 }, 0, pins.reverse(), { marker: false, fx: pins.some((p) => p.core) ? `<span style="--bd:${pins.length * 260 + 350}ms">${comicBurst(L('SAVRŠENO!', 'PERFECT!'))}</span>` : '' })}
       <ol ${resultsAttrs(rows.length)}>${rows.map((r, i) => `
         <li class="result-row ${r.pts ? '' : 'is-out'}" style="--i:${i}">
           <span class="place">${i + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
@@ -276,8 +296,8 @@ export function renderPlayer(pc) {
     const s = g.stops?.[id];
     const [core] = g.cfg.pays ?? [2, 1];
     return `
-      <section class="tap-zone result">
-        <div class="huge">${!s ? '💤' : s.pts === core ? '🎯' : s.pts ? '👍' : '❌'}</div>
+      <section class="tap-zone result stop-res ${!s ? 'none' : s.pts === core ? 'perfect' : s.pts ? 'hit' : 'miss'}">
+        <div class="huge stop-huge">${!s ? '💤' : puckArt({ mood: s.pts === core ? 'star' : s.pts ? 'happy' : 'dizzy' })}</div>
         <h2>${!s ? L('Nisi tapnuo/la', 'You didn’t tap') : s.pts ? (s.pts === core ? L('U sredinu! 🎯', 'Dead centre! 🎯') : L('U okviru', 'In the box')) : L('Promašaj', 'Miss')}</h2>
         <p class="pts-big">+${s?.pts ?? 0}</p>
       </section>`;
@@ -289,10 +309,12 @@ export function renderPlayer(pc) {
   const now = performance.now() - local.startAt;
   if ((local.stopped != null && now >= local.stopped) || (local.stopped == null && g.stops?.[id])) {
     const t = local.stopped ?? g.stops[id].t;
+    const pts = scoreFor(g.cfg, t);
+    const how = pts === (g.cfg.pays ?? [2, 1])[0] ? 'perfect' : pts ? 'hit' : 'miss';
     return `
-      <section class="tap-zone stopper-phone stopped">
+      <section class="tap-zone stopper-phone stopped ${how}">
         ${roundLabel(g)}
-        ${track(g.cfg, t)}
+        ${track(g.cfg, t, [], { stop: { verdict: how, dir: dirAt(g.cfg, t - 30) }, fx: how === 'perfect' ? comicBurst(L('SAVRŠENO!', 'PERFECT!')) : how === 'miss' ? comicBurst(L('JAO!', 'OOPS!'), { cls: 'red', n: 9 }) : '' })}
         <h2>${verdict(g.cfg, t)}</h2>
         <p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>
       </section>`;

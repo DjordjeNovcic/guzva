@@ -6,7 +6,9 @@
 // stoje u poljima sa „_“ i stižu na telefone tek na otkrivanju.
 import { esc, shuffle } from '../ui.js';
 import { L, byLang, getLang } from '../i18n.js';
-import { P, choiceButtons, intro, introPhone, normalize, pickFresh, pickTwists, randPick, randStep, reactBar, sameAnswer, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone, toLatin, twistBadge } from './common.js';
+import { P, choiceButtons, intro, introPhone, normalize, pickFresh, pickTwists, randPick, randStep, reactBar, sameAnswer, since, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone, toLatin, twistBadge } from './common.js';
+import { sparks, stamp } from '../art/bfx.js';
+import { liarArt, sealArt } from '../art/liar.js';
 
 export const meta = {
   id: 'liar',
@@ -15,6 +17,9 @@ export const meta = {
   min: 3,
   get rules() { return L('Smisli <b>uverljiv lažni odgovor</b> na čudno pitanje. Onda svi biraju šta je istina. Pogodiš istinu <b>+2</b>, a za svakog koga prevariš <b>+1</b>.', 'Make up a <b>believable fake answer</b> to an odd question. Then everyone picks which one is the truth. Spot the truth <b>+2</b>, and <b>+1</b> for everyone you fool.'); },
 };
+
+// Crtež umesto emotikona na uvodnom ekranu (TV i telefon).
+const hero = () => ({ ...meta, emoji: `<span class="intro-art ia-liar">${liarArt({ grow: 0.75, from: 0.1 })}</span>` });
 
 const TRUTH = 2;
 const FOOLED = 1;
@@ -582,20 +587,32 @@ function reveal(ctx, round) {
   g.options = g.options.map((o) => ({ ...o, truth: o.key === g._truthKey, authors: g._authors[o.key] ?? [], funny: funny[o.key] ?? 0, funniest: funniest.includes(o.key) }));
   g.votes = { ...g._votes };
   g.truth = shown(g._truth);
-  g.result = { gained };
+  // Pečati padaju jedan po jedan (laži redom, istina poslednja) — uz tik za svaku laž i zvuk za istinu.
+  const n = g.options.length;
+  const step = stampStep(n);
+  g.result = { gained, step: Math.round(step * ctx.speed), ms: Math.round((STAMP_AT + (n - 1) * step + 700) * ctx.speed) };
   g.step = 'reveal';
   ctx.sound('end');
+  for (let k = 0; k < n - 1; k++) ctx.after(STAMP_AT + k * step, () => ctx.sound('tick'));
+  ctx.after(STAMP_AT + (n - 1) * step, () => ctx.sound('cash'));
   ctx.broadcast();
   ctx.after(9000, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
+// Otkrivanje: prvi pečat posle STAMP_AT, pa po jedan na svakih stampStep(n) ms (sa mnogo odgovora brže).
+const STAMP_AT = 900;
+const stampStep = (n) => Math.min(700, Math.round(4200 / Math.max(1, n)));
+
 // 🔤 Slovo kojim počinje istina (preokret „Prvo slovo“).
 const letterTag = (g) => (g.letter ? `<div class="liar-letter" data-key="lt-${g.nonce}-${g.round}">${L('Istina počinje slovom', 'The truth starts with')} <b>${esc(g.letter.toUpperCase())}</b></div>` : '');
+
+// Zlatni pečat za istinu: rozeta + „ISTINA“ + varnice.
+const truthSeal = () => `<span class="liar-seal">${sparks(12)}${sealArt()}${stamp(L('ISTINA', 'TRUTH'), 'gold')}</span>`;
 
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · ne govori naglas šta si napisao/la 🤫 · pazi na preokrete 🌀`, `${g.rounds} questions · don’t say out loud what you wrote 🤫 · watch out for twists 🌀`));
+  if (g.step === 'intro') return intro(hero(), L(`${g.rounds} pitanja · ne govori naglas šta si napisao/la 🤫 · pazi na preokrete 🌀`, `${g.rounds} questions · don’t say out loud what you wrote 🤫 · watch out for twists 🌀`));
   const t = twistOf(g);
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(t, g.step === 'write')}`;
   const q = `<h1 class="big-question">${esc(g.question)}</h1>${letterTag(g)}`;
@@ -603,7 +620,9 @@ export function renderHost(ctx) {
   if (g.step === 'write') {
     const done = g.wrote.length;
     return `
-      <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
+      <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}
+        <div class="liar-slot"><div class="liar-pin" data-key="n${done}">${liarArt({ grow: done / Math.max(1, g.ids.length), from: Math.max(0, done - 1) / Math.max(1, g.ids.length) })}</div></div>
+        ${q}
         <p class="rules">${L('Na telefonu napiši <b>uverljivu laž</b> · napisalo', 'Write a <b>believable lie</b> on your phone · written')}: <b>${done}/${g.ids.length}</b></p>
         ${timerHost(g)}
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.wrote.includes(id) ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.wrote.includes(id) ? '✍️' : '🤔'}</span></li>`).join('')}</ul>
@@ -613,7 +632,7 @@ export function renderHost(ctx) {
   if (g.step === 'vote') {
     return `
       <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
-        <ol class="answer-list liar-options">${g.options.map((o) => `<li>${esc(o.text)}</li>`).join('')}</ol>
+        <ol class="answer-list liar-options deal">${g.options.map((o, i) => `<li style="--tilt:${((i * 7) % 5) - 2}deg">${esc(o.text)}</li>`).join('')}</ol>
         ${timerHost(g)}
         <p class="muted">${L('Glasajte na telefonu: šta je istina? · glasalo', 'Vote on your phone: what is the truth? · voted')} ${g.voted.length}/${g.ids.length}${g.tw === 'funny' ? ` · 😂 ${g.funnied.length}/${g.ids.length}` : ''}</p>
       </section>`;
@@ -623,19 +642,24 @@ export function renderHost(ctx) {
     return `
       <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
         <div class="liar-nobody">😇 ${L('Niko nije slagao — nema glasanja.', 'Nobody lied — no vote this time.')}</div>
-        <ol class="answer-list reveal liar-options"><li class="truth"><span class="answer-text">✅ ${esc(g.truth)}</span><span class="answer-meta"><b>${L('ISTINA', 'TRUTH')}</b></span></li></ol>
+        <ol class="answer-list reveal liar-options" style="--step:0ms; --at0:500ms"><li class="truth" style="--k:0"><span class="answer-text"><i class="liar-mark">✅</i> ${esc(g.truth)}</span>${truthSeal()}</li></ol>
       </section>`;
   }
 
   // otkrivanje
-  const voters = (key) => Object.entries(g.votes).filter(([, k]) => k === key).map(([id]) => P(players, id)?.avatar ?? '').join(' ');
+  // Glasovi prvo slete na kartice kao žetoni; pa pečati redom: laži (iskoči autor), istina poslednja (zlatni pečat).
+  const votersOf = (key) => Object.entries(g.votes).filter(([, k]) => k === key).map(([id]) => P(players, id)?.avatar ?? '');
+  let lieNo = 0;
+  let chipNo = 0;
+  const lies = g.options.filter((o) => !o.truth).length;
   return `
-    <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
-      <ol class="answer-list reveal liar-options">${g.options.map((o) => `
-        <li class="${o.truth ? 'truth' : 'lie'}">
-          <span class="answer-text">${o.truth ? '✅' : '🤥'} ${esc(o.text)}</span>
-          <span class="answer-meta">${o.truth ? `<b>${L('ISTINA', 'TRUTH')}</b>` : `${L('laž', 'lie')}: ${o.authors.map((a) => `${P(players, a)?.avatar ?? ''} ${esc(P(players, a)?.name ?? '')}`).join(', ')}`}
-          ${voters(o.key) ? ` · ${o.truth ? L('pogodili', 'spotted') : L('poverovali', 'fooled')}: ${voters(o.key)}` : ''}${o.funny ? ` · <span class="liar-funny ${o.funniest ? 'top' : ''}">😂×${o.funny}${o.funniest ? ' +1' : ''}</span>` : ''}</span>
+    <section data-twist="${g.tw ?? 'classic'}" class="talk-live liar-reveal" style="--late:${g.result.ms ?? 0}ms">${label}${q}
+      <ol class="answer-list reveal liar-options" style="--step:${g.result.step ?? 600}ms; --at0:${Math.round(STAMP_AT * ctx.speed)}ms">${g.options.map((o, i) => `
+        <li class="${o.truth ? 'truth' : 'lie'}" style="--k:${o.truth ? lies : lieNo++}; --tilt:${((i * 7) % 5) - 2}deg">
+          <span class="answer-text"><i class="liar-mark">${o.truth ? '✅' : '🤥'}</i> ${esc(o.text)}</span>
+          <span class="answer-meta">${o.truth ? '' : `<span class="liar-author">${L('laž', 'lie')}: ${o.authors.map((a) => `${P(players, a)?.avatar ?? ''} ${esc(P(players, a)?.name ?? '')}`).join(', ')}</span>`}
+          ${votersOf(o.key).length ? `<span class="liar-voters"><span class="liar-vlabel">${o.truth ? L('pogodili', 'spotted') : L('poverovali', 'fooled')}:</span> ${votersOf(o.key).map((a) => `<span class="liar-chip" style="--j:${chipNo++}">${a}</span>`).join('')}</span>` : ''}${o.funny ? ` <span class="liar-funny ${o.funniest ? 'top' : ''}">😂×${o.funny}${o.funniest ? ' +1' : ''}</span>` : ''}</span>
+          ${o.truth ? truthSeal() : stamp(L('LAŽ', 'LIE'), 'red')}
         </li>`).join('')}</ol>
       <div class="scoreboard">${g.ids.map((id) => `<span class="score-chip">${P(players, id)?.avatar} ${esc(P(players, id)?.name ?? '')} <b>+${g.result.gained[id] ?? 0}</b></span>`).join('')}</div>
     </section>`;
@@ -664,7 +688,7 @@ const waiting = (icon, title, body, extra = '') => `
 export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
-  if (g.step === 'intro') return introPhone(meta, L('Pazi da tvoja laž zvuči kao istina 😏', 'Make your lie sound like the truth 😏'));
+  if (g.step === 'intro') return introPhone(hero(), L('Pazi da tvoja laž zvuči kao istina 😏', 'Make your lie sound like the truth 😏'));
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.draft = {}; local.sentLie = null; local.voted = null; local.funny = null; }
   const badge = twistBadge(twistOf(g));
@@ -672,7 +696,7 @@ export function renderPlayer(pc) {
 
   if (g.step === 'write') {
     if (g.wrote.includes(id) || local.sentLie) {
-      return waiting('✍️', L('Tvoja laž:', 'Your lie:'), `<p class="penalty-text">${esc(local.sentLie ?? '…')}</p><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>`, timerPhone(g, local));
+      return waiting(`<span class="liar-mini">${liarArt({ grow: 0.6 })}</span>`, L('Tvoja laž:', 'Your lie:'), `<p class="penalty-text">${esc(local.sentLie ?? '…')}</p><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>`, timerPhone(g, local));
     }
     const bad = local.badLie?.key === key ? local.badLie.why : null;
     const why = {
@@ -730,10 +754,13 @@ export function renderPlayer(pc) {
   const mine = g.votes?.[id];
   const right = mine && g.options.find((o) => o.key === mine)?.truth;
   return `
-    <section class="tap-zone result">
-      <div class="huge">${right ? '🎯' : pts ? '😈' : '🙈'}</div>
-      <h2>${L('Istina', 'Truth')}: ${esc(g.truth)}</h2>
-      <p class="pts-big">+${pts}</p>
+    <section class="tap-zone result liar-result">
+      <div class="b2-late" style="--late:${g.result?.ms ?? 0}ms; --since:${since(local, 'liar-res', key)}">
+        <div class="huge">${right ? '🎯' : pts ? '😈' : '🙈'}</div>
+        <h2>${L('Istina', 'Truth')}: ${esc(g.truth)}</h2>
+        <div class="liar-seal phone">${sealArt()}${stamp(L('ISTINA', 'TRUTH'), 'gold')}</div>
+        <p class="pts-big">+${pts}</p>
+      </div>
     </section>`;
 }
 

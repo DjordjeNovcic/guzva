@@ -5,6 +5,8 @@
 import { esc } from '../ui.js';
 import { L, byLang, fmtNum, getLang } from '../i18n.js';
 import { P, intro, introPhone, pickFresh, pickTwists, randPick, randStep, reactBar, resultsAttrs, REVEAL_STEP, revealSound, since, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone, twistBadge } from './common.js';
+import { burstBack, sparks } from '../art/bfx.js';
+import { dartArt, flagArt, targetArt } from '../art/closest.js';
 
 export const meta = {
   id: 'closest',
@@ -12,6 +14,9 @@ export const meta = {
   emoji: '🎯',
   get rules() { return L('Pitanje — odgovor je <b>broj</b>. Upiši procenu. Najbliži tačnom <b>+3</b>, drugi <b>+2</b>, treći <b>+1</b>.', 'The answer is a <b>number</b>. Type your guess. Closest gets <b>+3</b>, second <b>+2</b>, third <b>+1</b>.'); },
 };
+
+// Crtež umesto emotikona na uvodnom ekranu (TV i telefon).
+const hero = () => ({ ...meta, emoji: `<span class="intro-art ia-closest">${targetArt()}<i class="dart">${dartArt()}</i></span>` });
 
 const POINTS = [3, 2, 1];
 
@@ -789,12 +794,18 @@ export function renderHost(ctx) {
   const g = ctx.state.game;
   const fmt = fmtIn(g);
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · samo brojevi · nema guglanja 😄 · pazi na preokrete 🌀`, `${g.rounds} questions · numbers only · no googling 😄 · watch out for twists 🌀`));
+  if (g.step === 'intro') return intro(hero(), L(`${g.rounds} pitanja · samo brojevi · nema guglanja 😄 · pazi na preokrete 🌀`, `${g.rounds} questions · numbers only · no googling 😄 · watch out for twists 🌀`));
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(twistOf(g), g.step === 'guess')}`;
   const q = `<h1 class="big-question">${esc(g.question)}</h1>`;
   if (g.step === 'guess') {
     return `
       <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}${hintTag(g)}
+        <div class="dartboard">${targetArt()}<span class="darts">${g.guessed.map((_, i) => {
+          // Svaka procena = strelica u meti (nikad u centar — ko je najbliži saznaje se tek na kraju). Nova strelica je nov element.
+          const a = i * 2.4 + 0.6;
+          const rad = 24 + ((i * 37) % 17);
+          return `<i class="dart" style="--x:${(50 + Math.cos(a) * rad).toFixed(1)}%; --y:${(42 + Math.sin(a) * rad * 0.82).toFixed(1)}%; --r:${((i * 53) % 30) - 15}deg">${dartArt()}</i>`;
+        }).join('')}</span></div>
         <p class="rules">${g.tw === 'range' ? L('Upiši opseg (od–do) na telefonu', 'Type a range (from–to) on your phone') : L('Upiši procenu na telefonu', 'Type your guess on your phone')} · ${g.guessed.length}/${g.ids.length}</p>
         ${timerHost(g)}
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.guessed.includes(id) ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.guessed.includes(id) ? '✅' : '🤔'}</span></li>`).join('')}</ul>
@@ -813,25 +824,26 @@ export function renderHost(ctx) {
     marks = list.map((r, k) => {
       const x1 = line.pos(r.lo);
       const x2 = line.pos(r.hi);
-      return `<div class="span ${r.place === 1 ? 'best' : ''} ${r.out ? 'out' : ''}" style="left:${x1}%; width:${Math.max(0.8, x2 - x1)}%; --row:${k}"><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span></div>`;
+      return `<div class="span ${r.place === 1 ? 'best' : ''} ${r.out ? 'out' : ''}" style="left:${x1}%; width:${Math.max(0.8, x2 - x1)}%; --row:${k}; --k:${k}"><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span></div>`;
     }).join('');
   } else {
     const list = g.result.map((r) => ({ r, x: line.pos(r.v) })).sort((a, b) => a.x - b.x);
     const rowOf = rowsFor(list);
     rows = Math.max(1, ...rowOf.map((x) => x + 1));
-    marks = list.map((m, k) => `<div class="mark ${m.r.place === 1 ? 'best' : ''} ${m.r.out ? 'out' : ''} ${flipped(m.x) ? 'flip' : ''}" style="left:${m.x}%; --row:${rowOf[k]}"><span class="avatar">${P(players, m.r.id)?.avatar ?? ''}</span><span class="t">${fmt(m.r.v)}</span></div>`).join('');
+    // Procene padaju kao čiode (sleva nadesno, --k); najbliža na kraju dobije zvezdu i varnice.
+    marks = list.map((m, k) => `<div class="mark pin ${m.r.place === 1 ? 'best' : ''} ${m.r.out ? 'out' : ''} ${flipped(m.x) ? 'flip' : ''}" style="left:${m.x}%; --row:${rowOf[k]}; --k:${k}"><i class="pin-needle"></i><span class="pin-head">${m.r.place === 1 && m.r.pts ? `${burstBack()}${sparks(12)}` : ''}<span class="avatar">${P(players, m.r.id)?.avatar ?? ''}</span></span><span class="t">${fmt(m.r.v)}</span></div>`).join('');
   }
   return `
-    <section data-twist="${g.tw ?? 'classic'}" class="talk-live closest-reveal">${label}${q}
+    <section data-twist="${g.tw ?? 'classic'}" class="talk-live closest-reveal" style="--late:${g.ms ?? 0}ms; --flag:${500 + Math.min(n, 8) * 110}ms">${label}${q}
       <div class="answer-big">${L('Tačno', 'Answer')}: <b>${fmt(g.answer)}</b>${g.avg != null ? ` <small class="closest-avg">👥 ${L('prosek', 'average')} ${fmt(Math.round(g.avg))}</small>` : ''}</div>
       <div class="timeline num-line ${range ? 'ranges' : ''}" style="--rows:${rows}">
         <div class="axis"></div>
-        <div class="target-line" style="left:${line.pos(g.answer)}%"><span>🎯</span></div>
+        <div class="target-line flag ${line.pos(g.answer) > 80 ? 'left' : ''}" style="left:${line.pos(g.answer)}%">${flagArt(fmt(g.answer))}</div>
         ${g.avg != null ? `<div class="target-line avg-line" style="left:${line.pos(g.avg)}%"><span>👥</span></div>` : ''}
         ${marks}
       </div>
       ${n ? '' : `<p class="rules">${L('Niko nije poslao procenu 🦗', 'Nobody sent a guess 🦗')}</p>`}
-      <ol ${resultsAttrs(n)}>${g.result.map((r, i) => `
+      <ol ${resultsAttrs(n).replace('results reveal', n >= 5 ? 'results reveal many' : 'results reveal')}>${g.result.map((r, i) => `
         <li class="result-row" style="--i:${i}">
           <span class="place">${r.place ?? '✖'}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
           <span class="name">${esc(P(players, r.id)?.name ?? '')}</span>
@@ -845,7 +857,7 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const fmt = fmtIn(g);
   const { local, id } = pc;
-  if (g.step === 'intro') return introPhone(meta, L('Kucaš samo broj. Ne mora tačno — samo bliže od ostalih!', 'Just type a number. It doesn’t have to be exact — just closer than everyone else!'));
+  if (g.step === 'intro') return introPhone(hero(), L('Kucaš samo broj. Ne mora tačno — samo bliže od ostalih!', 'Just type a number. It doesn’t have to be exact — just closer than everyone else!'));
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.draft = {}; local.sent = null; }
   const cheer = reactBar(L('Navijaj:', 'Cheer:'));
@@ -870,7 +882,7 @@ export function renderPlayer(pc) {
       <h2>${L('Tačno', 'Answer')}: ${fmt(g.answer)}</h2>
       <p>${r ? `${L('Ti', 'You')}: ${valOf(g, r, fmt)}${r.out ? ` · ${noteOf(g, r, fmt)}` : ''}` : L('Nisi poslao/la procenu', 'You didn’t send a guess')}</p>
       <div class="b2-late" style="--late:${g.ms ?? 0}ms; --since:${since(local, 'closest-res', key)}">
-        <div class="huge">${r?.place === 1 && r.pts ? '🎯' : r?.pts ? '👌' : '🙈'}</div>
+        <div class="huge ${r?.place === 1 && r.pts ? 'closest-win' : ''}">${r?.place === 1 && r.pts ? `${targetArt('ouch')}<i class="dart">${dartArt()}</i>${sparks(12)}` : r?.pts ? '👌' : '🙈'}</div>
         ${r ? `<p class="pts-big">${r.place ? `${r.place}. · ` : ''}+${r.pts}</p>` : ''}
       </div>
     </section>`;

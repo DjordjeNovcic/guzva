@@ -626,8 +626,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     boardFrame.title = L('Tabla igre', 'Game board');
     boardFrame.setAttribute('aria-hidden', 'true');
     boardFrame.tabIndex = -1;
-    const links = ['style', 'games-a', 'games-b1', 'games-b2', 'games-c'].map((f) => `<link rel="stylesheet" href="${new URL(`css/${f}.css`, location.href).href}">`).join('');
-    boardFrame.srcdoc = `<!doctype html><html lang="sr"><head><meta charset="utf-8">${links}</head><body class="host board-body"><main id="app"></main></body></html>`;
+    const links = ['style', 'art', 'games-a', 'games-b1', 'games-b2', 'games-c'].map((f) => `<link rel="stylesheet" href="${new URL(`css/${f}.css`, location.href).href}">`).join('');
+    boardFrame.srcdoc = `<!doctype html><html lang="sr" class="${window.CSS?.registerProperty ? 'has-prop' : ''}"><head><meta charset="utf-8">${links}</head><body class="host board-body"><main id="app"></main></body></html>`;
     boardFrame.addEventListener('load', () => {
       boardReady = true;
       if (boardPending != null) updateBoard(boardPending);
@@ -668,7 +668,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
       const view = root.ownerDocument.defaultView;
       root.querySelectorAll('*').forEach((el) => {
         const r = el.getBoundingClientRect();
-        if (!r.width || !r.height || view.getComputedStyle(el).position === 'fixed') return;
+        // Ukrasi i efekti (aria-hidden: čestice, praskovi, vatromet) ne smeju da smanje tablu.
+        if (!r.width || !r.height || el.closest('[aria-hidden="true"]') || view.getComputedStyle(el).position === 'fixed') return;
         if (r.top < top) top = r.top;
         if (r.bottom > bottom) bottom = r.bottom;
       });

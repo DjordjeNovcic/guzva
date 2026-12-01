@@ -12,6 +12,8 @@
 import { esc, shuffle } from '../ui.js';
 import { L, byLang } from '../i18n.js';
 import { pickTwists, randStep, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
+import { bits } from '../art/a-fx.js';
+import { crackArt, glassArt, leavesArt, moaiArt, pigeonArt, spilledArt, splashArt } from '../art/statue.js';
 
 export const meta = {
   id: 'statue',
@@ -348,12 +350,11 @@ function finishRound(ctx, round) {
   ctx.after(5500 + rows.length * 380, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
+// Čaša sa vodom: nivo je CSS promenljiva --lvl (talasi i lice su u crtežu, vidi js/art/statue.js).
+const moodOf = (lvl) => (lvl < 35 ? 'low' : lvl < 65 ? 'mid' : '');
 function cup(level, big = false) {
   const lvl = Math.max(0, Math.min(100, level));
-  return `
-    <div class="cup ${big ? 'big' : ''} ${lvl < 35 ? 'low' : ''}">
-      <div class="water" style="height:${lvl}%"></div>
-    </div>`;
+  return `<div class="cup glass ${big ? 'big' : ''} ${moodOf(lvl)}" style="--lvl:${Math.round(lvl)}">${glassArt()}</div>`;
 }
 
 export function renderHost(ctx) {
@@ -362,7 +363,7 @@ export function renderHost(ctx) {
   if (g.step === 'intro') {
     return `
       <section class="game-intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${moaiArt()}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
         <p class="muted">${L(`${g.rounds} runde · svaka drugačije duga, sa drugim zadacima 🌀 · igra se pomeranjem telefona (senzori) 📱`, `${g.rounds} rounds · each a different length, with different tasks 🌀 · played by moving your phone (sensors) 📱`)}</p>
@@ -386,7 +387,7 @@ export function renderHost(ctx) {
       <section class="statue-live">
         ${label}
         ${twistBadge(twistOf(g), true)}
-        <div class="huge">${g.twist === 'classic' ? '🗿' : twistOf(g).emoji}</div>
+        <div class="huge statue-hero">${moaiArt()}${cup(100)}</div>
         <h1>${g.twist === 'tray' ? L('Telefon na dlan, ekranom gore…', 'Phone flat on your palm, screen up…') : L('Uzmi telefon u ruku…', 'Pick up your phone…')}</h1>
         <p class="rules">${g.twist === 'dance' ? L('Kad svira — pleši! Kad stane — ni mrd!', 'When it plays — dance! When it stops — freeze!') : L('Drži ga ispred sebe. Od sad — ni mrd!', 'Hold it out in front of you. From now on — freeze!')}</p>
       </section>`;
@@ -410,7 +411,7 @@ export function renderHost(ctx) {
     return `
       <section class="game-result">
         ${label}
-        <h1 class="pop-title">${statues.length === 1 ? L(`🗿 Statua runde: ${statues[0]?.avatar} <b>${esc(statues[0]?.name ?? '')}</b>`, `🗿 Statue of the round: ${statues[0]?.avatar} <b>${esc(statues[0]?.name ?? '')}</b>`) : statues.length ? L(`🗿 Izdržali: <b>${statues.length}</b>`, `🗿 Still standing: <b>${statues.length}</b>`) : L('Svi su prosuli 💦', 'Everyone spilled 💦')}</h1>
+        <h1 class="pop-title statue-title"><i class="st-mini">${moaiArt({ mood: statues.length ? 'proud' : 'cracked' })}</i>${statues.length === 1 ? L(`Statua runde: ${statues[0]?.avatar} <b>${esc(statues[0]?.name ?? '')}</b>`, `Statue of the round: ${statues[0]?.avatar} <b>${esc(statues[0]?.name ?? '')}</b>`) : statues.length ? L(`Izdržali: <b>${statues.length}</b>`, `Still standing: <b>${statues.length}</b>`) : L('Svi su prosuli 💦', 'Everyone spilled 💦')}</h1>
         <ol ${resultsAttrs(g.result.length)}>${rows}</ol>
       </section>`;
   }
@@ -420,10 +421,10 @@ export function renderHost(ctx) {
     const out = g.out.includes(id);
     return `
       <div class="statue-card ${out ? 'out' : ''}">
-        ${cup(out ? 0 : g.levels[id] ?? 100)}
-        <span class="avatar">${p?.avatar ?? '❔'}</span>
-        <span class="name">${esc(p?.name ?? '?')}</span>
+        <div class="sc-top">${cup(out ? 0 : g.levels[id] ?? 100)}<span class="avatar">${p?.avatar ?? '❔'}</span></div>
         ${out ? `<span class="bad">${g.why?.[id] === 'gone' ? '📵' : '💦'} ${L(`${g.out.indexOf(id) + 1}. ispao/la`, `out #${g.out.indexOf(id) + 1}`)}</span>` : ''}
+        <span class="name">${esc(p?.name ?? '?')}</span>
+        ${out ? `${crackArt()}<span class="sc-drops">${bits(8, { cls: 'water-bits', arc: 170, from: -90, near: 1.6, far: 3.6 })}</span>` : ''}
       </div>`;
   }).join('');
   // Svako prosipanje: veliki 💦 natpis preko ekrana (jednom, za svako novo prosipanje).
@@ -431,7 +432,7 @@ export function renderHost(ctx) {
   const who = sp && ctx.player(sp.id);
   const splash = sp ? `
       <div class="statue-splash" data-seq="${sp.seq}">
-        <span class="drops">${sp.why === 'gone' ? '📵' : '💦'}</span>
+        <span class="drops">${sp.why === 'gone' ? '📵' : splashArt()}</span>
         <b>${who?.avatar ?? ''} ${esc(who?.name ?? '?')}</b>
         <span>${sp.why === 'gone' ? L('je nestao/la — prosuto!', 'vanished — spilled!') : L('je prosuo/la!', 'spilled it!')}</span>
       </div>` : '';
@@ -440,10 +441,14 @@ export function renderHost(ctx) {
     <section class="statue-live ${g.music ? 'dancing' : ''}">
       ${label}
       ${twistBadge(twistOf(g))}
-      <div class="command ${g.command ? 'show' : ''} ${g.music ? 'music' : ''}" ${g.command ? `data-seq="${g.command.seq}"` : ''}>${g.command ? esc(g.command.text) : L('Ni mrd… 🤫', 'Freeze… 🤫')}</div>
+      <div class="cmd-wrap">
+        <div class="command ${g.command ? 'show' : ''} ${g.music ? 'music' : ''}" ${g.command ? `data-seq="${g.command.seq}"` : ''}>${g.command ? esc(g.command.text) : L('Ni mrd… 🤫', 'Freeze… 🤫')}</div>
+        ${pigeonArt()}
+      </div>
       ${g.out.length ? `<p class="muted">${L('Ko je ispao: zasmejavaj ostale! 🤡', 'If you’re out: make the others laugh! 🤡')}</p>` : ''}
       <div class="statue-grid">${cards}</div>
       ${splash}
+      ${leavesArt()}
     </section>`;
 }
 
@@ -555,6 +560,8 @@ function paintLevel() {
   const dx = Math.max(-1, Math.min(1, (motion.grav.x - base.x) / 4));
   const dy = Math.max(-1, Math.min(1, (base.y - motion.grav.y) / 4));
   bubble.style.transform = `translate(${dx * 44}px, ${dy * 44}px)`;
+  // Voda u čaši se naginje kako se naginje telefon.
+  document.querySelector('.cup.big')?.style.setProperty('--slosh', `${(-dx * 18).toFixed(1)}deg`);
   bubble.classList.toggle('warn', (motion.tilt ?? 0) > TILT_FREE);
 }
 
@@ -594,10 +601,18 @@ function drain(pc, amount) {
   }
 }
 
+let spillTimer = null;
 function paint(pc) {
-  const water = document.querySelector('.cup.big .water');
-  if (water) water.style.height = `${pc.local.level}%`;
-  document.querySelector('.cup.big')?.classList.toggle('low', pc.local.level < 35);
+  const el = document.querySelector('.cup.big');
+  if (!el) return;
+  const mood = moodOf(pc.local.level);
+  el.style.setProperty('--lvl', pc.local.level.toFixed(1));
+  el.classList.toggle('low', mood === 'low');
+  el.classList.toggle('mid', mood === 'mid');
+  // Baš sad se prosipa: čaša se trese i kapljice lete (dok god voda otiče).
+  el.classList.add('spilling');
+  clearTimeout(spillTimer);
+  spillTimer = setTimeout(() => document.querySelector('.cup.big')?.classList.remove('spilling'), 280);
 }
 
 // Telefon bez senzora (npr. laptop) ne može da igra Statuu — ovu igru gleda, bez gubitka poena.
@@ -647,7 +662,7 @@ export function renderPlayer(pc) {
   if (g.step === 'intro') {
     return `
       <section class="tap-zone intro duel-intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${moaiArt()}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
         ${motion.ok ? `<p class="muted">${L('Senzori rade ✅ Drži telefon ispred sebe — u ruci, ne na stolu!', 'Sensors working ✅ Hold your phone out in front of you — in your hand, not on a table!')}</p>` : noSensorText()}
@@ -668,7 +683,7 @@ export function renderPlayer(pc) {
     const place = g.result.findIndex((x) => x.id === id) + 1;
     return `
       <section class="tap-zone result">
-        <div class="huge">${r?.survived ? '🗿' : r ? '💦' : '🍿'}</div>
+        <div class="huge ${r ? 'statue-end' : ''}">${r?.survived ? moaiArt({ mood: 'proud' }) : r ? spilledArt() : '🍿'}</div>
         <h2>${r ? (r.survived ? L('Izdržao/la si!', 'You held still!') : L(`${place}. mesto`, `Place #${place}`)) : L('Gledao/la si', 'You watched')}</h2>
         ${r ? `<p class="pts-big">+${r.pts}</p>` : ''}
       </section>`;
@@ -682,7 +697,7 @@ export function renderPlayer(pc) {
     const gone = g.why?.[id] === 'gone';
     return `
       <section class="tap-zone done out">
-        <div class="huge">${gone ? '📵' : '💦'}</div>
+        <div class="huge ${gone ? '' : 'statue-end'}">${gone ? '📵' : spilledArt()}</div>
         <h2>${gone ? L('Telefon se nije javljao — prosuto!', 'Your phone went quiet — spilled!') : L('Prosuo/la si!', 'You spilled it!')}</h2>
         <p><b>${L('Sad zasmejavaj ostale 🤡', 'Now make the others laugh 🤡')}</b></p>
         ${cheer()}

@@ -13,6 +13,8 @@ import { L, byLang } from '../i18n.js';
 import { phoneCue, pickTwists, randPick, reactBar, twistBadge } from './common.js';
 import { handlePerm, motion, permButton } from './motion.js';
 import { signalStack } from './reflex.js';
+import { bits, burst, rays } from '../art/a-fx.js';
+import { cactusArt, hatArt, revolverArt, tumbleArt } from '../art/duel.js';
 
 export const meta = {
   id: 'duel',
@@ -284,7 +286,7 @@ export function renderHost(ctx) {
   if (g.step === 'intro') {
     return `
       <section class="game-intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${cactusArt({ hat: true })}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
         <p class="muted">${L(`~${g.total} dvoboja · pobeda +${WIN} · tačna opklada +${BET} · svaki dvoboj je drugačiji 🌀<br>Igra se pomeranjem telefona — na iPhone-u dozvoli senzore.`, `~${g.total} duels · win +${WIN} · right bet +${BET} · every duel is different 🌀<br>You play by moving your phone — on iPhone, allow motion sensors.`)}</p>
@@ -294,7 +296,7 @@ export function renderHost(ctx) {
   if (g.step === 'skip') {
     return `
       <section class="game-intro duel-skip">
-        <div class="huge">🌵</div>
+        <div class="huge">${cactusArt()}</div>
         <h1>${L('Nema dvoboja 😢', 'No duel today 😢')}</h1>
         <p class="rules">${L(`Dvoboj traži senzore pokreta na bar dva telefona — imamo ${g.sensorCount}.`, `The duel needs motion sensors on at least two phones — we have ${g.sensorCount}.`)}</p>
         <p class="muted">${L('Na iPhone-u stisni „Uključi senzore“ sledeći put. Idemo dalje! ⏭', 'On iPhone, tap “Turn on motion sensors” next time. Moving on! ⏭')}</p>
@@ -323,7 +325,7 @@ export function renderHost(ctx) {
     const cls = g.step === 'result' ? (g.result.winner === id ? 'won' : g.result.second === id ? '' : g.result.winner ? 'lost' : '') : d?.early ? 'lost' : '';
     return `
       <div class="fighter ${side} ${cls}">
-        <span class="avatar">${p?.avatar ?? '❔'}</span>
+        <span class="av-wrap"><span class="avatar">${p?.avatar ?? '❔'}</span><span class="hat">${hatArt()}</span>${g.step === 'result' && g.result.winner === id && g.draws[id]?.ms != null ? `<span class="muzzle">${bits(6, { cls: 'muzzle-bits', arc: 70, from: 0, near: 1.5, far: 3 })}<b></b></span>` : ''}</span>
         <span class="name">${esc(p?.name ?? '?')}</span>
         ${status}
         ${betsOn(id) ? `<span class="bets">💰 ${betsOn(id)}</span>` : ''}
@@ -334,11 +336,15 @@ export function renderHost(ctx) {
   if (g.step === 'standoff') {
     // Na TV-u znak kasni ~0,7 s (telefon revolveraša je uvek prvi).
     const s = g.signal ?? { kind: 'wait' };
-    middle = signalStack(s, g.lastSig, (x) => `<div class="duel-signal signal-${x.kind} color-${x.color ?? 'none'}">${esc(x.word)}</div>`, '<div class="duel-signal signal-wait color-none">🌵</div>');
+    // Lažnjak iskoči kao stripovski oblačić, pravi znak kao eksplozija iz cevi („PUC!“).
+    middle = signalStack(s, g.lastSig, (x) => (x.kind === 'go'
+      ? `<div class="duel-signal signal-go bang">${rays(12, 'bang-rays')}${bits(10, { cls: 'bang-bits', near: 2, far: 4.4 })}${burst(x.word, { cls: 'bang' })}</div>`
+      : `<div class="duel-signal signal-${x.kind} color-${x.color ?? 'none'} speech"><span>${esc(x.word)}</span></div>`),
+    `<div class="duel-signal signal-wait color-none">${cactusArt()}</div>`);
   }
   if (g.step === 'result') {
     const r = g.result;
-    middle = `<div class="duel-signal">${r.winner ? '💥' : '🤷'}</div>`;
+    middle = `<div class="duel-signal ${r.winner ? 'end-bang' : ''}">${r.winner ? burst(goWord(), { cls: 'bang' }) : '🤷'}</div>`;
   }
 
   let footer = '';
@@ -358,8 +364,8 @@ export function renderHost(ctx) {
   }
 
   const arena = ids.length > 2
-    ? `<div class="arena three">${ids.map((id, i) => fighter(id, ['left', 'mid', 'right'][i])).join('')}<div class="arena-mid">${middle}</div></div>`
-    : `<div class="arena">${fighter(ids[0], 'left')}${middle}${fighter(ids[1], 'right')}</div>`;
+    ? `<div class="arena three">${ids.map((id, i) => fighter(id, ['left', 'mid', 'right'][i])).join('')}<div class="arena-mid">${middle}</div>${g.step === 'standoff' ? tumbleArt() : ''}</div>`
+    : `<div class="arena">${fighter(ids[0], 'left')}${middle}${fighter(ids[1], 'right')}${g.step === 'standoff' ? tumbleArt() : ''}</div>`;
   return `
     <section class="duel-live">
       ${label}
@@ -462,7 +468,7 @@ export function renderPlayer(pc) {
   if (g.step === 'intro') {
     return `
       <section class="tap-zone intro duel-intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${cactusArt({ hat: true })}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
         ${sensorOk() ? `<p class="muted">${L('Senzori rade ✅ — telefon niz telo, vrh ka podu; na PUC! ga podigni do vodoravno.', 'Sensors working ✅ — phone at your side, top to the floor; on BANG! raise it to level.')}</p>` : noSensorText()}
@@ -472,7 +478,7 @@ export function renderPlayer(pc) {
   if (g.step === 'skip') {
     return `
       <section class="tap-zone intro">
-        <div class="huge">🌵</div>
+        <div class="huge">${cactusArt()}</div>
         <h2>${L('Nema dvoboja 😢', 'No duel today 😢')}</h2>
         <p class="muted">${L('Premalo telefona sa senzorima pokreta. Idemo dalje!', 'Not enough phones with motion sensors. Moving on!')}</p>
       </section>`;
@@ -537,7 +543,7 @@ export function renderPlayer(pc) {
         <div class="throw-grid">
           ${ids.map((pid) => `
             <button class="throw-target" data-duel="bet" data-v="${pid}">
-              <span class="avatar">${P(pid)?.avatar ?? '❔'}</span><span class="name">${esc(P(pid)?.name ?? '?')}</span>
+              <span class="av-wrap"><span class="avatar">${P(pid)?.avatar ?? '❔'}</span><span class="hat">${hatArt()}</span></span><span class="name">${esc(P(pid)?.name ?? '?')}</span>
             </button>`).join('')}
         </div>
         <p class="muted small">${L(`Tačna opklada +${g.twist === 'jackpot' ? BIG_BET : BET}`, `Right bet +${g.twist === 'jackpot' ? BIG_BET : BET}`)}</p>
@@ -550,7 +556,7 @@ export function renderPlayer(pc) {
   if (local.drew) {
     return `
       <section class="tap-zone done ${local.drew.early ? 'out' : 'ok'}">
-        <div class="huge">${local.drew.early ? '💀' : '💨'}</div>
+        <div class="huge ${local.drew.early ? '' : 'gun-huge fired'}">${local.drew.early ? '💀' : revolverArt({ smoke: true })}</div>
         <h2>${local.drew.early ? L('Prerano!', 'Too early!') : `${local.drew.ms} ms`}</h2>
         <p>${local.drew.early ? L('Trgao/la si se pre PUC!', 'You flinched before BANG!') : pc.state.online ? L('Pucao/la si! Gledaj tablu gore…', 'You fired! Watch the board above…') : L('Pucao/la si! Gledaj TV…', 'You fired! Watch the TV…')}</p>
       </section>`;
@@ -583,7 +589,7 @@ export function renderPlayer(pc) {
       <div class="round-label">${L(`Dvoboj ${g.n}/${g.total}`, `Duel ${g.n}/${g.total}`)}</div>
       ${twistBadge(tw)}
       <p class="muted">${L('Protiv', 'Versus')}: ${foes.map((f) => `${f?.avatar ?? ''} <b>${esc(f?.name ?? '?')}</b>`).join(L(' i ', ' & '))}</p>
-      <div class="huge">${ready ? '🔫' : '👇'}</div>
+      <div class="huge ${ready ? 'gun-huge holstered' : ''}">${ready ? revolverArt() : '👇'}</div>
       <h2>${ready ? L('Telefon je u futroli. Ne mrdaj…', 'Phone holstered. Don’t move…') : L('Spusti telefon niz telo, ekranom ka nozi, vrh ka podu 👇', 'Hold your phone down at your side, screen to your leg, top to the floor 👇')}</h2>
       ${ready ? `<p class="muted">${g.twist === 'high' ? L('Slušaj svoj telefon 👂 — na PUC! podigni ga VISOKO, vrh ka plafonu ☝️', 'Listen to your phone 👂 — on BANG! raise it HIGH, top to the ceiling ☝️') : L('Slušaj svoj telefon 👂 — na PUC! podigni ga do vodoravno', 'Listen to your phone 👂 — on BANG! raise it to level')}</p>` : sensorOk() ? '' : noSensorText()}
     </section>`;

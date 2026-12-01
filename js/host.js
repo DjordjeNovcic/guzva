@@ -63,7 +63,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     try {
       localStorage.setItem(SAVE_KEY(online), JSON.stringify({
         code, online, savedAt: now, phase: state.phase, gameId: state.gameId, selected: state.selected, penalties: state.penalties,
-        party: state.party, players: state.players.map(({ id, name, avatar, total, score, gain, sensor }) => ({ id, name, avatar, total, score, gain, sensor })),
+        party: state.party, players: state.players.map(({ id, name, avatar, total, score, gain, sensor, uid }) => ({ id, name, avatar, total, score, gain, sensor, uid })),
       }));
     } catch { /* pun ili zabranjen storage — nema veze */ }
   }
@@ -343,13 +343,23 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   }
 
   // --- poruke od telefona ---------------------------------------------------
-  net.on(({ type, payload = {}, from }) => {
+  net.on(({ type, payload = {}, from, uid }) => {
     if (type === 'reconnected') { // veza glavnog ekrana se vratila — niko nije „otišao“ zbog nas
       for (const p of state.players) lastSeen.set(p.id, Date.now());
       return broadcast();
     }
-    lastSeen.set(from, Date.now());
     let player = ctx.player(from);
+    // Preko Firebase-a svaka poruka nosi anonimni nalog pošiljaoca (proveren u pravilima baze).
+    // Igrač je vezan za nalog kojim je ušao — poruke „u njegovo ime“ sa drugog naloga se odbacuju.
+    // Izuzetak: ponovni ulazak dok je igrač bez veze (nov telefon / nova kartica).
+    if (uid !== undefined && player) {
+      if (!player.uid) player.uid = uid;
+      else if (player.uid !== uid) {
+        if (type === 'join' && !player.connected) player.uid = uid;
+        else return;
+      }
+    }
+    lastSeen.set(from, Date.now());
 
     switch (type) {
       case 'join': {
@@ -362,7 +372,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
           if (state.players.length >= MAX_PLAYERS) return net.send('full', {}, from);
           // Kad žurka krene, novi igrači ne mogu da uđu (ko je već unutra može da se vrati).
           if (state.phase !== 'lobby') return net.send('started', {}, from);
-          player = { id: from, name, avatar, score: 0, total: 0, connected: true };
+          player = { id: from, name, avatar, score: 0, total: 0, connected: true, uid };
           state.players.push(player);
           sound('join');
         }

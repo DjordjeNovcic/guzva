@@ -5,19 +5,34 @@
     "rooms": {
       "$code": {
         ".validate": "$code.matches(/^[A-Z]{4}$/)",
-        ".read": true,
-        ".write": true,
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || !data.child('owner').exists() || data.child('owner').val() === auth.uid || data.child('createdAt').val() < now - 43200000)",
+        "owner": { ".validate": "newData.val() === auth.uid" },
         "state": { ".validate": "newData.isString() && newData.val().length < 200000" },
+        "closed": { ".validate": "newData.isBoolean()" },
+        "createdAt": { ".validate": "newData.isNumber()" },
         "toHost": {
-          "$msg": { ".validate": "newData.isString() && newData.val().length < 4000" }
+          "$msg": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['m', 'u']) && newData.child('u').val() === auth.uid && newData.child('m').isString() && newData.child('m').val().length < 4000"
+          }
         },
         "inbox": {
           "$player": {
-            "$msg": { ".validate": "newData.isString() && newData.val().length < 4000" }
+            "$msg": {
+              ".write": "auth != null && !newData.exists()",
+              ".validate": "newData.isString() && newData.val().length < 4000"
+            }
           }
         },
-        "closed": { ".validate": "newData.isBoolean()" },
-        "createdAt": { ".validate": "newData.isNumber()" },
+        "peer": {
+          "$player": {
+            "$msg": {
+              ".write": "auth != null",
+              ".validate": "newData.isString() && newData.val().length < 4000"
+            }
+          }
+        },
         "$other": { ".validate": false }
       }
     }

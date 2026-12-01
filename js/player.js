@@ -626,7 +626,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     boardFrame.title = L('Tabla igre', 'Game board');
     boardFrame.setAttribute('aria-hidden', 'true');
     boardFrame.tabIndex = -1;
-    const links = ['style', 'games-a', 'games-b1', 'games-b2', 'games-c'].map((f) => `<link rel="stylesheet" href="${new URL(`css/${f}.css`, location.href).href}">`).join('');
+    const links = ['style', 'art', 'games-a', 'games-b1', 'games-b2', 'games-c'].map((f) => `<link rel="stylesheet" href="${new URL(`css/${f}.css`, location.href).href}">`).join('');
     boardFrame.srcdoc = `<!doctype html><html lang="sr"><head><meta charset="utf-8">${links}</head><body class="host board-body"><main id="app"></main></body></html>`;
     boardFrame.addEventListener('load', () => {
       boardReady = true;

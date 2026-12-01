@@ -1,0 +1,59 @@
+/* 🎨 Crteži za igre (js/art.js) — „strip“ stil: debela crna linija, pune boje, sjaj. */
+
+/* ---------- 🎈 Balon ---------- */
+.balloon-art { display: block; height: 1.3em; width: auto; overflow: visible; }
+.balloon-art .b-body { fill: var(--b-col, #ff2d2d); stroke: #111118; stroke-width: 7; stroke-linejoin: round; }
+.balloon-art .b-knot { fill: var(--b-dark, #c81616); stroke: #111118; stroke-width: 6; stroke-linejoin: round; }
+.balloon-art .b-string { fill: none; stroke: #111118; stroke-width: 5; stroke-linecap: round; }
+.balloon-art .b-shade { fill: rgba(17, 17, 24, .16); }
+.balloon-art .b-shine { fill: rgba(255, 255, 255, .7); }
+.balloon-art .b-stretch { fill: none; stroke: rgba(255, 255, 255, .75); stroke-width: 3.5; stroke-linecap: round; opacity: 0; }
+.balloon-art.panic .b-stretch { opacity: 1; }
+.balloon-art.gold { --b-col: #ffd000; --b-dark: #e09a00; }
+.balloon-art .b-face { fill: #111118; display: none; }
+.balloon-art .f-line { fill: none; stroke: #111118; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.balloon-art .f-white { fill: #fff; stroke: #111118; stroke-width: 5; }
+.balloon-art .f-glint { fill: #fff; }
+.balloon-art .f-mouth { fill: #5a0c0c; stroke: #111118; stroke-width: 6; }
+.balloon-art .f-sweat { fill: #7fd4ff; stroke: #111118; stroke-width: 4; stroke-linejoin: round; animation: b-sweat .9s ease-in infinite; }
+.balloon-art .f-sweat:nth-of-type(2) { animation-delay: .35s; }
+.balloon-art:not(.nervous):not(.panic) .f-calm, .balloon-art.nervous .f-nervous, .balloon-art.panic .f-panic { display: block; }
+.balloon-art .f-calm ellipse { transform-box: fill-box; transform-origin: center; animation: b-blink 3.6s infinite; }
+@keyframes b-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes b-sweat { 0% { transform: translateY(-4px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
+.balloon-art .b-string { transform-box: fill-box; transform-origin: 50% 0; animation: b-string 1.4s ease-in-out infinite; }
+@keyframes b-string { 0%, 100% { transform: skewX(-9deg); } 50% { transform: skewX(9deg); } }
+
+/* „Pumpanje“: svaki novi poen — balon se na tren zgnječi pa nabrekne. */
+.chick-pump { transform-origin: 50% 92%; animation: chick-pump .42s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes chick-pump { 0% { transform: scale(.93, 1.06); } 40% { transform: scale(1.09, .95); } 100% { transform: none; } }
+
+/* ---------- 💥 Pucanje balona ---------- */
+.pop-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 0; }
+.pop-burst i { position: absolute; left: -16px; top: -12px; width: 32px; height: 24px; background: #ff2d2d; border: 3px solid #111118; clip-path: polygon(8% 0, 100% 22%, 78% 100%, 0 74%); opacity: 0; animation: pop-shred 1.15s cubic-bezier(.12, .7, .3, 1) .08s forwards; }
+.pop-burst i:nth-child(3n) { background: #ff6b5e; clip-path: polygon(0 30%, 60% 0, 100% 70%, 30% 100%); }
+.pop-burst i:nth-child(4n) { background: #c81616; }
+.pop-burst.gold i { background: #ffd000; }
+.pop-burst.gold i:nth-child(3n) { background: #ffe77a; }
+.pop-burst.gold i:nth-child(4n) { background: #e09a00; }
+@keyframes pop-shred {
+  0% { opacity: 1; transform: rotate(var(--a)) translateX(10px) rotate(0) scale(var(--s)); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) rotate(var(--r)) scale(calc(var(--s) * .5)); }
+}
+.pop-burst b { position: absolute; left: -110px; top: -110px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, #fff 0 30%, #ffe600 31% 55%, transparent 56%); opacity: 0; animation: pop-flash .5s ease-out forwards; }
+@keyframes pop-flash { 0% { opacity: 1; transform: scale(.2); } 60% { opacity: .9; } 100% { opacity: 0; transform: scale(1.9); } }
+@media (prefers-reduced-motion: reduce) {
+  .balloon-art .f-sweat, .balloon-art .b-string, .balloon-art .f-calm ellipse, .chick-pump { animation: none; }
+  .pop-burst i, .pop-burst b { animation-duration: .01s; }
+}
+
+/* Kukavica: novi balon umesto emotikona */
+.balloon-stage.gold .chick-wobble { filter: drop-shadow(0 0 14px #ffd000); }
+.chick-pop-title { position: relative; display: inline-block; }
+.chick-pop-title span { position: relative; z-index: 1; }
+/* Telefon: mali balon iznad broja (u online sobi se balon već vidi na tabli gore). */
+.chick-mini { font-size: 78px; line-height: 1; height: 150px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 4px; }
+.chick-mini .balloon-art { transform-origin: 50% 96%; transform: scale(calc(.75 + var(--g, 0) * .75)); }
+body.player.online .chick-mini { display: none; }
+@media (max-height: 620px) { .chick-mini { display: none; } }

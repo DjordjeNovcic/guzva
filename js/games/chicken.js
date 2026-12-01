@@ -8,6 +8,7 @@
 // Ko je izašao je tajna do pucanja (g._cashed ostaje na glavnom ekranu; telefon pamti svoje).
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
+import { balloonArt, popBurst } from '../art.js';
 import { pickTwists, randStep, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
 
 export const meta = {
@@ -237,7 +238,7 @@ function balloon(ctx, g) {
   return `
     <div class="balloon-stage ${g.twist === 'gold' ? 'gold' : ''}">
       <div class="chick-balloon" data-key="b${g.round}" style="--grow-ms:${Math.round(growMs(g.rate) * 3 * ctx.speed)}ms">
-        <div class="chick-wobble ${mood}">${g.crack ? `<div class="chick-jolt" data-key="j${g.crack}">🎈</div>` : '🎈'}</div>
+        <div class="chick-wobble ${mood}"><div class="chick-pump" data-key="p${shown(g, shownValue(ctx, g))}:${g.crack ?? 0}"><div class="${g.crack ? 'chick-jolt' : ''}">${balloonArt({ mood, gold: g.twist === 'gold' })}</div></div></div>
       </div>
       ${crack}
     </div>`;
@@ -290,7 +291,7 @@ export function renderHost(ctx) {
     return `
       <section class="game-result chicken-result">
         ${roundLabel}
-        <h1 class="pop-title">${r.allOut ? L('Svi napolju! 😱', 'Everyone’s out! 😱') : L('💥 PUF!', '💥 POP!')}</h1>
+        <h1 class="pop-title chick-pop-title">${r.allOut ? '' : popBurst({ gold: g.twist === 'gold' })}<span>${r.allOut ? L('Svi napolju! 😱', 'Everyone’s out! 😱') : L('💥 PUF!', '💥 POP!')}</span></h1>
         <div class="chicken-timeline"><ol ${resultsAttrs(n)}>${rows}${boomRow}</ol></div>
       </section>`;
   }
@@ -324,6 +325,12 @@ export function renderHost(ctx) {
 function phoneValue(pc) {
   const g = pc.state.game;
   return valueAt(pc.local.elapsed + (performance.now() - pc.local.receivedAt) / (g.speed || 1), g.rate);
+}
+
+// Koliko je balon naduvan (0–1), po satu telefona — za mali balon iznad broja.
+function phoneGrow(pc) {
+  const g = pc.state.game;
+  return growAt(pc.local.elapsed + (performance.now() - pc.local.receivedAt) / (g.speed || 1), g.rate);
 }
 
 function startPhoneLoop(pc) {
@@ -410,6 +417,7 @@ export function renderPlayer(pc) {
     <section class="tap-zone chicken-phone">
       <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
       ${twistBadge(twistOf(g))}
+      <div class="chick-mini" style="--g:${phoneGrow(pc).toFixed(2)}">${balloonArt({ mood: phoneGrow(pc) > 0.7 ? 'panic' : phoneGrow(pc) > 0.45 ? 'nervous' : '', gold: g.twist === 'gold' })}</div>
       <div class="chicken-now ${g.twist === 'gold' ? 'gold' : ''}"><span id="p-value">${shown(g, phoneValue(pc))}</span><small>${L('poena', 'points')}</small></div>
       <div class="cash-btn">${L('IZLAZIM!', 'I’M OUT!')} 🏃</div>
       <p class="muted">${L('ili čekaj još malo… 😈', 'or hold on a bit longer… 😈')}</p>

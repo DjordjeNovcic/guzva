@@ -627,7 +627,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     boardFrame.setAttribute('aria-hidden', 'true');
     boardFrame.tabIndex = -1;
     const links = ['style', 'art', 'games-a', 'games-b1', 'games-b2', 'games-c'].map((f) => `<link rel="stylesheet" href="${new URL(`css/${f}.css`, location.href).href}">`).join('');
-    boardFrame.srcdoc = `<!doctype html><html lang="sr"><head><meta charset="utf-8">${links}</head><body class="host board-body"><main id="app"></main></body></html>`;
+    boardFrame.srcdoc = `<!doctype html><html lang="sr" class="${window.CSS?.registerProperty ? 'has-prop' : ''}"><head><meta charset="utf-8">${links}</head><body class="host board-body"><main id="app"></main></body></html>`;
     boardFrame.addEventListener('load', () => {
       boardReady = true;
       if (boardPending != null) updateBoard(boardPending);

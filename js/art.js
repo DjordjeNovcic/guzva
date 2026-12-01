@@ -44,3 +44,26 @@ export function popBurst({ gold = false, n = 14 } = {}) {
   }).join('');
   return `<div class="pop-burst ${gold ? 'gold' : ''}" aria-hidden="true">${bits}<b></b></div>`;
 }
+
+// 👑 Kruna za pobednika (pada na glavu na postolju).
+export function crownArt() {
+  return `
+    <svg class="crown-art" viewBox="0 0 120 84" aria-hidden="true">
+      <path class="c-body" d="M10 70 L6 22 L36 44 L60 8 L84 44 L114 22 L110 70 Z"/>
+      <path class="c-band" d="M10 58 H110 V74 H10 Z"/>
+      <circle class="c-gem r" cx="60" cy="66" r="6"/><circle class="c-gem b" cx="34" cy="66" r="4.5"/><circle class="c-gem b" cx="86" cy="66" r="4.5"/>
+      <circle class="c-tip" cx="6" cy="22" r="6"/><circle class="c-tip" cx="60" cy="8" r="7"/><circle class="c-tip" cx="114" cy="22" r="6"/>
+      <path class="c-shine" d="M22 40 L30 46 L26 56 Z"/>
+    </svg>`;
+}
+
+// 🎆 Vatromet (kraj žurke): nekoliko rasprskavanja na raznim mestima; svako je krug čestica koje lete napolje.
+export function fireworks(n = 5) {
+  const COL = ['#ffe600', '#ff2d2d', '#ffffff', '#19d38a', '#ff8a00'];
+  return `<div class="fireworks" aria-hidden="true">${Array.from({ length: n }, (_, k) => {
+    const x = 8 + ((k * 23 + 11) % 84);
+    const y = 8 + ((k * 37 + 5) % 42);
+    const bits = Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30 + (k % 2 ? 15 : 0)}deg"></i>`).join('');
+    return `<span style="--x:${x}%; --y:${y}%; --c:${COL[k % COL.length]}; --w:${(0.4 + k * 0.6).toFixed(2)}s">${bits}</span>`;
+  }).join('')}</div>`;
+}

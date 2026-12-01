@@ -33,7 +33,7 @@ U Xcode-u:
 2. U Xcode-u gore izaberi **Any iOS Device (arm64)** → meni **Product → Archive**.
 3. Kad se otvori Organizer: **Distribute App → App Store Connect → Upload**.
 4. Posle 10–30 min verzija se pojavi u App Store Connect → **TestFlight** — dodaj sebe kao testera i probaj.
-5. Za objavu: popuni stranicu aplikacije (opis, slike, privatnost `https://djordjenovcic.github.io/ludnica/privacy.html`, podrška), izaberi build → **Submit for Review**.
+5. Za objavu: popuni stranicu aplikacije (opis, slike, privatnost `https://ludnica.app/privacy.html`, podrška), izaberi build → **Submit for Review**.
 
 Svaka nova verzija: u Xcode-u povećaj **Build** (General → Identity), pa ponovo Archive.
 

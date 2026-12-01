@@ -279,7 +279,7 @@ Workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) objavljuje
 
 Jednom podesi: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-Adresa sajta je `https://<korisnik>.github.io/ludnica/`. Senzori (Dvoboj, Statua) traže HTTPS, a GitHub Pages ga ima.
+Adresa sajta je **https://ludnica.app/** (domen u Cloudflare-u: jedan CNAME zapis `@ → djordjenovcic.github.io`, „DNS only“; na GitHub-u Settings → Pages → Custom domain `ludnica.app`, Enforce HTTPS). Stara adresa `https://djordjenovcic.github.io/ludnica/` sama preusmerava na novu. Senzori (Dvoboj, Statua) traže HTTPS, a GitHub Pages ga ima.
 
 ## Automatska proba
 

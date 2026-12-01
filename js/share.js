@@ -1,7 +1,7 @@
 // 📸 Slika rezultata žurke za deljenje (Viber, WhatsApp, Instagram…). Crta se na telefonu, ništa ne ide na server.
 import { L } from './i18n.js';
 
-const SITE = 'djordjenovcic.github.io/ludnica';
+const SITE = 'ludnica.app';
 
 export async function shareCard(state, myId) {
   const blob = await drawCard(state, myId);

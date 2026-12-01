@@ -9,6 +9,8 @@
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
 import { pickTwists, randStep, reactBar, since, timerPhone, twistBadge } from './common.js';
+import { burst } from '../art/a-fx.js';
+import { bowArt, mudArt, mudSplash, pullerArt } from '../art/rope.js';
 
 export const meta = {
   id: 'rope',
@@ -230,6 +232,46 @@ function finishRound(ctx, round) {
   ctx.after(6500, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
+// Koliko se konopac trese: po tome koliko se tapka (tapova u sekundi po igraču), mereno između dva crtanja.
+let tug = { key: '', at: 0, total: 0, level: 0 };
+function tension(g) {
+  const key = `${g.nonce}:${g.round}`;
+  const now = performance.now();
+  const total = Object.values(g.taps ?? {}).reduce((a, b) => a + b, 0);
+  if (tug.key !== key) tug = { key, at: now, total, level: 0 };
+  else if (now - tug.at >= 400) {
+    const n = Math.max(1, g.teams.red.length + g.teams.blue.length);
+    const rate = (((total - tug.total) / (now - tug.at)) * 1000) / n;
+    tug = { key, at: now, total, level: rate > 6 ? 3 : rate > 3.5 ? 2 : rate > 0.8 ? 1 : 0 };
+  }
+  return tug.level;
+}
+
+// Scena: konopac sa mašnom, vukači oba tima nagnuti unazad, blato u sredini i zastavice do kojih treba dovući mašnu.
+// Sve što se vuče je u jednoj „traci“ koja klizi levo-desno sa g.pos (mašna ide od 38% do 62% širine).
+function ropeScene(ctx, g, lead) {
+  const n = Math.max(g.teams.red.length, g.teams.blue.length, 1);
+  const gap = n > 1 ? Math.min(7, 17 / (n - 1)) : 0;
+  const r = g.result;
+  const poseOf = (team) => (g.step === 'teams' ? 'idle' : g.step !== 'result' ? 'pull' : r.winner === team ? 'win' : r.winner ? 'lose' : 'idle');
+  const side = (team) => g.teams[team].map((id, i) => `
+        <span class="rf-slot ${team}" style="--off:${(9 + i * gap).toFixed(1)}; --k:${i}">${pullerArt(ctx.player(id)?.avatar ?? '❔', { team, pose: poseOf(team) })}</span>`).join('');
+  const tense = g.step === 'pull' ? tension(g) : 0;
+  return `
+      <div class="rope-field rf ${n >= 4 ? 'crowd' : ''} lead-${lead} tense-${tense} ${g.ko < 100 ? 'ko-half' : ''} ${g.gold ? 'gold' : ''} ${r?.winner ? `won-${r.winner}` : ''}" style="--ko:${g.ko}; --pf:${n <= 2 ? 1 : n === 3 ? 0.9 : 0.8}">
+        <div class="zone red"></div><div class="zone blue"></div>
+        <div class="rf-ground"></div>
+        <div class="rf-goal red"><i></i></div><div class="rf-goal blue"><i></i></div>
+        <div class="rf-mud">${mudArt()}${r?.winner ? mudSplash() : ''}</div>
+        <div class="rf-track" style="--pos:${g.pos.toFixed(1)}">
+          <div class="rf-rope"><i></i></div>
+          ${side('red')}${side('blue')}
+          <div class="rf-bow"><b>${bowArt()}</b></div>
+        </div>
+        ${g.step === 'pull' ? `<div class="rf-go">${burst(L('VUCI!', 'PULL!'), { cls: 'go' })}</div>` : ''}
+      </div>`;
+}
+
 function teamColumn(ctx, g, team) {
   const t = TEAMS[team];
   return `
@@ -260,7 +302,6 @@ export function renderHost(ctx) {
   }
 
   const label = `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
-  const knot = 50 + g.pos / 2; // 0..100 %
   const lead = Math.min(3, Math.floor(Math.abs(g.pos) / 25)); // 0..3: koliko se čvor trese
   let title = g.duels ? `<h1>${L('Jedan na jedan!', 'One on one!')}</h1>` : `<h1>${L('Timovi!', 'Teams!')}</h1>`;
   if (g.step === 'pull') title = `<h1 class="rope-go">${L('VUCI! 💪', 'PULL! 💪')}</h1>`;
@@ -283,13 +324,7 @@ export function renderHost(ctx) {
       ${twistBadge(twistOf(g), g.step === 'teams')}
       ${title}
       ${timer}
-      <div class="rope-field lead-${lead} ${g.ko < 100 ? 'ko-half' : ''} ${g.gold ? 'gold' : ''}">
-        <div class="zone red"></div><div class="zone blue"></div>
-        ${g.ko < 100 ? '<div class="ko-line left"></div><div class="ko-line right"></div>' : ''}
-        <div class="rope"></div>
-        <div class="knot" style="left:${knot}%"><span>🎀</span></div>
-        <div class="center-mark"></div>
-      </div>
+${ropeScene(ctx, g, lead)}
       ${count}
       <div class="rope-teams">${teamColumn(ctx, g, 'red')}${teamColumn(ctx, g, 'blue')}</div>
       ${g.step === 'result' && g.result.mvp ? `<p class="muted">💪 ${L('Najjače ruke', 'Strongest arms')}: ${ctx.player(g.result.mvp)?.avatar ?? ''} ${esc(ctx.player(g.result.mvp)?.name ?? '')} (+${MVP})</p>` : ''}
@@ -414,7 +449,7 @@ export function renderPlayer(pc) {
     }
     return `
       <section class="tap-zone result">
-        <div class="huge">${!r.winner ? '🤝' : won ? '🏆' : '😩'}</div>
+        <div class="huge rope-end ${!r.winner ? '' : won ? 'won' : 'lost'}">${!r.winner ? '🤝' : `${pullerArt(pc.state.players.find((p) => p.id === id)?.avatar ?? '🙂', { team: 'red', pose: won ? 'win' : 'lose' })}<i>${won ? '🏆' : mudArt()}</i>`}</div>
         <h2>${!r.winner ? L('Nerešeno', 'Draw') : won ? L('Pobeda!', 'Victory!') : L('Izvukli su vas…', 'They pulled you over…')}</h2>
         <p>${L('Tvojih tapova', 'Your taps')}: <b>${g.taps[id] ?? 0}</b>${r.mvp === id ? L(' — najjače ruke 💪', ' — strongest arms 💪') : ''}</p>
         <p class="pts-big">+${pts}</p>
@@ -444,13 +479,14 @@ export function renderPlayer(pc) {
     : mine > 5 ? L('Vodite! 💪', 'You’re winning! 💪') : mine < -5 ? L('Gubite — JAČE! 😤', 'You’re losing — HARDER! 😤') : L('Izjednačeno!', 'Neck and neck!');
   const swapped = g.swap?.ids.includes(id) ? `<p class="rope-swapped">🔀 ${L(`Sad vučeš za ${t.emoji} ${t.name}!`, `You now pull for ${t.emoji} ${t.name}!`)}</p>` : '';
   return `
-    <section class="tap-zone rope-phone ${team} ${g.gold ? 'gold' : ''}">
+    <section class="tap-zone rope-phone ${team} ${g.gold ? 'gold' : ''}" data-last="${local.lastSide ?? ''}">
       ${timerPhone(g, local)}
       ${g.count ? `<div class="rope-count phone" style="--since:${since(local, 'rope-count', `${key}:${g.count}`)}">${g.gold ? '×2 ' : ''}${g.count}</div>` : ''}
       ${g.twist !== 'classic' ? `<div class="statue-tw rope-tw">${tw.emoji} ${tw.name}</div>` : ''}
-      ${team === 'ffa' ? '' : `<div class="rope-mini"><div class="knot" style="left:${50 + g.pos / 2}%">🎀</div></div>`}
+      ${team === 'ffa' ? '' : `<div class="rope-mini"><i class="rm-mud"></i><div class="knot" style="left:${50 + g.pos / 2}%">${bowArt()}</div></div>`}
       ${swapped}
       <p class="rope-status">${status}</p>
+      <div class="rope-me ${team}">${pullerArt(pc.state.players.find((p) => p.id === id)?.avatar ?? '🙂', { team: 'red', pose: 'me' })}</div>
       <div class="oars">
         <button class="oar ${local.lastSide === 'L' ? 'used' : ''}" data-rope="L">${L('LEVO', 'LEFT')}</button>
         <button class="oar ${local.lastSide === 'R' ? 'used' : ''}" data-rope="R">${L('DESNO', 'RIGHT')}</button>
@@ -482,4 +518,5 @@ export function playerTap(pc, event) {
   // Bez celog ponovnog crtanja: samo brojač i koje dugme je „potrošeno“.
   document.getElementById('my-taps')?.replaceChildren(String(local.mine));
   document.querySelectorAll('.oar').forEach((el) => el.classList.toggle('used', el.dataset.rope === side));
+  document.querySelector('.rope-phone')?.setAttribute('data-last', side); // vukač na ekranu cimne pri svakom tapu
 }

@@ -11,6 +11,8 @@
 import { esc, shuffle } from '../ui.js';
 import { L, byLang } from '../i18n.js';
 import { phoneCue, pickTwists, randPick, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
+import { bits, rays } from '../art/a-fx.js';
+import { boltArt, shatterArt, shockArt } from '../art/reflex.js';
 
 export const meta = {
   id: 'reflex',
@@ -316,7 +318,7 @@ export function renderHost(ctx) {
   if (g.step === 'intro') {
     return `
       <section class="game-intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${boltArt({ face: true })}</div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
         <p class="muted">${L(`Gledaj u svoj telefon · ${g.rounds} rundi · lažnjaci su svaki put drugačiji 😈`, `Watch your phone · ${g.rounds} rounds · the fakes are different every time 😈`)}</p>
@@ -343,9 +345,9 @@ export function renderHost(ctx) {
         </li>`;
     }).join('');
     return `
-      <section class="game-result reflex-result">
+      <section class="game-result reflex-result ${g.result[0]?.ms != null ? 'strike' : ''}" style="--rows:${g.result.length}">
         ${roundLabel}
-        <ol ${resultsAttrs(g.result.length)}>${rows}</ol>
+        <ol ${resultsAttrs(g.result.length)}>${rows}${g.result[0]?.ms != null ? `<li class="rfx-strike" aria-hidden="true">${boltArt()}${bits(8, { cls: 'rfx-sparks', arc: 200, from: -90, near: 1.5, far: 3.4 })}</li>` : ''}</ol>
         ${shameLine(ctx, g)}
         ${renderScoreboard(state)}
       </section>`;
@@ -363,7 +365,10 @@ export function renderHost(ctx) {
       ${roundLabel}
       ${twistBadge(twistOf(g), true)}
       ${ruleLine(g)}
-      ${signalStack(sig, g.last, (s) => `<div class="signal signal-${s.kind} color-${s.color ?? 'none'} ${s.flash ? 'blinky' : ''}" ${s.flash ? `style="--flash:${s.flash}ms"` : ''}>${esc(s.word)}</div>`, '<div class="signal signal-wait color-none">…</div>')}
+      ${signalStack(sig, g.last,
+    // Svaki znak (i lažni i pravi) uleti ISTO: tresne uz zrake udara — po animaciji se ne može znati koji je pravi.
+    (s) => `<div class="signal signal-${s.kind} color-${s.color ?? 'none'} slam ${s.flash ? 'blinky' : ''}" ${s.flash ? `style="--flash:${s.flash}ms"` : ''}>${rays(14, 'sig-rays')}<span class="sig-word">${esc(s.word)}</span></div>`,
+    '<div class="signal signal-wait color-none"><span class="sig-dots" aria-label="…"><i></i><i></i><i></i></span></div>')}
       <ul class="player-row">${chips}</ul>
     </section>`;
 }
@@ -410,12 +415,12 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const key = `${g.nonce}:${g.round}`;
-  if (local.key !== key) { local.key = key; local.mine = null; local.hits = []; local.hitSeqs = []; local.asked = false; }
+  if (local.key !== key) { local.key = key; local.mine = null; local.hits = []; local.hitSeqs = []; local.asked = false; local.tapXY = null; }
 
   if (g.step === 'intro') {
     return `
       <section class="tap-zone intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge">${boltArt({ face: true })}</div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
         <p class="muted">${L('Ceo ekran je dugme. Spremi palac!', 'The whole screen is a button. Thumbs ready!')}</p>
@@ -431,7 +436,7 @@ export function renderPlayer(pc) {
     const pts = r ? (r.pts > 0 ? `+${r.pts}` : String(r.pts)) : '0';
     return `
       <section class="tap-zone result">
-        <div class="huge">${big}</div>
+        <div class="huge ${place === 1 ? 'rfx-first' : ''}">${big}${place === 1 ? boltArt({ cls: 'strike' }) : ''}</div>
         <h2>${line}</h2>
         <p class="pts-big">${pts} ${Math.abs(r?.pts ?? 0) === 1 ? L('poen', 'point') : L('poena', 'points')}</p>
       </section>`;
@@ -450,6 +455,7 @@ export function renderPlayer(pc) {
   if (mine?.out) {
     return `
       <section class="tap-zone done out">
+        ${shatterArt(local.tapXY)}
         <div class="huge">🙈</div>
         <h2>${mine.out === 'prerano' ? L('Prerano!', 'Too early!') : L(`Pao/la si na „${esc(mine.out)}“!`, `You fell for “${esc(mine.out)}”!`)}</h2>
         <p>${L('−1 poen. Pssst — ne odaj ostalima 🤫', '−1 point. Shhh — don’t tell the others 🤫')}</p>
@@ -458,6 +464,7 @@ export function renderPlayer(pc) {
   if (local.hits.length >= need(g)) {
     return `
       <section class="tap-zone done ok">
+        ${shockArt(local.tapXY)}
         <div class="huge">✅</div>
         <h2>${local.hits.length > 1 ? `${local.hits.join(' + ')} ms` : `${local.hits[0]} ms`}</h2>
         <p>${L('Čekamo ostale…', 'Waiting for the others…')}</p>
@@ -483,6 +490,7 @@ export function renderPlayer(pc) {
   const halfDone = local.hits.length ? `<p class="reflex-half">✅ 1/2 — ${L('još jedan!', 'one more!')}</p>` : '';
   return `
     <section class="tap-zone signal-${sig.kind} color-${sig.color ?? 'none'}">
+      ${sig.kind === 'wait' ? '' : rays(12, 'tap-rays')}
       <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
       ${g.twist !== 'classic' ? `<div class="reflex-top">${twistBadge(twistOf(g))}</div>` : ''}
       ${sig.kind === 'wait' ? ruleLine(g) : ''}
@@ -500,12 +508,14 @@ export function onPrivate(pc, type, payload) {
   pc.render();
 }
 
-export function playerTap(pc) {
+export function playerTap(pc, event) {
   const g = pc.state.game;
   if (!g || g.step !== 'live') return;
   const { local, id } = pc;
   if (local.mine || local.hits.length >= need(g)) return;
   if (!g.ids.includes(id)) return; // ušao usred runde — igra od sledeće
+  // Gde je prst — odatle kreće talas (ili pukotina, ako je prerano).
+  local.tapXY = event?.clientX != null ? [Math.round(event.clientX), Math.round(event.clientY)] : null;
 
   const saw = g.signal?.kind ?? 'wait';
   const payload = { nonce: g.nonce, round: g.round, saw };

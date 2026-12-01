@@ -8,6 +8,8 @@
 // na kraju; glas „Nema uljeza“ +2), dva uljeza, uljez zna, dva kruga, tri reči, pantomima, brzo, na slovo.
 import { esc, shuffle } from '../ui.js';
 import { P, intro, introPhone, normalize, pickFresh, pickTwists, randPick, randStep, reactBar, resultsAttrs, revealSound, sameAnswer, startTimer, stopTimer, takeDraft, textForm, timerPhone, twistBadge } from './common.js';
+import { ballotBox, burstBack, sparks, spot, spyArt, stamp } from '../art/bfx.js';
+import { bubble, magnifierArt, micArt } from '../art/imposter.js';
 import { L, byLang, getLang } from '../i18n.js';
 
 export const meta = {
@@ -18,6 +20,9 @@ export const meta = {
   voice: true, // igra se pričanjem: u online sobi glas ostaje uključen
   get rules() { return L('Svi imaju istu tajnu reč — osim <b>uljeza</b>, koji ima sličnu (i ne zna to!). Redom recite <b>naglas po jednu asocijaciju</b>, pa glasajte ko je uljez (ili „🤷 Nema uljeza“ — ponekad ga stvarno nema!).', 'Everyone has the same secret word — except the <b>imposter</b>, who has a similar one (and doesn\'t know it!). Take turns saying <b>one association out loud</b>, then vote for the imposter (or “🤷 No imposter” — sometimes there really isn\'t one!).'); },
 };
+
+// Crtež umesto emotikona na uvodnom ekranu (TV i telefon).
+const hero = () => ({ ...meta, emoji: `<span class="intro-art ia-imp">${spyArt()}${magnifierArt()}</span>` });
 
 const VOTE_MS = 25000;
 const GUESS_MS = 25000;
@@ -287,11 +292,14 @@ function finish(ctx, round, guessed, caught = true) {
   g.result = { imps, imposter: imps[0] ?? null, word: g._word, fake: g._fake, caught: allCaught, caughtOf, guessed, gained, dodged, counts, knows: g._twist === 'knows' };
   g.twist = g._twist; // skriveni preokret („nema uljeza“) sada izlazi na videlo
   g.step = 'reveal';
-  ctx.sound(!imps.length ? 'win' : allCaught && !guessed ? 'end' : 'boom');
+  // Lupa prvo pređe preko igrača (SWEEP_MS), pa tek onda udarac — uljez je otkriven.
+  ctx.after(SWEEP_MS, () => ctx.sound(!imps.length ? 'win' : allCaught && !guessed ? 'end' : 'boom'));
   revealSound(ctx, g.ids.length);
   ctx.broadcast();
   ctx.after(8000 + g.ids.length * 380, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
+
+const SWEEP_MS = 1900; // koliko lupa „traži“ uljeza pre otkrivanja
 
 // Tajmer na TV-u: nov element za svako odbrojavanje (data-key) i stalan stil. timerHost iz common.js
 // pri svakom osvežavanju table menja animation-delay, a browser tada „računa dvaput“ (traka ide duplo brže).
@@ -301,7 +309,7 @@ export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
   if (g.step === 'intro') {
-    return intro(meta, ctx.online
+    return intro(hero(), ctx.online
       ? L(`${g.rounds} runde · svako po jednu asocijaciju · glas „🤷 Nema uljeza“ +${NOBODY} kad ga stvarno nema · pazi na preokrete 🌀 · 🎙️ glas ostaje uključen tokom igre — uključi ga!`, `${g.rounds} rounds · one association each · “🤷 No imposter” +${NOBODY} when there really isn't one · watch for twists 🌀 · 🎙️ voice stays on during this game — turn it on!`)
       : L(`${g.rounds} runde · svako po jednu asocijaciju · glas „🤷 Nema uljeza“ +${NOBODY} kad ga stvarno nema · pazi na preokrete 🌀 · igra se NAGLAS 🗣️`, `${g.rounds} rounds · one association each · “🤷 No imposter” +${NOBODY} when there really isn't one · watch for twists 🌀 · played OUT LOUD 🗣️`));
   }
@@ -315,8 +323,9 @@ export function renderHost(ctx) {
       <section class="talk-live" data-twist="${g.twist}">${label}
         ${badge}
         <p class="muted">${L('Pogledaj svoju reč na telefonu', 'Check your word on your phone')}${ctx.online && g.twist !== 'mime' ? ` · 🎙️ ${L('pričajte preko glasa', 'talk over voice')}` : ''}${lap}</p>
+        <div class="imp-slot"><div class="imp-stage" data-key="sp${g.round}-${g.turn}">${spot()}<span class="avatar">${P(players, speaker)?.avatar ?? ''}</span>${bubble(g.twist === 'mime' ? '🤐' : undefined)}</div></div>
         <h1 class="big-question">${g.twist === 'mime' ? '🤐' : '🗣️'} ${P(players, speaker)?.avatar ?? ''} ${esc(P(players, speaker)?.name ?? '')} — ${sayWhat(g)}</h1>
-        ${tvTimer(g, `${g.round}-${g.turn}`)}
+        <div class="imp-slot">${tvTimer(g, `${g.round}-${g.turn}`)}</div>
         <ul class="player-row">${g.ids.map((id, i) => `<li class="player-chip ${id === speaker ? 'has-bomb' : i < g.turn % n ? 'cashed' : ''} ${P(players, id)?.connected ? '' : 'away'}"><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span></li>`).join('')}</ul>
       </section>`;
   }
@@ -324,7 +333,7 @@ export function renderHost(ctx) {
     return `
       <section class="talk-live">${label}
         ${badge}
-        <div class="huge">🗳️</div><h1>${g.twist === 'two' ? L('Ko su uljezi?', 'Who are the imposters?') : L('Ko je uljez?', 'Who is the imposter?')}</h1>
+        <div class="vote-hero">${ballotBox(Object.keys(g.voted ?? {}).length)}</div><h1>${g.twist === 'two' ? L('Ko su uljezi?', 'Who are the imposters?') : L('Ko je uljez?', 'Who is the imposter?')}</h1>
         <p class="rules">${L('Glasajte na telefonu', 'Vote on your phone')} · ${Object.keys(g.voted ?? {}).length}/${g.ids.length}</p>
         ${tvTimer(g, `v${g.round}`)}
       </section>`;
@@ -333,7 +342,7 @@ export function renderHost(ctx) {
     const imp = P(players, g.imposter);
     return `
       <section class="talk-live">${label}
-        <div class="sab-unmask"><span class="avatar">${imp?.avatar ?? ''}</span> ${esc(imp?.name ?? '')} 🕵️</div>
+        <div class="sab-unmask imp-caught"><span class="sab-spy">${spot()}${spyArt('caught')}${sparks(12)}</span><span class="avatar">${imp?.avatar ?? ''}</span> ${esc(imp?.name ?? '')}</div>
         <h1>${L('UHVAĆEN/A! Poslednja šansa: pogodi reč ostalih…', 'CAUGHT! Last chance: guess everyone else\'s word…')}</h1>
         ${tvTimer(g, `g${g.round}`)}
       </section>`;
@@ -351,9 +360,19 @@ export function renderHost(ctx) {
   const target = (on) => (on === 'none' ? '🤷' : P(players, on)?.avatar ?? '');
   // Ko je za koga glasao, red po red (najviše poena poslednji).
   const rows = g.ids.map((id) => ({ id, pts: r.gained[id] ?? 0, votes: r.counts[id] ?? 0 })).sort((a, b) => b.pts - a.pts || b.votes - a.votes);
+  // Lupa pređe preko svih igrača, pa stane na uljezu (ili zbunjeno na sredini — „nema uljeza“).
+  const n = g.ids.length;
+  const stop = imps.length ? g.ids.indexOf(imps[0]) : (n - 1) / 2;
+  const sweep = Math.round(SWEEP_MS * ctx.speed);
+  const lineup = `
+    <div class="imp-lineup" style="--n:${n}; --to:${stop}">
+      ${g.ids.map((id) => `<span class="imp-cell ${imps.includes(id) ? 'is-imp' : ''}">${imps.includes(id) ? burstBack('red') : ''}<span class="avatar">${P(players, id)?.avatar ?? ''}</span></span>`).join('')}
+      <span class="imp-glass">${magnifierArt()}${imps.length ? '' : '<b>?</b>'}</span>
+    </div>`;
   return `
-    <section class="talk-live imp-reveal ${imps.length ? '' : 'no-imp'}">${label}
-      ${imps.length ? `<div class="sab-unmask">${imps.map((id) => `<span class="imp-who"><span class="avatar">${P(players, id)?.avatar ?? ''}</span> ${esc(P(players, id)?.name ?? '')}</span>`).join(' ')} 🕵️</div>` : `<div class="sab-unmask">🤷</div>${badge}`}
+    <section class="talk-live imp-reveal ${imps.length ? '' : 'no-imp'}" style="--sweep:${sweep}ms">${label}
+      ${lineup}
+      ${imps.length ? `<div class="sab-unmask">${imps.map((id) => `<span class="imp-who"><span class="avatar">${P(players, id)?.avatar ?? ''}</span> ${esc(P(players, id)?.name ?? '')}</span>`).join(' ')} <span class="sab-spy">${spyArt(r.caught && !r.guessed ? 'caught' : 'smug')}</span></div>` : `<div class="sab-unmask">${stamp(L('NEMA ULJEZA!', 'NO IMPOSTER!'), 'ink')}</div>${badge}`}
       <h2>${L('Reč', 'Word')}: <b class="accent">${esc(r.word)}</b>${imps.length ? ` · ${r.knows ? L('trag uljeza', 'the imposter\'s clue') : many ? L('uljezi su imali', 'the imposters had') : L('uljez je imao/la', 'the imposter had')}: <b class="hot">${esc(r.fake)}</b>` : ''}${g.guess ? ` · ${L('pogađao/la', 'guessed')}: „${esc(g.guess)}“` : ''}${nobody ? ` · 🤷 ${L('Nema uljeza', 'No imposter')}: ${nobody}` : ''}</h2>
       <h1 class="${!imps.length ? 'caught' : r.caught && !r.guessed ? 'caught' : 'escaped'}">${verdict}</h1>
       <ol ${resultsAttrs(rows.length)}>
@@ -361,7 +380,7 @@ export function renderHost(ctx) {
           <li class="result-row" style="--i:${i}">
             <span class="place">${row.votes}×</span>
             <span class="avatar">${P(players, row.id)?.avatar ?? ''}</span>
-            <span class="name">${esc(P(players, row.id)?.name ?? '')} ${imps.includes(row.id) ? '🕵️' : ''}</span>
+            <span class="name">${esc(P(players, row.id)?.name ?? '')} ${imps.includes(row.id) ? '<span class="imp-tag">🕵️</span>' : ''}</span>
             <span class="muted">${imps.includes(row.id) ? (r.dodged ? L(`izbegao/la ${r.dodged} glas(a)`, `dodged ${r.dodged} vote(s)`) : '') : g.votes[row.id] ? `🗳️ → ${target(g.votes[row.id])}${imps.includes(g.votes[row.id]) || (!imps.length && g.votes[row.id] === 'none') ? ' ✅' : ''}` : L('nije glasao/la', 'didn\'t vote')}</span>
             <span class="pts ${row.pts ? 'plus' : ''}">+${row.pts}</span>
           </li>`).join('')}
@@ -388,7 +407,7 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const players = pc.state.players;
-  if (g.step === 'intro') return introPhone(meta, L('Ne pokazuj nikome svoju reč 🤫 Uljez ne zna da je uljez!', 'Don\'t show anyone your word 🤫 The imposter doesn\'t know they\'re the imposter!'));
+  if (g.step === 'intro') return introPhone(hero(), L('Ne pokazuj nikome svoju reč 🤫 Uljez ne zna da je uljez!', 'Don\'t show anyone your word 🤫 The imposter doesn\'t know they\'re the imposter!'));
   const key = `${g.nonce}:${g.round}`;
   const got = local.word?.key === key ? local.word : null;
   // „Uljez zna“: uljez umesto reči ima samo trag.
@@ -410,12 +429,13 @@ export function renderPlayer(pc) {
         <p class="muted">${L('Tvoja reč:', 'Your word:')}</p>
         ${wordBox}
         ${timerPhone(g, local)}
+        ${mine ? `<div class="imp-mic">${micArt()}</div>` : ''}
         <h2>${mine ? `${g.twist === 'mime' ? '🤐' : '🗣️'} ${L('Ti si na redu', 'Your turn')} — ${sayWhat(g, true)}` : `${L('Na redu', 'Up now')}: ${P(players, speaker)?.avatar ?? ''} ${esc(P(players, speaker)?.name ?? '')}`}</h2>
         ${mine ? `<button class="btn primary big" data-g="said">${L('Rekao/la sam ✅', 'Said it ✅')}</button>` : ''}
       </section>`;
   }
   if (g.step === 'vote') {
-    if (g.voted?.[id] || local.voted === key) return `<section class="tap-zone intro"><div class="huge">🗳️</div><h2>${L('Glasao/la si', 'You voted')}</h2>${timerPhone(g, local)}${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
+    if (g.voted?.[id] || local.voted === key) return `<section class="tap-zone intro vote-sent"><div class="vote-hero phone">${ballotBox(1)}</div><h2>${L('Glasao/la si', 'You voted')}</h2>${timerPhone(g, local)}${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
     return `
       <section class="tap-zone talk-phone">
         ${badge}
@@ -430,7 +450,8 @@ export function renderPlayer(pc) {
       const sent = local.sent?.key === key ? local.sent.text : null;
       return `
         <section class="tap-zone talk-phone evil">
-          <h2>${L('🕵️ Ti si bio/la uljez!', '🕵️ You were the imposter!')}</h2>
+          <div class="huge sab-role">${spyArt('caught')}</div>
+          <h2>${L('Ti si bio/la uljez!', 'You were the imposter!')}</h2>
           <p>${got?.knows ? L(`Trag je bio „${esc(got.clue ?? '')}“. Pogodi reč ostalih:`, `Your clue was “${esc(got.clue ?? '')}”. Guess everyone else's word:`) : L(`Tvoja reč „${esc(myWord ?? '')}“ nije ista kao kod ostalih. Pogodi njihovu reč:`, `Your word “${esc(myWord ?? '')}” isn't the same as everyone else's. Guess their word:`)}</p>
           ${timerPhone(g, local)}
           ${sent
@@ -449,7 +470,7 @@ export function renderPlayer(pc) {
     : mine ? L('Bio/la si uljez!', 'You were the imposter!') : `${imps.length > 1 ? L('Uljezi', 'Imposters') : L('Uljez', 'Imposter')}: ${imps.map((i) => esc(P(players, i)?.name ?? '')).join(' + ')}`;
   return `
     <section class="tap-zone result">
-      <div class="huge">${mine ? '🕵️' : pts ? '🎯' : '🙈'}</div>
+      <div class="huge ${mine ? 'sab-role' : ''}">${mine ? spyArt(r.caughtOf?.[id] && !r.guessed ? 'caught' : 'smug') : pts ? '🎯' : '🙈'}</div>
       <h2>${title}</h2>
       <p>${L('Reč', 'Word')}: <b>${esc(r.word)}</b>${imps.length ? ` · ${L('uljez', 'imposter')}: <b>${esc(r.fake)}</b>` : ''}</p>
       <p class="pts-big">+${pts}</p>

@@ -10,6 +10,8 @@ import { esc, shuffle } from '../ui.js';
 import { L, getLang } from '../i18n.js';
 import { play } from '../sound.js';
 import { pickTwists, randPick, randStep, reactBar, resultsAttrs, revealSound, since, twistBadge } from './common.js';
+import { sparks } from '../art/bfx.js';
+import { cupArt, glint } from '../art/words.js';
 
 export const meta = {
   id: 'words',
@@ -363,8 +365,10 @@ async function finishRound(ctx, round) {
   ctx.after(8000 + rows.length * 300, () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
-function tiles(letters, cls = '', rule = null, hidden = 0) {
-  return `<div class="letter-row ${cls} ${letters.length + hidden > 12 ? 'many' : ''}">${letters.map((l) => `<span class="tile ${rule?.gold === l ? 'gold' : ''}">${esc(l.toUpperCase())}</span>`).join('')}${'<span class="tile ghost">?</span>'.repeat(hidden)}</div>`;
+// Pločice na TV-u: svaka ima ključ (slovo koje tek stigne „na kapaljku“ je nov element, pa upadne samo ono)
+// i svoj redni broj --n (dele se jedna po jedna). `drip`: slova stižu usput — nova upadaju odmah.
+function tiles(letters, cls = '', rule = null, hidden = 0, drip = false) {
+  return `<div class="letter-row ${cls} ${letters.length + hidden > 12 ? 'many' : ''}">${letters.map((l, i) => `<span class="tile ${rule?.gold === l ? 'gold' : ''}" data-key="l${i}" style="--n:${drip && i >= 6 ? 0 : i}; --tilt:${((i * 7) % 5) - 2}deg">${esc(l.toUpperCase())}${rule?.gold === l ? glint() : ''}</span>`).join('')}${Array.from({ length: hidden }, (_, k) => `<span class="tile ghost" data-key="g${letters.length + k}">?</span>`).join('')}</div>`;
 }
 
 // Reč koja se otkriva slovo po slovo (posle reda u listi rezultata).
@@ -388,7 +392,7 @@ export function renderHost(ctx) {
   if (g.step === 'intro') {
     return `
       <section class="game-intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge"><span class="intro-art ia-words"><i>A</i><i>B</i><i>C</i></span></div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
         <p class="muted">${L(`${g.rounds} runde · 11–15 slova · 40–60 s · reč možeš da pošalješ više puta — računa se najduža · pazi na preokrete! 🌀`, `${g.rounds} rounds · 11–15 letters · 40–60 s · send as many words as you like — your longest counts · watch for twists! 🌀`)}</p>
@@ -419,7 +423,7 @@ export function renderHost(ctx) {
             const p = ctx.player(r.id);
             const rowDelay = 250 + (Math.min(n, 10) - i - 1) * 380;
             return `
-              <li class="result-row ${r.word ? '' : 'is-out'}" style="--i:${i}">
+              <li class="result-row ${r.word ? '' : 'is-out'} ${r.top ? 'is-top' : ''}" style="--i:${i}; --word-ms:${rowDelay + 200 + (r.word?.length ?? 0) * LETTER_MS}ms">
                 <span class="place">${r.val || '–'}</span>
                 <span class="avatar">${p?.avatar ?? '❔'}</span>
                 <span class="name">${esc(p?.name ?? '?')} ${r.top ? `<span class="tag-pill lion">🏆 +${LONGEST_BONUS}</span>` : ''}${r.letters ? `<small class="own-letters">${up(r.letters.join(''))}</small>` : ''}${short && r.count ? `<small class="own-letters">${r.count} ${L('reči', 'words')}</small>` : ''}</span>
@@ -442,9 +446,9 @@ export function renderHost(ctx) {
     <section class="words-live ${g.hurry ? 'hurry' : ''}">
       ${label}
       ${ruleLine(g)}
-      ${g.own ? `<div class="own-note">🎁 ${L('Pogledaj svoja slova na telefonu!', 'Check your own letters on your phone!')}</div>` : tiles(g.letters, '', g.rule, drip)}
+      <div class="words-slot">${g.own ? `<div class="own-note">🎁 ${L('Pogledaj svoja slova na telefonu!', 'Check your own letters on your phone!')}</div>` : `<div class="tile-wave ${g.alert ? 'wave' : 'deal'}" data-key="w${g.round}:${g.alert?.seq ?? 0}">${tiles(g.letters, '', g.rule, drip, g.rule?.twist === 'drip')}</div>`}</div>
       <div class="word-timer" data-key="wt-${g.round}"><div style="animation-duration:${Math.round(g.total)}ms"></div></div>
-      <div class="sab-alert ${g.alert ? '' : 'empty'}" data-seq="${g.alert?.seq ?? 0}">${g.alert ? esc(g.alert.text) : ''}</div>
+      <div class="words-slot"><div class="sab-alert words-alert ${g.alert ? '' : 'empty'}" data-seq="${g.alert?.seq ?? 0}">${g.alert ? `${sparks(12)}${esc(g.alert.text)}` : ''}</div></div>
       <ul class="player-row">${chips}</ul>
     </section>`;
 }
@@ -470,7 +474,7 @@ export function renderPlayer(pc) {
   if (g.step === 'intro') {
     return `
       <section class="tap-zone intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge"><span class="intro-art ia-words"><i>A</i><i>B</i><i>C</i></span></div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
         <p class="muted">${L('Tapkaj slova redom, pa „Pošalji“. Probaj više puta!', 'Tap the letters in order, then “Send”. Try as often as you like!')}</p>
@@ -489,8 +493,8 @@ export function renderPlayer(pc) {
     const at = 250 + (Math.min(rows.length, 10) - Math.max(0, i) - 1) * 380;
     return `
       <section class="tap-zone result words-phone-result" style="--late:${at}ms">
-        <div class="huge">${r?.top ? '🏆' : r?.word ? '📖' : '🤐'}</div>
-        <h2>${r?.word ? esc(r.word.toUpperCase()) : L('Bez reči', 'No word')}</h2>
+        <div class="huge ${r?.top ? 'words-cup' : ''}">${r?.top ? `${sparks(12)}${cupArt()}` : r?.word ? '📖' : '🤐'}</div>
+        <h2 class="${r?.word ? 'word-tiles' : ''}">${r?.word ? [...r.word.toUpperCase()].map((ch, k) => `<i style="--k:${k}">${esc(ch)}</i>`).join('') : L('Bez reči', 'No word')}</h2>
         ${g.result.short && r?.count ? `<p class="muted">${L('Različitih reči', 'Different words')}: <b>${r.count}</b></p>` : ''}
         <p class="pts-big">+${r?.pts ?? 0}</p>
         ${g.result.longest.length ? `<p class="muted">${L('Najduže moguće', 'Longest possible')}: <b>${esc(g.result.longest[0].toUpperCase())}</b></p>` : ''}
@@ -533,21 +537,25 @@ export function renderPlayer(pc) {
       : `❌ ${esc(last.word.toUpperCase())} — ${why[last.reason] ?? why.rečnik}`
     : L('Složi reč i pošalji', 'Make a word and send it');
   const hidden = rule.twist === 'drip' ? Math.max(0, (g.n ?? 0) - letters.length) : 0;
+  // Satovi za animacije (ekran se stalno crta iznova): poslednje tapnuto slovo i odgovor na poslatu reč.
+  const grew = local.pick.length > (local.pickWas ?? 0);
+  const pickClock = since(local, 'word-pick', `${key}:${local.pick.join()}`);
+  const fbClock = since(local, 'word-feedback', `${key}:${last ? `${last.word}:${last.ok}:${last.n ?? ''}` : ''}`);
   return `
     <section class="tap-zone words-phone ${hurry ? 'hurry' : ''}" data-twist="${esc(rule.twist ?? 'classic')}" data-gold="${esc(rule.gold ?? '')}" data-start="${esc(rule.start ?? '')}" data-min="${minLen(rule)}">
       <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
       ${ruleLine(g)}
       ${timer(g.total, left)}
-      <div class="word-now">${word ? esc(word.toUpperCase()) : '<span class="muted">…</span>'}</div>
-      <div class="phone-tiles">
-        ${letters.map((l, i) => `<button class="tile ${local.pick.includes(i) ? 'used' : ''} ${rule.gold === l ? 'gold' : ''}" data-w="tile" data-v="${i}">${esc(l.toUpperCase())}</button>`).join('')}${'<span class="tile ghost">?</span>'.repeat(hidden)}
+      <div class="word-now" style="--since:${pickClock}">${word ? [...word.toUpperCase()].map((ch, k) => `<i class="${k === word.length - 1 && grew ? 'new' : ''}">${esc(ch)}</i>`).join('') : '<span class="muted">…</span>'}</div>
+      <div class="phone-tiles ${last ? (last.ok ? 'wave' : 'nope') : ''}" style="--since:${fbClock}; --pick:${pickClock}">
+        ${letters.map((l, i) => `<button class="tile ${local.pick.includes(i) ? 'used' : ''} ${grew && local.pick[local.pick.length - 1] === i ? 'just' : ''} ${rule.gold === l ? 'gold' : ''}" data-w="tile" data-v="${i}" style="--i:${i}">${esc(l.toUpperCase())}</button>`).join('')}${'<span class="tile ghost">?</span>'.repeat(hidden)}
       </div>
       <div class="word-actions">
         <button class="btn" data-w="back">⌫</button>
         <button class="btn" data-w="clear">✖</button>
         <button class="btn primary" data-w="send" ${word.length < 2 ? 'disabled' : ''}>${L('Pošalji', 'Send')}</button>
       </div>
-      <p class="word-feedback ${last ? (last.ok ? 'ok' : 'bad') : ''}" style="--since:${since(local, 'word-feedback', `${key}:${last ? `${last.word}:${last.ok}:${last.n ?? ''}` : ''}`)}">${feedback}</p>
+      <p class="word-feedback ${last ? (last.ok ? 'ok' : 'bad') : ''}" style="--since:${fbClock}">${last?.ok ? sparks(10) : ''}${feedback}</p>
       <p class="muted">${short ? `${L('Tvojih reči', 'Your words')}: <b>${mine?.count ?? 0}</b>` : `${L('Tvoja najduža', 'Your longest')}: <b>${best ? `${esc(best.toUpperCase())} (${best.length})` : '—'}</b>`}</p>
     </section>`;
 }
@@ -558,6 +566,7 @@ export function playerTap(pc, event) {
   if (!btn || !g || g.step !== 'play') return;
   const { local } = pc;
   const what = btn.dataset.w;
+  local.pickWas = local.pick.length; // da se zna da li je slovo upravo dodato (animacija „uskoči“)
   if (what === 'tile') {
     const i = Number(btn.dataset.v);
     if (!local.pick.includes(i)) local.pick.push(i);

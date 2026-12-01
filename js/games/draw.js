@@ -8,6 +8,8 @@
 // pomoći su nasumični, a svaka runda može imati „preokret“ (jedan potez, bez boja, naslepo, blic…).
 import { esc, shuffle } from '../ui.js';
 import { P, editDistance, intro, introPhone, normalize, pickFresh, pickTwists, randStep, reactBar, sameAnswer, startTimer, stopTimer, takeDraft, textForm, timerPhone, twistBadge } from './common.js';
+import { sparks, stamp, starPts } from '../art/bfx.js';
+import { paletteArt, pencilArt, tapes } from '../art/draw.js';
 import { L, getLang } from '../i18n.js';
 
 export const meta = {
@@ -17,6 +19,9 @@ export const meta = {
   min: 3,
   get rules() { return L('Jedan crta tajnu reč prstom, ostali pogađaju kucanjem. Prvi koji pogodi <b>+3</b>, drugi <b>+2</b>, ostali <b>+1</b> — crtač <b>+1</b> za svakog ko pogodi (do +3). Teže reči ★★★ donose više.', 'One player draws a secret word with their finger, the rest type their guesses. First to guess <b>+3</b>, second <b>+2</b>, others <b>+1</b> — the artist gets <b>+1</b> for everyone who guesses (up to +3). Harder words ★★★ pay more.'); },
 };
+
+// Crtež umesto emotikona na uvodnom ekranu (TV i telefon).
+const hero = () => ({ ...meta, emoji: `<span class="intro-art ia-draw">${paletteArt()}</span>` });
 
 const REVEAL_MS = 6000;
 const DRAWER_CAP = 3;
@@ -224,22 +229,25 @@ export function onMessage(ctx, from, type, payload) {
     if (!text) return;
     if (isRight(text, g._word)) {
       g.guessed.push(from);
-      g.feed = [...g.feed, { id: from, ok: true }].slice(-6);
+      g.feed = [...g.feed, { id: from, ok: true, k: feedKey(g) }].slice(-6);
       ctx.sound('cash');
       ctx.sendTo(from, 'draw-guess', { nonce: g.nonce, round: g.round, text, res: 'ok' });
       const guessers = g.ids.filter((id) => id !== g.drawer && ctx.player(id)?.connected);
       if (guessers.every((id) => g.guessed.includes(id))) return endRound(ctx, g.round);
     } else if (isClose(text, g._word)) {
       // Skoro pogođeno: na TV-u bez teksta (odalo bi reč), a pogađač dobije „blizu!“.
-      g.feed = [...g.feed, { id: from, close: true }].slice(-6);
+      g.feed = [...g.feed, { id: from, close: true, k: feedKey(g) }].slice(-6);
       ctx.sendTo(from, 'draw-guess', { nonce: g.nonce, round: g.round, text, res: 'close' });
     } else {
-      g.feed = [...g.feed, { id: from, text }].slice(-6);
+      g.feed = [...g.feed, { id: from, text, k: feedKey(g) }].slice(-6);
       ctx.sendTo(from, 'draw-guess', { nonce: g.nonce, round: g.round, text, res: 'no' });
     }
     ctx.broadcast();
   }
 }
+
+// Redni broj pokušaja (ključ za animaciju: nov pokušaj = nov element na vrhu liste).
+const feedKey = (g) => (g.feedN = (g.feedN ?? 0) + 1);
 
 const clampPt = (pt) => [Math.max(0, Math.min(1000, Math.round(Number(pt?.[0]) || 0))), Math.max(0, Math.min(1000, Math.round(Number(pt?.[1]) || 0)))];
 
@@ -288,24 +296,33 @@ const tvTimer = (g, key) => (g.until ? `<div class="word-timer" data-key="tt-${k
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} ${g.rounds < 5 ? 'runde' : 'rundi'} · svako crta jednom · oko ${g.drawMs / 1000} s po crtežu · ★ laka / ★★ srednja (crtač +1) / ★★★ teška reč (svi +1) · pazi na preokrete! 🌀`, `${g.rounds} rounds · everyone draws once · about ${g.drawMs / 1000} s per drawing · ★ easy / ★★ medium (artist +1) / ★★★ hard word (everyone +1) · watch for twists! 🌀`));
+  if (g.step === 'intro') return intro(hero(), L(`${g.rounds} ${g.rounds < 5 ? 'runde' : 'rundi'} · svako crta jednom · oko ${g.drawMs / 1000} s po crtežu · ★ laka / ★★ srednja (crtač +1) / ★★★ teška reč (svi +1) · pazi na preokrete! 🌀`, `${g.rounds} rounds · everyone draws once · about ${g.drawMs / 1000} s per drawing · ★ easy / ★★ medium (artist +1) / ★★★ hard word (everyone +1) · watch for twists! 🌀`));
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>`;
   const drawer = P(players, g.drawer);
-  const feed = (g.feed ?? []).map((f) => `<li class="${f.ok ? 'ok' : f.close ? 'close' : ''}">${P(players, f.id)?.avatar ?? ''} ${f.ok ? `<b>${esc(P(players, f.id)?.name ?? '')} ${L('je pogodio/la!', 'got it!')} ✅</b>` : f.close ? `<b>🔥 ${L('blizu!', 'close!')}</b>` : esc(f.text)}</li>`).join('');
+  // Najnoviji pokušaj je na vrhu (sa ključem): samo on „uleti“, ostali se samo pomere.
+  const feed = [...(g.feed ?? [])].reverse().map((f) => `<li class="${f.ok ? 'ok' : f.close ? 'close' : ''}" data-key="f${f.k ?? ''}">${P(players, f.id)?.avatar ?? ''} ${f.ok ? `<b>${esc(P(players, f.id)?.name ?? '')} ${L('je pogodio/la!', 'got it!')} ✅</b>` : f.close ? `<b>🔥 ${L('blizu!', 'close!')}</b>` : esc(f.text)}</li>`).join('');
+  // Tačan pogodak: pečat „TAČNO!“ sa konfetama (nov element za svakog ko pogodi).
+  const last = g.step === 'draw' && g.guessed?.length ? P(players, g.guessed[g.guessed.length - 1]) : null;
+  const hit = `<div class="draw-hit-slot">${last ? `<div class="draw-hit" data-key="h${g.guessed.length}"><svg class="dh-burst" viewBox="0 0 300 300"><polygon points="${starPts(14, 300, 300, 0.76)}"/></svg>${sparks(16, '', [0, 360], [2.2, 4.4])}<span class="dh-who"><span class="avatar">${last.avatar ?? ''}</span><b>${esc(last.name ?? '')}</b></span>${stamp(L('TAČNO!', 'CORRECT!'), 'green')}</div>` : ''}</div>`;
+  // Olovka prati poslednji potez (ne u „blicu“ — odala bi crtež dok je sakriven).
+  const tip = g.step === 'draw' && g.twist !== 'flash' ? g.strokes?.[g.strokes.length - 1]?.p.slice(-1)[0] : null;
+  const flip = g.twist === 'upside';
+  const pencil = `<div class="draw-pen-layer">${tip ? `<div class="draw-pen" style="--x:${flip ? 1000 - tip[0] : tip[0]}; --y:${flip ? 1000 - tip[1] : tip[1]}">${pencilArt()}</div>` : ''}</div>`;
   // Online (bez TV-a): crtež je veliki na telefonu, pa ga tabla ne ponavlja (stiže samo jednom).
-  const art = ctx.online ? '' : drawingSvg(g.strokes, `tv ${viewCls(g)}`);
+  const art = ctx.online ? '' : `<div class="draw-easel">${drawingSvg(g.strokes, `tv ${viewCls(g)}`)}${tapes()}${pencil}${hit}</div>`;
   const cap = strokeCap(g);
   return `
     <section class="draw-live ${ctx.online ? 'no-art' : ''}" data-twist="${g.twist}">
       <div class="draw-side">
         ${label}
         ${twistBadge(badgeFor(g))}
-        <h2>🎨 ${L('Crta', 'Drawing')}: ${drawer?.avatar ?? ''} ${esc(drawer?.name ?? '')}</h2>
+        <h2 class="draw-who">${paletteArt()} ${L('Crta', 'Drawing')}: ${drawer?.avatar ?? ''} ${esc(drawer?.name ?? '')}</h2>
         ${tierTag(g)}
         ${cap && g.step === 'draw' ? `<p class="draw-cap">✏️ ${L('Potezi', 'Strokes')}: <b>${Math.min(cap, g.strokeCount)}/${cap}</b></p>` : ''}
-        ${g.step === 'reveal' ? `<h1 class="accent">${esc(g.word.toUpperCase())}</h1>` : `<p class="hint">${g.hint ? esc(g.hint) : L('Pogađajte na telefonu!', 'Guess on your phone!')}</p>`}
+        ${g.step === 'reveal' ? `<div class="draw-card"><div class="dc-in"><span class="dc-back">?</span><h1 class="accent">${esc(g.word.toUpperCase())}</h1></div></div>` : `<p class="hint">${g.hint ? esc(g.hint) : L('Pogađajte na telefonu!', 'Guess on your phone!')}</p>`}
         ${g.step === 'draw' ? tvTimer(g, g.round) : ''}
         <ul class="guess-feed">${feed}</ul>
+        ${ctx.online ? hit : ''}
         ${g.step === 'reveal' ? `<div class="scoreboard">${Object.entries(g.gained).map(([id, pts]) => `<span class="score-chip">${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} <b>+${pts}</b></span>`).join('') || `<span class="muted">${L('Niko nije pogodio 😅', 'Nobody got it 😅')}</span>`}</div>` : ''}
       </div>
       ${art}
@@ -334,7 +351,7 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   const players = pc.state.players;
-  if (g.step === 'intro') return introPhone(meta, L('Kad si ti na redu — crtaj prstom, bez slova i brojeva! ✍️', 'When it\'s your turn — draw with your finger, no letters or numbers! ✍️'));
+  if (g.step === 'intro') return introPhone(hero(), L('Kad si ti na redu — crtaj prstom, bez slova i brojeva! ✍️', 'When it\'s your turn — draw with your finger, no letters or numbers! ✍️'));
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.draft = {}; local.myStrokes = []; local.color = COLORS[0]; local.used = 0; }
   const twist = badgeFor(g);
@@ -362,7 +379,7 @@ export function renderPlayer(pc) {
         <p class="muted">${L('Nacrtaj (ne piši slova!):', 'Draw (no letters!):')} ${tier ? `<b class="draw-tier tier-${local.word.tier}">${tier.stars}</b>` : ''}</p>
         <h2 class="secret-word">${esc(word.toUpperCase())}</h2>
         <div class="canvas-wrap">
-          <canvas id="draw-canvas" data-key="${key}" width="1000" height="1000"></canvas>
+          <canvas id="draw-canvas" data-key="${key}" width="1000" height="1000"></canvas>${tapes()}
           ${g.twist === 'blind' ? `<div class="blind-note">🙈 ${L('Crtaš naslepo — gledaj TV posle!', 'Drawing blind — check the TV later!')}</div>` : ''}
         </div>
         <div class="palette">
@@ -381,10 +398,10 @@ export function renderPlayer(pc) {
       ? `<p class="draw-note ${mine.res}" data-fx="g${mine.n}">${mine.res === 'close' ? `🔥 ${L('Blizu!', 'Close!')} „${esc(mine.text)}“` : `❌ „${esc(mine.text)}“`}</p>`
       : '';
     return `
-      <section class="tap-zone talk-phone guess-phone">
+      <section class="tap-zone talk-phone guess-phone ${done ? 'got' : ''}">
         ${twistBadge(twist)}
         <p class="muted">${L('Crta', 'Drawing')}: ${P(players, g.drawer)?.avatar ?? ''} ${esc(P(players, g.drawer)?.name ?? '')} · <b class="draw-tier tier-${g.tier}">${TIERS[g.tier].stars}</b> ${g.hint ? `· <b>${esc(g.hint)}</b>` : ''}</p>
-        ${g.strokes ? drawingSvg(g.strokes, `phone ${viewCls(g)}`) : ''}
+        ${g.strokes ? `<div class="draw-paper">${drawingSvg(g.strokes, `phone ${viewCls(g)}`)}${tapes()}${done ? `<div class="draw-got">${sparks(14, '', [0, 360], [2, 4])}${stamp(L('TAČNO!', 'CORRECT!'), 'green')}</div>` : ''}</div>` : ''}
         ${timerPhone(g, local)}
         ${done ? `<h2 class="ok-text">${L('✅ Pogodio/la si!', '✅ You got it!')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}` : `${note}${textForm(local, { name: 'g-guess', placeholder: L('Šta je to?', 'What is it?'), button: L('Pogađam', 'Guess'), max: 30 })}`}
       </section>`;
@@ -392,9 +409,9 @@ export function renderPlayer(pc) {
 
   const pts = g.gained?.[id] ?? 0;
   return `
-    <section class="tap-zone result">
-      ${g.strokes ? drawingSvg(g.strokes, 'phone') : ''}
-      <h2>${L('Bilo je', 'It was')}: ${esc((g.word ?? '').toUpperCase())}</h2>
+    <section class="tap-zone result draw-result">
+      ${g.strokes ? `<div class="draw-paper">${drawingSvg(g.strokes, 'phone')}${tapes()}</div>` : ''}
+      <h2>${L('Bilo je', 'It was')}: <span class="draw-word">${esc((g.word ?? '').toUpperCase())}</span></h2>
       <p class="pts-big">+${pts}</p>
     </section>`;
 }

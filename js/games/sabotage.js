@@ -17,7 +17,9 @@
 // (najviše +3) i +3 ako se izvuče · runda bez sabotera: glas „Niko“ +2.
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
-import { REVEAL_STEP, pickTwists, randPick, randStep, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
+import { REVEAL_STEP, pickTwists, randPick, randStep, reactBar, resultsAttrs, revealSound, since, twistBadge } from './common.js';
+import { ballotBox, burstBack, sparks, spot, spyArt } from '../art/bfx.js';
+import { cloudArt, evilTvArt, frostArt, honeyArt, iceCubeArt, sirenArt, swirlArt } from '../art/sabotage.js';
 
 export const meta = {
   id: 'sabotage',
@@ -478,7 +480,7 @@ export function renderHost(ctx) {
   if (g.step === 'intro') {
     return `
       <section class="game-intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge"><span class="intro-art ia-sab">${spyArt()}</span></div>
         <h1>${meta.name}</h1>
         <p class="rules">${meta.rules}</p>
         <p class="muted">${L(`${g.rounds} runde · zadaci su svaki put drugačiji · bar ¾ tačnih +1 · pogodiš sabotera +${CATCH} · saboter +1 po sabotaži (do +${SAB_CAP}), +${ESCAPE} ako se izvuče · možda nekad nema sabotera — glasaj „🤷 Niko“<br>Ne pokazuj nikome svoj telefon 🤫`, `${g.rounds} rounds · the tasks change every time · ¾ right +1 · catch the saboteur +${CATCH} · saboteur +1 per sabotage (up to +${SAB_CAP}), +${ESCAPE} for getting away · maybe there's no saboteur at all — vote “🤷 Nobody”<br>Don't show your phone to anyone 🤫`)}</p>
@@ -492,7 +494,7 @@ export function renderHost(ctx) {
       <section class="sab-live">
         ${label}
         ${twistLine(g, true)}
-        <div class="huge">👆</div>
+        <div class="sab-hero">${spot()}${spyArt()}<b class="sab-qm q1">?</b><b class="sab-qm q2">?</b><b class="sab-qm q3">?</b></div>
         <h1>${L('Drži prst na telefonu da vidiš ulogu', 'Hold your finger on your phone to see your role')}</h1>
         <p class="rules">${g.twist === 'two' ? L('Krišom! Dvoje od vas su upravo postali saboteri…', 'Secretly! Two of you just became saboteurs…') : L('Krišom! Jedan od vas je upravo postao saboter…', 'Secretly! One of you just became the saboteur…')}</p>
         <p class="muted">${L(`${g.cfg.tasks} zadataka · za +1 treba ${g.cfg.goal} tačnih · moći ove runde`, `${g.cfg.tasks} tasks · ${g.cfg.goal} right for +1 · powers this round`)}: ${g.cfg.powers.map((k) => POWERS[k].emoji).join(' ')}</p>
@@ -505,13 +507,15 @@ export function renderHost(ctx) {
     const chips = g.ids.map((id) => {
       const p = P(id);
       const fx = g.effects[id];
-      return `<li class="player-chip ${g.clue === id ? 'cleared' : ''}">
+      // Ikonica moći je poslednja u čipu i ima ključ: nova sabotaža = nov element = „tres“.
+      return `<li class="player-chip ${g.clue === id ? 'cleared' : ''} ${fx ? `sab-hit hit-${fx.power}` : ''}">
         <span class="avatar">${p?.avatar ?? '❔'}</span><span class="name">${esc(p?.name ?? '?')}</span>
-        <span>${g.clue === id ? '😇' : fx ? POWERS[fx.power].emoji : '🙂'}</span></li>`;
+        <span class="sab-fx-ico" data-key="${g.clue === id ? 'clue' : fx ? `fx${fx.seq}` : 'ok'}">${g.clue === id ? '😇' : fx ? POWERS[fx.power].emoji : '🙂'}</span></li>`;
     }).join('');
     const a = g.alert;
+    // Uzbuna: sirena + crveni blesak preko cele scene (nov element za svaku sabotažu).
     const alert = a
-      ? `<div class="sab-alert" data-seq="${a.seq}">${a.hush ? `💥 ${L('Neko je upravo sabotiran!', 'Someone just got sabotaged!')}` : `${POWERS[a.power].emoji} ${esc(P(a.target)?.name ?? '?')} ${POWERS[a.power].tv}`}</div>`
+      ? `<div class="sab-alert" data-seq="${a.seq}">${sirenArt()}<span>${a.hush ? `💥 ${L('Neko je upravo sabotiran!', 'Someone just got sabotaged!')}` : `${POWERS[a.power].emoji} ${esc(P(a.target)?.name ?? '?')} ${POWERS[a.power].tv}`}</span>${sirenArt()}<i class="sab-flash"></i></div>`
       : '<div class="sab-alert empty"></div>';
     const clue = g.clue ? `<div class="sab-clue">🔦 ${L('Trag', 'Clue')}: ${P(g.clue)?.avatar ?? ''} <b>${esc(P(g.clue)?.name ?? '?')}</b> ${L('sigurno NIJE saboter', 'is definitely NOT the saboteur')}</div>` : '';
     return `
@@ -519,9 +523,9 @@ export function renderHost(ctx) {
         ${label}
         ${twistLine(g)}
         <p class="sab-q"><span class="muted">${L(`Zadatak ${t.n}/${t.total}`, `Task ${t.n}/${t.total}`)} ·</span> ${KINDS[t.kind].q}</p>
-        <div class="sab-task kind-${t.kind}" data-seq="${t.seq}" data-kind="${t.kind}" data-answer="${esc(String(g._answer ?? ''))}">${taskView(t)}</div>
-        <div class="sab-timer" style="animation-duration:${Math.round(t.ms * ctx.speed)}ms" data-seq="${t.seq}"></div>
-        ${clue || alert}
+        <div class="sab-slot"><div class="sab-task kind-${t.kind}" data-seq="${t.seq}" data-kind="${t.kind}" data-answer="${esc(String(g._answer ?? ''))}">${taskView(t)}</div></div>
+        <div class="sab-slot"><div class="sab-timer" style="animation-duration:${Math.round(t.ms * ctx.speed)}ms" data-seq="${t.seq}"></div></div>
+        <div class="sab-alert-slot">${clue || alert}</div>
         <ul class="player-row">${chips}</ul>
       </section>`;
   }
@@ -532,7 +536,7 @@ export function renderHost(ctx) {
       <section class="sab-live">
         ${label}
         ${twistLine(g)}
-        <div class="huge">🗳️</div>
+        <div class="vote-hero">${ballotBox(voted)}</div>
         <h1>${g.twist === 'two' ? L('Ko su saboteri?', 'Who are the saboteurs?') : L('Ko je saboter?', 'Who\'s the saboteur?')}</h1>
         <p class="rules">${L('Glasajte na telefonu · glasalo', 'Vote on your phones · voted')}: <b>${voted}/${g.ids.length}</b></p>
         <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.voted?.[id] ? 'cashed' : ''}"><span class="avatar">${P(id)?.avatar}</span><span class="name">${esc(P(id)?.name ?? '?')}</span><span>${g.voted?.[id] ? '✅' : '🤔'}</span></li>`).join('')}</ul>
@@ -550,19 +554,19 @@ export function renderHost(ctx) {
   let verdict;
   if (!r.sabs.length) {
     verdict = `
-      <div class="sab-unmask">🤷</div>
+      <div class="sab-unmask"><span class="sab-spy tv">${burstBack('red')}${evilTvArt()}</span></div>
       ${twistBadge(twistOf('none'), true)}`;
   } else {
     const one = r.sabs.length === 1;
     const allCaught = r.sabs.every((s) => r.caught[s]);
     verdict = `
-      <div class="sab-unmask">${r.sabs.map((s) => `<span class="sab-who ${r.caught[s] ? 'is-caught' : ''}"><span class="avatar">${P(s)?.avatar ?? '❔'}</span> ${esc(P(s)?.name ?? '?')}</span>`).join(' ')} 🕵️</div>
-      <h1 class="${allCaught ? 'caught' : 'escaped'}">${one
+      <div class="sab-unmask ${allCaught ? 'all-caught' : 'got-away'}"><span class="sab-spy">${spot()}${spyArt(allCaught ? 'caught' : 'smug')}${allCaught ? sparks(12) : ''}</span>${r.sabs.map((s) => `<span class="sab-who ${r.caught[s] ? 'is-caught' : ''}"><span class="avatar">${P(s)?.avatar ?? '❔'}</span> ${esc(P(s)?.name ?? '?')}</span>`).join(' ')}</div>
+      <h1 class="sab-stamp ${allCaught ? 'caught' : 'escaped'}">${one
         ? (allCaught ? L('UHVAĆEN/A! 🚨', 'CAUGHT! 🚨') : L(`Izvukao/la se! 😎 (+${ESCAPE})`, `Got away with it! 😎 (+${ESCAPE})`))
         : (allCaught ? L('OBA UHVAĆENA! 🚨', 'BOTH CAUGHT! 🚨') : r.sabs.some((s) => r.caught[s]) ? L(`Jedan uhvaćen, drugi se izvukao! (+${ESCAPE})`, `One caught, one got away! (+${ESCAPE})`) : L(`Oba se izvukla! 😎 (+${ESCAPE})`, `Both got away! 😎 (+${ESCAPE})`))}</h1>`;
   }
   return `
-    <section class="sab-live sab-reveal">
+    <section class="sab-live sab-reveal ${r.sabs.length && r.sabs.every((s) => r.caught[s]) ? 'quake' : ''}" ${late}>
       ${label}
       <p class="muted">${L('Glasovi…', 'The votes…')}${nobody ? ` · 🤷 ${L('Niko', 'Nobody')}: <b>${nobody}</b>` : ''}</p>
       <ol ${resultsAttrs(rows.length)}>
@@ -692,7 +696,7 @@ export function renderPlayer(pc) {
   if (g.step === 'intro') {
     return `
       <section class="tap-zone intro">
-        <div class="huge">${meta.emoji}</div>
+        <div class="huge"><span class="intro-art ia-sab">${spyArt()}</span></div>
         <h2>${meta.name}</h2>
         <p>${meta.rules}</p>
         <p class="muted">${L('Drži telefon tako da ga niko ne vidi 🤫', 'Keep your phone where nobody can see it 🤫')}</p>
@@ -714,10 +718,10 @@ export function renderPlayer(pc) {
     if (peek && !hasRole) body = `<div class="huge">⏳</div><h2>${L('Čekaj…', 'Hold on…')}</h2><p class="muted">&nbsp;</p>`;
     else if (peek && sab) {
       const partner = local.role.partner ? P(local.role.partner) : null;
-      body = `<div class="huge">🕵️</div><h2>${L('Ti si SABOTER', 'You\'re the SABOTEUR')}</h2>
+      body = `<div class="huge sab-role">${spyArt()}</div><h2>${L('Ti si SABOTER', 'You\'re the SABOTEUR')}</h2>
         ${partner ? `<p><b>${L('Tvoj saučesnik', 'Your partner')}: ${partner.avatar} ${esc(partner.name)}</b></p>` : ''}
         <p class="muted">${L('Tapkaj odgovore kao svi. Za moći <b>drži prst na praznom delu</b> ekrana.', 'Tap answers like everyone. For powers, <b>long-press an empty spot</b>.')}</p>`;
-    } else if (peek) body = `<div class="huge">🙂</div><h2>${L('Ti si igrač', 'You\'re a player')}</h2><p class="muted">${L('Rešavaj zadatke i <b>gledaj ko se čudno ponaša</b>.', 'Solve the tasks and <b>watch who\'s acting weird</b>.')}</p>`;
+    } else if (peek) body = `<div class="huge sab-role">${spyArt('good')}</div><h2>${L('Ti si igrač', 'You\'re a player')}</h2><p class="muted">${L('Rešavaj zadatke i <b>gledaj ko se čudno ponaša</b>.', 'Solve the tasks and <b>watch who\'s acting weird</b>.')}</p>`;
     return `<section class="tap-zone sab-phone secret ${peek ? 'peek' : ''}" data-sab="peek">${twistBadge(twist)}${body}</section>`;
   }
 
@@ -735,23 +739,23 @@ export function renderPlayer(pc) {
     const n = t.opts.length;
     const swap = fx === 'swap' ? (local.swapBy ?? 1) % n || 1 : 0;
     const inner = answer != null
-      ? `<div class="sab-done ${answer === true ? 'ok' : answer === false ? 'out' : ''}">
-          <div class="huge">${answer === true ? '✅' : answer === false ? '❌' : '⏳'}</div>
+      ? `<div class="sab-done ${answer === true ? 'ok' : answer === false ? 'out' : ''}" style="--since:${since(local, 'sab-done', `${t.seq}:${answer}`)}">
+          <div class="huge">${answer === true ? `${sparks(10)}✅` : answer === false ? '❌' : '⏳'}</div>
           <h2>${answer === true ? L('Tačno!', 'Correct!') : answer === false ? L('Pogrešno', 'Wrong') : L('Poslato…', 'Sent…')}</h2>
           <p class="muted">${L('Sledeći zadatak stiže…', 'Next task coming…')}</p>
         </div>`
-      : `<div class="color-grid opts-${n} btn-${t.btn}">
+      : `<div class="sab-grid-wrap">${fx === 'shuffle' ? swirlArt() : ''}<div class="color-grid opts-${n} btn-${t.btn}">
           ${local.order.map((oi, k) => optButton(t, t.opts[oi], t.opts[local.order[(k + swap) % n]], fx === 'honey' ? local.honey?.[oi] ?? 0 : null)).join('')}
-        </div>`;
+        </div>${fx === 'honey' ? honeyArt() : ''}</div>`;
     return `
       <section class="tap-zone sab-phone tasks fx-${fx ?? 'none'}">
         ${twistBadge(twist)}
         <p class="muted">${L('Zadatak', 'Task')} ${t.n}/${t.total} · ${pc.state.online ? L('gledaj tablu gore', 'look at the board above') : L('gledaj TV', 'watch the TV')} ⬆️</p>
         <p class="sab-q-phone">${KINDS[t.kind].q}</p>
         ${inner}
-        ${fx === 'freeze' ? `<div class="freeze-overlay">🧊<br>${L('Zamrznut/a si!', 'You\'re frozen!')}</div>` : ''}
-        ${fx === 'fog' ? '<div class="fog-overlay" aria-hidden="true">🌫️</div>' : ''}
-        <p class="fx-note">${fx ? `${POWERS[fx].emoji} ${L('Neko te sabotira!', 'Someone\'s sabotaging you!')}` : '&nbsp;'}</p>
+        ${fx === 'freeze' ? `<div class="freeze-overlay">${frostArt()}<div class="freeze-msg">${iceCubeArt()}<b>${L('Zamrznut/a si!', 'You\'re frozen!')}</b></div></div>` : ''}
+        ${fx === 'fog' ? `<div class="fog-overlay" aria-hidden="true">${cloudArt('c1')}${cloudArt('c2')}${cloudArt('c3')}${cloudArt('c4')}</div>` : ''}
+        <p class="fx-note ${fx ? 'on' : ''}">${fx ? `${POWERS[fx].emoji} ${L('Neko te sabotira!', 'Someone\'s sabotaging you!')}` : '&nbsp;'}</p>
       </section>
       ${panelOpen(local) ? renderPanel(pc, sab) : ''}`;
   }
@@ -760,8 +764,8 @@ export function renderPlayer(pc) {
     const mine = local.voted;
     if (mine || g.voted?.[id]) {
       return `
-        <section class="tap-zone intro">
-          <div class="huge">${mine === 'none' ? '🤷' : P(mine)?.avatar ?? '🗳️'}</div>
+        <section class="tap-zone intro vote-sent">
+          <div class="vote-hero phone">${ballotBox(1)}<span class="vote-who">${mine === 'none' ? '🤷' : P(mine)?.avatar ?? ''}</span></div>
           <h2>${mine ? `${L('Glas', 'Vote')}: ${mine === 'none' ? L('Niko', 'Nobody') : esc(P(mine)?.name ?? '?')}` : L('Glasao/la si', 'You voted')}</h2>
           <p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>
           ${reactBar(L('Navijaj:', 'Cheer:'))}
@@ -787,9 +791,9 @@ export function renderPlayer(pc) {
   const r = g.reveal;
   const pts = r.gained[id] ?? 0;
   const names = r.sabs.map((s) => esc(P(s)?.name ?? '?')).join(' + ');
-  let big = '🤷'; let line = '';
+  let big = '🤷'; let line = ''; let art = '';
   if (!r.sabs.length) { big = g.votes[id] === 'none' ? '🎯' : '🙈'; line = L('Nije bilo sabotera — sve je kvario TV!', 'There was no saboteur — the TV did it all!'); }
-  else if (r.sabs.includes(id)) { big = r.caught[id] ? '🚨' : '😎'; line = r.caught[id] ? L('Provalili su te!', 'They got you!') : L('Izvukao/la si se!', 'You got away with it!'); }
+  else if (r.sabs.includes(id)) { big = r.caught[id] ? '🚨' : '😎'; art = spyArt(r.caught[id] ? 'caught' : 'smug'); line = r.caught[id] ? L('Provalili su te!', 'They got you!') : L('Izvukao/la si se!', 'You got away with it!'); }
   else if (r.sabs.includes(g.votes[id])) { big = '🎯'; line = L('Pogodio/la si sabotera!', 'You caught the saboteur!'); }
   else line = L(`Saboter: ${names}`, `Saboteur: ${names}`);
   const tasks = r.sabs.includes(id) ? '' : `<p class="muted">${L('Zadaci', 'Tasks')}: ${r.right[id] ?? 0}/${r.tasks} ${(r.right[id] ?? 0) >= r.goal ? '✅ +1' : ''}</p>`;
@@ -797,7 +801,7 @@ export function renderPlayer(pc) {
     <section class="tap-zone result sab-phone-reveal" style="--late:${unmaskAt(g.ids.length)}ms">
       <div class="sab-drum"><div class="huge">🥁</div><h2>${L('Gledaj tablu…', 'Watch the board…')}</h2></div>
       <div class="sab-late-phone">
-        <div class="huge">${big}</div>
+        <div class="huge ${art ? 'sab-role' : ''}">${art || big}</div>
         <h2>${line}</h2>
         ${tasks}
         <p class="pts-big">+${pts}</p>
@@ -812,7 +816,7 @@ function renderPanel(pc, sab) {
   if (!sab) {
     return `
       <div class="sab-panel">
-        <div class="huge">🙂</div>
+        <div class="huge sab-role">${spyArt('good')}</div>
         <h2>${L('Nisi saboter', 'You\'re not the saboteur')}</h2>
         <p class="muted">${L('Rešavaj zadatke i pazi ko se čudno ponaša.', 'Solve tasks and watch who acts weird.')}</p>
         <button class="btn" data-sab="close">✖</button>

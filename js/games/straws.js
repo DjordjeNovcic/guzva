@@ -9,6 +9,8 @@
 import { esc, shuffle } from '../ui.js';
 import { P, intro, introPhone, pickTwists, randStep, reactBar, startTimer, stopTimer, timerHost, timerPhone, twistBadge } from './common.js';
 import { L } from '../i18n.js';
+import { flameArt, jokerArt } from '../art/straws.js';
+import { comicBurst } from '../art/c2-fx.js';
 
 export const meta = {
   id: 'straws',
@@ -164,7 +166,8 @@ function reveal(ctx, round) {
   });
 }
 
-const stick = (pct, cls = '') => `<div class="stick ${cls}"><div class="stick-head"></div><div class="stick-body" style="height:${pct}%"></div></div>`;
+// Šibica: plamen (crtež), dim (kad dogori), glava i drvo (CSS). attrs: npr. data-key i --dx za zamenu na TV-u.
+const stick = (pct, cls = '', attrs = '') => `<div class="stick ${cls}" ${attrs}><div class="stick-in"><div class="stick-flame">${flameArt()}</div><div class="stick-smoke"><i></i><i></i><i></i></div><div class="stick-head"></div><div class="stick-body" style="height:${pct}%"></div></div></div>`;
 const nameOf = (players, id) => `${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}`;
 const cmText = (cm) => `${L(String(cm).replace('.', ','), String(cm))} cm`;
 
@@ -179,7 +182,7 @@ export function renderHost(ctx) {
         <h1>${g.twist === 'mustswap' ? L('🔥 Sa kim menjaš?', '🔥 Who will you swap with?') : L('🔥 Zadržati ili zameniti?', '🔥 Keep or swap?')}</h1>
         <p class="rules">${L('Gledaj svoju šibicu na telefonu — i lica ostalih 😏 · odlučilo', 'Check your matchstick on your phone — and everyone\'s faces 😏 · decided')} ${Object.keys(g.decided).length}/${g.ids.length}</p>
         ${timerHost(g)}
-        <div class="sticks-row">${g.ids.map((id) => `<div class="stick-col">${stick(60, 'hidden')}<span>${nameOf(players, id)} ${g.decided[id] ? '✅' : '🤔'}</span></div>`).join('')}</div>
+        <div class="sticks-row">${g.ids.map((id) => `<div class="stick-col ${g.decided[id] ? 'decided' : ''}" style="--i:${g.ids.indexOf(id)}">${stick(60, 'hidden')}<span>${nameOf(players, id)} ${g.decided[id] ? '✅' : '🤔'}</span></div>`).join('')}</div>
       </section>`;
   }
   const r = g.result;
@@ -190,13 +193,22 @@ export function renderHost(ctx) {
     ? r.swaps.map(([a, b], i) => `<span class="swap-step ${i < r.k ? 'done' : ''} ${i === r.k - 1 && !r.done ? 'now' : ''}">${i + 1}. ${nameOf(players, a)} ⇄ ${nameOf(players, b)}</span>`).join('')
     : `<span>${L('Niko nije menjao 🤝', 'Nobody swapped 🤝')}</span>`;
   const title = g.twist === 'shortest' ? L('🔻 Ko ima najkraću?', '🔻 Who has the shortest?') : g.twist === 'middle' ? L('⚖️ Ko je u sredini?', '⚖️ Who’s in the middle?') : L('🔥 Ko ima najdužu?', '🔥 Who has the longest?');
+  // Zamena: dve šibice se ukrste u luku. Šibica u koloni je NOV element (ključ = poslednja zamena u kojoj
+  // je kolona učestvovala), pa doleti sa mesta druge kolone (--dx = razmak u kolonama).
+  const lastSwap = (id) => { for (let k = r.k; k > 0; k--) if (r.swaps[k - 1].includes(id)) return k; return 0; };
+  const swapAttrs = (id, i) => {
+    const k = lastSwap(id);
+    if (!k) return 'data-key="s0"';
+    const [a, b] = r.swaps[k - 1];
+    return `data-key="s${k}" style="--dx:${g.ids.indexOf(a === id ? b : a) - i}"`;
+  };
   return `
-    <section class="talk-live straws-reveal ${r.done ? 'done' : ''}" data-twist="${g.twist}" data-joker="${r.joker ?? ''}">${label}
+    <section class="talk-live straws-reveal ${r.done ? 'done' : ''}" data-twist="${g.twist}" data-joker="${r.joker ?? ''}" style="--n:${g.ids.length}">${label}
       <h2>${r.done ? title : r.k ? L(`Zamena ${r.k}/${r.swaps.length}`, `Swap ${r.k}/${r.swaps.length}`) : L('Ovako su podeljene…', 'This is how they were dealt…')}</h2>
       <div class="sticks-row">${g.ids.map((id, i) => `
         <div class="stick-col ${r.done && win(r.sticks[id]) ? 'long' : ''} ${r.done && lose(r.sticks[id]) ? 'short' : ''} ${cur?.includes(id) ? 'swapping' : ''}" style="--i:${i}" data-start="${r.start[id]}" data-len="${r.sticks[id]}">
-          ${r.joker === r.sticks[id] ? '<b class="stick-joker">🃏</b>' : ''}
-          ${stick(stickPct(r.cm[r.sticks[id] - 1], r.cm))}
+          ${r.joker === r.sticks[id] ? `<b class="stick-joker" data-key="j${lastSwap(id)}">${jokerArt()}</b>` : ''}
+          ${stick(stickPct(r.cm[r.sticks[id] - 1], r.cm), `lit ${lastSwap(id) ? (r.swaps[lastSwap(id) - 1][0] === id ? 'fly-a' : 'fly-b') : ''}`, swapAttrs(id, i))}
           <span>${nameOf(players, id)}</span>
           <small class="muted">${cmText(r.cm[r.sticks[id] - 1])} · ${L('videlo se', 'looked')}: ${g.twist === 'blind' ? '🙈' : g.twist === 'exact' ? '🔍' : catName(r.cats[id])}</small>
           ${r.done ? `<b class="pts ${r.gained[id] > 0 ? 'plus' : 'minus'}">${r.gained[id] > 0 ? '+' : ''}${r.gained[id]}</b>` : ''}
@@ -230,16 +242,16 @@ export function renderPlayer(pc) {
     }
     const done = g.decided?.[id] || local.decidedKey === key;
     const look = !mine ? '⏳'
-      : mine.exact ? `${stick(Math.round(25 + ((mine.exact.rank - 1) / Math.max(1, mine.n - 1)) * 75))}<b class="stick-cat">${mine.exact.rank}/${mine.n} · ${cmText(mine.exact.cm)}</b>`
-        : mine.cat ? `${stick(CAT_PCT[mine.cat])}<b class="stick-cat">${catName(mine.cat)}</b>`
+      : mine.exact ? `${stick(Math.round(25 + ((mine.exact.rank - 1) / Math.max(1, mine.n - 1)) * 75), 'lit')}<b class="stick-cat">${mine.exact.rank}/${mine.n} · ${cmText(mine.exact.cm)}</b>`
+        : mine.cat ? `${stick(CAT_PCT[mine.cat], 'lit')}<b class="stick-cat">${catName(mine.cat)}</b>`
           : `${stick(60, 'hidden')}<b class="stick-cat">🙈 ?</b>`;
     return `
-      <section class="tap-zone talk-phone straws-phone">
+      <section class="tap-zone talk-phone straws-phone" data-fx="${done ? (local.choice ? 'swap' : 'keep') : ''}">
         <div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>
         ${twistBadge(tw)}
         <p class="muted">${L('Tvoja šibica', 'Your matchstick')}${mine ? L(` (od ${mine.n})${mine.exact ? '' : ' — otprilike'}`, ` (of ${mine.n})${mine.exact ? '' : ' — roughly'}`) : ''}:</p>
-        <div class="my-stick ${mine?.exact ? '' : 'fuzzy'}" data-cat="${mine ? mine.cat ?? 'none' : ''}">${look}</div>
-        ${mine?.joker ? `<p class="straws-note">🃏 ${L(`Tvoja šibica je DŽOKER — ko je ima na kraju +${JOKER}`, `Your stick is the JOKER — whoever has it at the end +${JOKER}`)}</p>` : ''}
+        <div class="my-stick ${mine?.exact ? '' : 'fuzzy'} ${done ? (local.choice ? 'swap' : 'keep') : ''}" data-cat="${mine ? mine.cat ?? 'none' : ''}">${look}</div>
+        ${mine?.joker ? `<p class="straws-note joker"><i class="note-joker">${jokerArt()}</i> ${L(`Tvoja šibica je DŽOKER — ko je ima na kraju +${JOKER}`, `Your stick is the JOKER — whoever has it at the end +${JOKER}`)}</p>` : ''}
         ${mine?.peek ? `<p class="straws-note">👀 ${nameOf(players, mine.peek.id)}: <b>${catName(mine.peek.cat)}</b></p>` : ''}
         ${timerPhone(g, local)}
         ${done
@@ -259,8 +271,8 @@ export function renderPlayer(pc) {
   const changed = r.start[id] !== r.sticks[id];
   const rank = r.sticks[id];
   return `
-    <section class="tap-zone result">
-      <div class="my-stick">${stick(stickPct(r.cm[rank - 1], r.cm))}</div>
+    <section class="tap-zone result straws-res ${pts >= 3 ? 'win' : pts < 0 ? 'lose' : ''}">
+      <div class="my-stick ${pts >= 3 ? 'long' : pts < 0 ? 'short' : ''}">${pts >= 3 ? comicBurst('', { cls: 'stay back' }) : ''}${stick(stickPct(r.cm[rank - 1], r.cm), 'lit')}</div>
       <h2>${rank === r.n ? L('🔥 Najduža!', '🔥 Longest!') : rank === 1 ? L('😬 Najkraća…', '😬 Shortest…') : L('Sredina', 'In the middle')}${changed ? L(' (posle zamene)', ' (after swapping)') : ''}${r.joker === rank ? ' 🃏' : ''}</h2>
       <p class="muted">${cmText(r.cm[rank - 1])}</p>
       <p class="pts-big">${pts > 0 ? '+' : ''}${pts}</p>

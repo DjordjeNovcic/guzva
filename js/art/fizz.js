@@ -56,7 +56,7 @@ export function bottleArt({ avatar = '', mood = '', blind = false } = {}) {
       </g>
       <g class="fz-face f-sad">
         <circle cx="54" cy="198" r="5"/><circle cx="86" cy="198" r="5"/>
-        <path class="kl" d="M44 186 L60 190 M96 186 L80 190 M58 220 Q70 210 82 220"/>
+        <path class="kl" d="M44 191 L60 184 M96 191 L80 184 M58 220 Q70 210 82 220"/>
       </g>
       <path class="k fz-foil" d="M53 50 L87 50 L87 98 L80 108 L74 98 L68 108 L62 98 L56 108 L53 98 Z"/>
       <path class="hi" d="M59 58 l5 0 l0 34 l-5 0 Z"/>
@@ -73,7 +73,7 @@ export function bottleArt({ avatar = '', mood = '', blind = false } = {}) {
 
 // Pena koja šikne kad čep izleti (mlaz + kapljice). big = pobednik.
 export function sprayFx(big = false) {
-  return `<span class="fz-spray ${big ? 'big' : ''}" aria-hidden="true"><em></em>${bits(big ? 14 : 8, 'fz-drops', [-150, -30], big ? [90, 230] : [60, 140])}</span>`;
+  return `<span class="fz-spray ${big ? 'big' : ''}" aria-hidden="true"><em></em>${bits(big ? 14 : 8, 'fz-drops arc', [-150, -30], big ? [90, 230] : [60, 140])}</span>`;
 }
 
 // „Pššš“ oblačić kad se boca izduva.

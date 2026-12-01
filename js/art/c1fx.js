@@ -24,10 +24,13 @@ export function bits(n, cls = '', spread = [0, 360], dist = [60, 150]) {
     const t = n === 1 ? 0.5 : i / (n - 1);
     const a = spread[0] + (spread[1] - spread[0]) * t + (((i * 37) % 11) - 5);
     const d = dist[0] + ((i * 53) % 100) / 100 * (dist[1] - dist[0]);
-    return `<i style="--a:${a.toFixed(0)}deg;--d:${d.toFixed(0)};--s:${(0.6 + ((i * 29) % 70) / 100).toFixed(2)};--r:${(i * 97) % 360}deg;--k:${i}"></i>`;
+    return `<i style="--a:${a.toFixed(0)}deg;--d:${d.toFixed(0)};--s:${(0.6 + ((i * 29) % 70) / 100).toFixed(2)};--r:${(i * 97) % 360}deg;--k:${i};--x:${(Math.cos(a * Math.PI / 180) * d).toFixed(0)};--y:${(Math.sin(a * Math.PI / 180) * d).toFixed(0)}"></i>`;
   }).join('');
   return `<span class="c1-bits ${cls}" aria-hidden="true">${out}</span>`;
 }
 
 // Beli blesak preko cele scene (udar).
 export const flash = (cls = '') => `<span class="c1-flash ${cls}" aria-hidden="true"></span>`;
+
+// Uvodni ekran igre (intro/introPhone iz common.js): veliki emotikon zameni crtežom.
+export const heroIntro = (html, art) => html.replace(/<div class="huge">[^<]*<\/div>/, () => `<div class="huge c1-hero">${art}</div>`);

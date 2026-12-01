@@ -11,8 +11,10 @@
 // vibrira isto kao pravi ugriz, da vibracija ne oda ribu.
 import { esc } from '../ui.js';
 import { L } from '../i18n.js';
-import { P, intro, introPhone, phoneCue, pickFresh, pickTwists, randPick, randStep, reactBar, twistBadge } from './common.js';
+import { P, intro, introPhone, phoneCue, pickFresh, pickTwists, randPick, randStep, reactBar, since, twistBadge } from './common.js';
 import { handlePerm, listenMotion, motion, permButton, sensorNote } from './motion.js';
+import { floatArt, hookArt, pondArt } from '../art/fishing.js';
+import { bits, heroIntro } from '../art/c1fx.js';
 
 export const meta = {
   id: 'fishing',
@@ -72,7 +74,7 @@ function nextRound(ctx) {
   g.ids = ctx.activePlayers().map((p) => p.id);
   const twist = g._twists[g.round - 1] ?? 'classic';
   const fish = twist === 'golden' ? GOLDEN : twist === 'shark' ? SHARK : g.fishes[g.round - 1];
-  Object.assign(g, { twist, step: 'wait', lost: {}, nib: 0, nibKind: 0, result: null, fish, bite: 0, bites: twist === 'double' ? 2 : 1, need: twist === 'shark' ? SHARK_PULLS : 1, seq: (g.seq ?? 0) + 1, _caught: [], _gained: {}, _order: [] });
+  Object.assign(g, { twist, step: 'wait', lost: {}, lostAt: {}, nib: 0, nibKind: 0, result: null, fish, bite: 0, bites: twist === 'double' ? 2 : 1, need: twist === 'shark' ? SHARK_PULLS : 1, seq: (g.seq ?? 0) + 1, _caught: [], _gained: {}, _order: [] });
   ctx.broadcast();
   waitBite(ctx, waitMs(twist));
 }
@@ -119,6 +121,7 @@ export function onMessage(ctx, from, type, payload) {
   if (!g || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids?.includes(from)) return;
   if (type === 'early' && g.step === 'wait' && !g.lost[from]) {
     g.lost[from] = true;
+    g.lostAt = { ...g.lostAt, [from]: g.bite }; // za crtež: prazna udica izleti samo jednom
     ctx.sound('out');
     ctx.broadcast();
   } else if (type === 'catch' && g.step === 'bite' && payload.bite === g.bite && !g.lost[from] && !g._caught.some((c) => c.id === from)) {
@@ -162,14 +165,14 @@ const sec = (ms) => (ms / 1000).toFixed(2).replace('.', L(',', '.'));
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} riba · telefon mirno ispred sebe · plovak ume da prevari 😈 · svaka runda drugačija 🌀`, `${g.rounds} fish · phone still in front of you · the float can trick you 😈 · every round is different 🌀`));
+  if (g.step === 'intro') return heroIntro(intro(meta, L(`${g.rounds} riba · telefon mirno ispred sebe · plovak ume da prevari 😈 · svaka runda drugačija 🌀`, `${g.rounds} fish · phone still in front of you · the float can trick you 😈 · every round is different 🌀`)), `<span class="fp-hero">${floatArt()}</span>`);
   const label = `<div class="round-label">${L('Riba', 'Fish')} ${g.round}/${g.rounds}${g.bites > 1 ? ` · ${L('ugriz', 'bite')} ${Math.max(1, g.bite)}/${g.bites}` : ''}</div>${twistBadge(twistOf(g), g.step === 'wait' && !g.bite)}`;
   const row = `<ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.lost?.[id] ? 'away' : ''}"><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.lost?.[id] ? '🪝❌' : '🎣'}</span></li>`).join('')}</ul>`;
   if (g.step === 'result') {
     const w = g.result.first && P(players, g.result.first);
     return `
-      <section class="talk-live fish-live result" data-twist="${g.twist}">${label}
-        <div class="huge">${w ? g.fish.e : '🌊'}</div>
+      <section class="talk-live fish-live result ${w ? 'caught' : ''}" data-twist="${g.twist}">${label}
+        ${pondArt({ state: w ? 'catch' : 'gone', murky: g.twist === 'murky', fish: g.fish.e, lost: lostHooks(g, players) })}
         <h1>${w ? `${w.avatar} ${esc(w.name)} ${L('je upecao/la:', 'caught:')} ${fishName(g.fish)}!` : L('Riba je pobegla! 🌊', 'The fish got away! 🌊')}</h1>
         <p class="rules">${g.result.order.map((c) => `${g.bites > 1 ? `${c.bite}. ` : ''}${esc(P(players, c.id)?.name ?? '')} ${sec(c.rt)} s`).join(' · ')}</p>
         <p class="rules">${Object.entries(g.result.gained).filter(([, v]) => v > 0).map(([id, v]) => `${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')} <span class="pts plus">+${v}</span>`).join(' · ')}</p>
@@ -179,12 +182,21 @@ export function renderHost(ctx) {
   const biting = g.step === 'bite';
   const murky = g.twist === 'murky';
   const between = g.step === 'wait' && g.bite > 0;
+  // Plovak potone tek kad i TV sme da pokaže znak (--late u CSS-u), a „VUCI!“ ima .tv-late.
   return `
     <section class="talk-live fish-live ${g.step} ${murky ? 'murky' : ''}" data-twist="${g.twist}">${label}
-      <div class="fish-pond ${murky ? 'murky' : ''}"><span class="fish-float ${biting ? 'under tv-late' : ''}" data-seq="${g.round}-${g.nib}-${g.step}-${g.bite}" style="${!biting && g.nib ? `animation-name:fish-nib${g.nibKind}` : ''}">${biting ? '💦' : '🔴'}</span></div>
+      ${pondArt({ state: biting ? 'bite' : 'wait', murky, nib: { seq: g.nib, kind: g.nibKind }, lost: lostHooks(g, players) })}
       <h1 class="fish-cue ${biting && !murky ? 'tv-late' : ''}" data-key="fish-cue-${g.step}-${g.bite}">${biting && !murky ? L('VUCI! 🎣', 'PULL! 🎣') : between ? L('Još jedna… mirno…', 'One more… hold still…') : L('Ššš… mirno…', 'Shh… hold still…')}</h1>
       ${row}
     </section>`;
+}
+
+// Prazne udice onih koji su trgli prerano (vise iznad vode, svaka na svom mestu).
+function lostHooks(g, players) {
+  return g.ids.map((id, i) => ({ id, i })).filter(({ id }) => g.lost?.[id]).map(({ id, i }) => ({
+    key: id, avatar: P(players, id)?.avatar ?? '', x: Math.round(((i + 0.5) / g.ids.length) * 76 + 12),
+    fresh: g.step === 'wait' && g.lostAt?.[id] === g.bite,
+  }));
 }
 
 // --- telefon ----------------------------------------------------------------
@@ -248,7 +260,7 @@ export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
   if (g.step === 'intro') {
-    return introPhone(meta, L('Drži telefon kao štap za pecanje i gledaj plovak.', 'Hold your phone like a fishing rod and watch the float.'))
+    return heroIntro(introPhone(meta, L('Drži telefon kao štap za pecanje i gledaj plovak.', 'Hold your phone like a fishing rod and watch the float.')), `<span class="fp-hero">${floatArt()}</span>`)
       .replace('</section>', `${permButton()}${sensorNote()}</section>`);
   }
   if (!g.ids.includes(id)) return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', "You're in from the next round")}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
@@ -260,12 +272,12 @@ export function renderPlayer(pc) {
     const caught = g.result.order.some((c) => c.id === id);
     return `
       <section class="tap-zone done ${pts > 0 ? 'ok' : 'out'}">
-        <div class="huge">${g.result.first === id ? g.fish.e : g.lost[id] ? '🪝' : '🌊'}</div>
+        <div class="huge fish-prize ${g.result.first === id ? 'got' : ''}">${g.result.first === id ? `<span class="fp-dangle"><i></i><b>${g.fish.e}</b></span>${bits(8, 'arc fp-drops', [-160, -20], [50, 110])}` : g.lost[id] ? `<span class="fp-empty">${hookArt()}</span>` : '🌊'}</div>
         <h2>${g.result.first === id ? L(`Upecao/la si: ${fishName(g.fish)}!`, `You caught: ${fishName(g.fish)}!`) : g.lost[id] ? L('Trgao/la si prerano', 'You pulled too early') : caught ? L('Neko je bio brži', 'Someone was faster') : L('Riba je pobegla', 'The fish got away')}</h2>
         <p class="pts-big">${pts > 0 ? '+' : ''}${pts}</p>
       </section>`;
   }
-  if (g.lost?.[id] || local.lost) return `<section class="tap-zone done out"><div class="huge">🪝❌</div><h2>${L('Prerano! Ostao/la si bez mamca', 'Too early! You lost your bait')}</h2><p class="pts-big">−1</p>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
+  if (g.lost?.[id] || local.lost) return `<section class="tap-zone done out"><div class="huge fish-prize"><span class="fp-empty">${hookArt()}</span></div><h2>${L('Prerano! Ostao/la si bez mamca', 'Too early! You lost your bait')}</h2><p class="pts-big">−1</p>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   const murky = g.twist === 'murky';
   if (g.step === 'bite') {
     if (local.biteSeen !== biteKey(g)) {
@@ -278,13 +290,13 @@ export function renderPlayer(pc) {
     }
     phoneCue(pc, `bite:${biteKey(g)}`, 'go');
     startLoop();
-    if (local.pulledKey === biteKey(g)) return `<section class="tap-zone done ok"><div class="huge">🎣</div><h2>${L('Vučeš…', 'Reeling in…')}</h2></section>`;
+    if (local.pulledKey === biteKey(g)) return `<section class="tap-zone done ok fish-reel">${pondArt({ state: 'reel', murky, phone: true })}<h2>${L('Vučeš…', 'Reeling in…')}</h2></section>`;
     if (murky) {
       return `<section class="tap-zone fish-phone bite murky" data-bite="${g.round}.${g.bite}"><div class="round-label">${L('Riba', 'Fish')} ${g.round}/${g.rounds}</div>
-        <div class="fish-pond phone murky"><span class="fish-float under">💦</span></div><h2>💦 …?</h2></section>`;
+        ${pondArt({ state: 'bite', murky: true, phone: true })}<h2>💦 …?</h2></section>`;
     }
     const left = (g.need ?? 1) - (local.pulls ?? 0);
-    return `<section class="tap-zone fish-phone bite" data-bite="${g.round}.${g.bite}"><div class="tap-word">${L('VUCI!', 'PULL!')}</div>${g.need > 1 ? `<p class="fish-pulls">🦈 ${L(`još ${left}×`, `${left} more`)}</p>` : ''}<p>${motion.ok ? L('Podigni telefon — ili tapni!', 'Lift your phone — or tap!') : L('TAPNI!', 'TAP!')}</p></section>`;
+    return `<section class="tap-zone fish-phone bite" data-bite="${g.round}.${g.bite}"><div class="tap-word">${L('VUCI!', 'PULL!')}${bits(8, 'fp-pow', [0, 360], [70, 150])}</div>${g.need > 1 ? `<p class="fish-pulls">🦈 ${L(`još ${left}×`, `${left} more`)}</p>` : ''}<p>${motion.ok ? L('Podigni telefon — ili tapni!', 'Lift your phone — or tap!') : L('TAPNI!', 'TAP!')}</p></section>`;
   }
   startLoop();
   if (g.bite > 0 && local.calmKey !== biteKey(g)) { local.calmKey = biteKey(g); local.calmAt = performance.now(); }
@@ -294,7 +306,7 @@ export function renderPlayer(pc) {
     <section class="tap-zone fish-phone wait ${murky ? 'murky' : ''}">
       <div class="round-label">${L('Riba', 'Fish')} ${g.round}/${g.rounds}</div>
       ${twistBadge(tw)}
-      <div class="fish-pond phone ${murky ? 'murky' : ''}"><span class="fish-float" data-seq="${g.nib}" style="animation-name:${g.nib ? `fish-nib${g.nibKind}` : 'fish-bob'}">🔴</span></div>
+      ${pondArt({ state: 'wait', murky, phone: true, nib: { seq: g.nib, kind: g.nibKind, ago: Number.parseInt(since(local, 'nib', `${key}:${g.nib}`), 10) } })}
       <h2>${g.bite ? L('Još jedna riba… mirno…', 'One more fish… hold still…') : L('Ššš… mirno…', 'Shh… hold still…')}</h2>
       <p class="muted">${motion.ok ? L('Ne mrdaj dok ne piše VUCI!', "Don't move until it says PULL!") : L('Ne diraj ekran dok ne piše VUCI!', "Don't touch the screen until it says PULL!")}</p>
       ${permButton()}

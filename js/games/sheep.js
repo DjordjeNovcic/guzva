@@ -7,6 +7,8 @@
 import { esc } from '../ui.js';
 import { L, byLang, getLang } from '../i18n.js';
 import { P, intro, introPhone, normalize, pickFresh, pickTwists, randPick, randStep, reactBar, REVEAL_STEP, revealSound, sameAnswer, since, startTimer, stopTimer, takeDraft, textForm, timerHost, timerPhone, twistBadge } from './common.js';
+import { burstWord, sparks, spot } from '../art/bfx.js';
+import { sheepArt } from '../art/sheep.js';
 
 export const meta = {
   id: 'sheep',
@@ -15,6 +17,9 @@ export const meta = {
   min: 3,
   get rules() { return L('Odgovori <b>isto kao većina</b>. Najpopularniji odgovor <b>+3</b>, ostali poklopljeni <b>+1</b>. Ko jedini ostane sam sa svojim odgovorom — <b>crna ovca</b> 🐑 (−1).', 'Answer <b>the same as the majority</b>. The most popular answer scores <b>+3</b>, other matches <b>+1</b>. Whoever is the only one left alone with their answer is the <b>black sheep</b> 🐑 (−1).'); },
 };
+
+// Crtež umesto emotikona na uvodnom ekranu (TV i telefon).
+const hero = () => ({ ...meta, emoji: `<span class="intro-art ia-sheep">${sheepArt({ mood: 'happy' })}${sheepArt({ black: true, mood: 'sad', cls: 'second' })}</span>` });
 
 // Na engleskom se skida početni član (a / an / the), da „a dog“ i „dog“ budu isti odgovor.
 const bare = (text) => {
@@ -342,7 +347,7 @@ function baa(ctx) {
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} pitanja · nema tačnog odgovora, samo — šta misli većina? · pazi na preokrete 🌀`, `${g.rounds} questions · there is no right answer, only — what does the majority think? · watch out for twists 🌀`));
+  if (g.step === 'intro') return intro(hero(), L(`${g.rounds} pitanja · nema tačnog odgovora, samo — šta misli većina? · pazi na preokrete 🌀`, `${g.rounds} questions · there is no right answer, only — what does the majority think? · watch out for twists 🌀`));
   const label = `<div class="round-label">${L('Runda', 'Round')} ${g.round}/${g.rounds}</div>${twistBadge(twistOf(g), g.step === 'write')}`;
   const q = `<h1 class="big-question">${esc(g.prompt)}</h1>`;
   if (g.step === 'write') {
@@ -354,7 +359,11 @@ export function renderHost(ctx) {
       <section data-twist="${g.tw ?? 'classic'}" class="talk-live">${label}${q}
         <p class="rules">${ask} · ${g.answered.length}/${g.ids.length}</p>
         ${timerHost(g)}
-        <ul class="player-row">${g.ids.map((id) => `<li class="player-chip ${g.answered.includes(id) ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${mark(id)}</span></li>`).join('')}</ul>
+        <div class="flock ${g.ids.length > 6 ? 'many' : ''}">${g.ids.map((id, i) => {
+          // Svaki igrač je ovca: ko odgovori — ovca poskoči i nasmeje se (nov element = skok samo za nju).
+          const st = g.answered.includes(id) ? 'in' : g.half?.includes(id) ? 'half' : 'wait';
+          return `<span class="flock-slot" style="--i:${i}"><span class="flock-sheep ${st}" data-key="${st}">${sheepArt({ mood: st === 'in' ? 'happy' : '' })}<b class="flock-tag">${P(players, id)?.avatar ?? ''}</b><i class="flock-mark">${mark(id)}</i></span><small>${esc(P(players, id)?.name ?? '')}</small></span>`;
+        }).join('')}</div>
       </section>`;
   }
   const r = g.result;
@@ -365,15 +374,20 @@ export function renderHost(ctx) {
     ? (grp.ids.length === 1 ? 'top' : grp.ids.length === top ? 'flock' : '')
     : `${grp.ids.length === top && top > 1 ? 'top' : ''} ${grp.ids.includes(r.sheep) && grp.ids.length === 1 ? 'sheep' : ''}`);
   return `
-    <section data-twist="${g.tw ?? 'classic'}" class="talk-live sheep-reveal">${label}${q}
+    <section data-twist="${g.tw ?? 'classic'}" class="talk-live sheep-reveal ${n > 5 ? 'tight' : n <= 3 ? 'roomy' : ''}" style="--late:${r.ms}ms">${label}${q}
       ${n ? '' : `<p class="rules">${L('Niko nije odgovorio 🦗', 'Nobody answered 🦗')}</p>`}
       <div class="groups" style="--n:${n}">${r.groups.map((grp, i) => `
         <div class="group ${cls(grp)}" style="--i:${i}">
           <span class="group-text">${esc(grp.text)}</span>
-          <span class="group-who">${grp.ids.map((id) => P(players, id)?.avatar ?? '').join(' ')}</span>
+          <span class="group-who herd">${grp.ids.map((id, j) => {
+            // Stado: po jedna ovca za svakog igrača u grupi (dotrče jedna za drugom); crna ovca je crna, pod reflektorom.
+            const lone = !rev && id === r.sheep && grp.ids.length === 1;
+            const win = rev ? grp.ids.length === 1 : grp.ids.length === top && top > 1;
+            return `<span class="herd-sheep ${lone ? 'lone' : ''} ${win ? 'win' : ''}" style="--j:${j}">${lone ? spot() : ''}${sheepArt({ black: lone, mood: lone ? 'sad' : win ? 'happy' : '' })}<b>${P(players, id)?.avatar ?? ''}</b>${lone ? burstWord(L('BEEE!', 'BAAA!'), 'white') : ''}</span>`;
+          }).join('')}</span>
           <b>${grp.ids.length}×</b>
         </div>`).join('')}</div>
-      ${r.sheep ? `<h2 class="sheep-title" style="--late:${r.ms}ms"><span class="baa">${L('BEEE!', 'BAAA!')}</span> 🐑 ${L('Crna ovca', 'Black sheep')}: ${P(players, r.sheep)?.avatar ?? ''} ${esc(P(players, r.sheep)?.name ?? '')} (−1)</h2>` : ''}
+      ${r.sheep ? `<h2 class="sheep-title" style="--late:${r.ms}ms"><span class="baa">${L('BEEE!', 'BAAA!')}</span> <span class="sheep-ico">${sheepArt({ black: true, mood: 'sad' })}</span> ${L('Crna ovca', 'Black sheep')}: ${P(players, r.sheep)?.avatar ?? ''} ${esc(P(players, r.sheep)?.name ?? '')} (−1)</h2>` : ''}
     </section>`;
 }
 
@@ -389,7 +403,7 @@ export function onPrivate(pc, type, payload) {
 export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
-  if (g.step === 'intro') return introPhone(meta, L('Ne razmišljaj šta TI misliš — nego šta misle SVI 😉', 'Don’t think what YOU think — think what EVERYONE thinks 😉'));
+  if (g.step === 'intro') return introPhone(hero(), L('Ne razmišljaj šta TI misliš — nego šta misle SVI 😉', 'Don’t think what YOU think — think what EVERYONE thinks 😉'));
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.draft = {}; local.sent = []; }
   const cheer = reactBar(L('Navijaj:', 'Cheer:'));
@@ -401,7 +415,7 @@ export function renderPlayer(pc) {
     // Posle osvežavanja telefon ne zna svoj prvi odgovor, ali domaćin javlja da je stigao (g.half).
     const count = Math.max(sent.length, g.half?.includes(id) ? 1 : 0);
     if (g.answered?.includes(id) || count >= need) {
-      return `<section class="tap-zone intro"><div class="huge">🤞</div><h2>${sent.length ? sent.map(esc).join(' · ') : '✅'}</h2><p class="muted">${g.tw === 'reverse' ? L('Nadaš se da niko nije isto mislio…', 'Hoping nobody thought the same…') : L('Nadaš se da ste isto mislili…', 'Hoping you all thought the same…')}</p>${timerPhone(g, local)}${cheer}</section>`;
+      return `<section class="tap-zone intro"><div class="huge sheep-big hop">${sheepArt({ mood: 'happy' })}</div><h2>${sent.length ? sent.map(esc).join(' · ') : '✅'}</h2><p class="muted">${g.tw === 'reverse' ? L('Nadaš se da niko nije isto mislio…', 'Hoping nobody thought the same…') : L('Nadaš se da ste isto mislili…', 'Hoping you all thought the same…')}</p>${timerPhone(g, local)}${cheer}</section>`;
     }
     const bad = local.bad?.key === key ? local.bad.why : null;
     const why = {
@@ -432,7 +446,7 @@ export function renderPlayer(pc) {
   return `
     <section class="tap-zone result">
       <div class="b2-late" style="--late:${r?.ms ?? 0}ms; --since:${since(local, 'sheep-res', key)}">
-        <div class="huge">${sheep ? '🐑' : pts >= 3 ? '🐏' : pts > 0 ? '👍' : pts < 0 ? '🙈' : '🤷'}</div>
+        <div class="huge ${sheep || pts >= 3 ? 'sheep-big' : ''}">${sheep ? `${sheepArt({ black: true, mood: 'sad' })}${burstWord(L('BEEE!', 'BAAA!'), 'white')}` : pts >= 3 ? `${sparks(12)}${sheepArt({ mood: 'happy' })}` : pts > 0 ? '👍' : pts < 0 ? '🙈' : '🤷'}</div>
         <h2>${title}</h2>
         <p class="pts-big">${pts > 0 ? '+' : ''}${pts}</p>
       </div>

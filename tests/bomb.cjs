@@ -8,7 +8,6 @@ const SHOTS = process.argv[3] || null;
 // Podrazumevano lokalno; LUDNICA_NET=emu → preko Firebase emulatora
 const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
 const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 'yellow', 'LJUBIČASTU': 'purple', 'NARANDŽASTU': 'orange' };
-const INK_TO_COLOR = { CRVENOM: 'red', PLAVOM: 'blue', ZELENOM: 'green', 'ŽUTOM': 'yellow', 'LJUBIČASTOM': 'purple', 'NARANDŽASTOM': 'orange' };
 
 (async () => {
   const browser = await chromium.launch();
@@ -45,7 +44,7 @@ const INK_TO_COLOR = { CRVENOM: 'red', PLAVOM: 'blue', ZELENOM: 'green', 'ŽUTOM
   }
   await players[0].page.click('[data-action=start]');
 
-  const stats = { wire: 0, math: 0, taps: 0, pump: 0, odd: 0, code: 0, arrow: 0, cool: 0, order: 0, count: 0, spell: 0, max: 0, stroop: 0, overload: 0, wrong: 0, throws: 0 };
+  const stats = { wire: 0, math: 0, taps: 0, pump: 0, odd: 0, code: 0, arrow: 0, count: 0, max: 0, overload: 0, wrong: 0, throws: 0 };
   let finished = false;
   const shot = {};
 
@@ -77,18 +76,6 @@ const INK_TO_COLOR = { CRVENOM: 'red', PLAVOM: 'blue', ZELENOM: 'green', 'ŽUTOM
             const answer = Function(`return (${text})`)();
             stats.math++;
             await page.click(`.option:text-is("${answer}")`);
-          } else if (await page.locator('.order-grid').count()) {
-            const n = await page.locator('.order-grid button').count();
-            stats.order++;
-            for (let k = 1; k <= n; k++) await page.click(`.order-cell[data-v="${k}"]`);
-          } else if (await page.locator('.spell-pad').count()) {
-            const word = (await page.locator('.code-digits b').allInnerTexts()).join('');
-            stats.spell++;
-            for (const ch of word) await page.locator('.spell-pad .key:not([disabled])', { hasText: ch }).first().click();
-          } else if (await page.locator('.stroop-grid').count()) {
-            const ink = INK_TO_COLOR[(await page.locator('.bomb-task h2 .ink').innerText()).trim()];
-            stats.stroop++;
-            await page.click(`.stroop-word[data-ink="${ink}"]`);
           } else if (await page.locator('.tap-bomb').count()) {
             const need = Number((await page.locator('.tap-bomb span').innerText()).split('/')[1]);
             stats.taps++;
@@ -120,13 +107,6 @@ const INK_TO_COLOR = { CRVENOM: 'red', PLAVOM: 'blue', ZELENOM: 'green', 'ŽUTOM
             const dir = ARROW[(await page.locator('.arrow-big').innerText()).trim()];
             stats.arrow++;
             await page.click(`.arrow-btn[data-v="${flip ? OPP[dir] : dir}"]`);
-          } else if (await page.locator('.cool-btn').count()) {
-            stats.cool++;
-            const box = await page.locator('.cool-btn').boundingBox();
-            await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-            await page.mouse.down();
-            await page.waitForTimeout(2800);
-            await page.mouse.up();
           } else if (await page.locator('.throw-target').count()) {
             if (SHOTS && !shot.throw) { shot.throw = 1; await page.screenshot({ path: `${SHOTS}/b4-telefon-baci.png` }); }
             await page.locator('.throw-target').first().click();

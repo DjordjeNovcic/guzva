@@ -30,6 +30,7 @@ export const meta = {
 
 const ROUNDS = 5;
 const SHARK_PULLS = 3;
+const GRACE = 700; // vreme reakcije sa telefona sme da bude najviše toliko bolje od onoga što meri glavni ekran
 // Ribe: `w` = koliko duže/kraće traje ugriz (1 = obično).
 const FISH = [
   { e: '🐟', sr: 'Šaran', en: 'Carp', w: 1 }, { e: '🐡', sr: 'Riba naduvača', en: 'Pufferfish', w: 1.1 },
@@ -110,6 +111,7 @@ function bite(ctx, round) {
   g.step = 'bite';
   g.bite += 1;
   g._caught = [];
+  g._biteAt = performance.now();
   ctx.sound('go', { tvLate: true }); // sa TV-om: telefon sam svira znak, TV kasni
   ctx.broadcast();
   const n = g.bite;
@@ -125,7 +127,10 @@ export function onMessage(ctx, from, type, payload) {
     ctx.sound('out');
     ctx.broadcast();
   } else if (type === 'catch' && g.step === 'bite' && payload.bite === g.bite && !g.lost[from] && !g._caught.some((c) => c.id === from)) {
-    g._caught.push({ id: from, rt: Math.max(0, Math.min(8000, Number(payload.rt) || 8000)) });
+    // Reakciju meri telefon (bez kašnjenja mreže), ali ne „bolje“ od GRACE u odnosu na glavni ekran.
+    const hostMs = performance.now() - g._biteAt;
+    const rt = Math.max(0, Math.min(8000, Number(payload.rt) || 8000));
+    g._caught.push({ id: from, rt: Math.min(hostMs, Math.max(rt, hostMs - GRACE)) });
     if (g.ids.every((id) => g.lost[id] || g._caught.some((c) => c.id === id) || !ctx.player(id)?.connected)) settle(ctx, g.round, g.bite);
   }
 }
@@ -143,7 +148,6 @@ function settle(ctx, round, n) {
   if (g.bite < g.bites) {
     // 🎣🎣 Dva ugriza: posle prvog ulova — opet čekanje.
     g.step = 'wait';
-    g.firstCatch = caught[0]?.id ?? null;
     ctx.sound(caught.length ? 'cash' : 'end');
     ctx.broadcast();
     waitBite(ctx, randStep(2200, 5000, 100));

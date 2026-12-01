@@ -31,7 +31,7 @@ const SIDE = { 'Đorđe': 'left', Mika: 'mid', 'Žika': 'left' }; // Đorđe i �
     const ch = new BroadcastChannel(`ludnica:${room}`);
     ch.onmessage = (e) => {
       const g = e.data?.type === 'state' && e.data.payload.game;
-      if (g?.id === 'penalty' && g.step === 'reveal') window.reveals[g.round] = { shooter: g.shooter, keeper: g.keeper, result: g.result, rounds: g.rounds, twist: g.twist, wind: g.wind };
+      if (g?.id === 'penalty' && g.step === 'reveal') window.reveals[g.round] = { shooter: g.shooter, keeper: g.keeper, result: g.result, rounds: g.rounds, twist: g.twist };
       if (e.data?.type === 'state') window.players = e.data.payload.players;
     };
   }, code);
@@ -98,16 +98,15 @@ const SIDE = { 'Đorđe': 'left', Mika: 'mid', 'Žika': 'left' }; // Đorđe i �
     const tw = r.twist;
     const pick = (p) => pickOf(p, tw);
     for (const p of Object.keys(SIDE)) if (r.result.picks[players.find((x) => x.name === p).id] !== pick(p)) errors.push(`penal ${n}: ${p} nije izabrao ${pick(p)}`);
-    // Vetar: šut skreće jedno polje (ne preko ivice). Široki golman: bira stranu koju ostavlja praznu.
-    const cols = ['left', 'mid', 'right'];
-    const shot = tw === 'wind' ? cols[Math.max(0, Math.min(2, cols.indexOf(pick(s)) + r.wind))] : pick(s);
+    // Široki golman: bira stranu koju ostavlja praznu.
+    const shot = pick(s);
     const goal = tw === 'wide' ? shot === pick(k) : shot !== pick(k);
     const [gp, sp] = tw === 'six' ? [2, 3] : tw === 'wide' ? [3, 1] : [2, 2];
     if (r.result.goal !== goal || r.result.shot !== shot) errors.push(`penal ${n}: pogrešan ishod (${tw})`);
     if (s === k) errors.push(`penal ${n}: isti strelac i golman`);
     if (goal) expected[s] += gp; else expected[k] += sp;
     for (const p of Object.keys(SIDE)) if (p !== s && p !== k && pick(p) === shot) expected[p] += 1;
-    console.log(`  ${n}. [${tw}${tw === 'wind' ? ` ${r.wind > 0 ? '→' : '←'}` : ''}] ${s} (${pick(s)}${shot !== pick(s) ? `→${shot}` : ''}) → ${k} (${pick(k)}): ${r.result.goal ? 'GOL' : 'odbrana'}`);
+    console.log(`  ${n}. [${tw}] ${s} (${pick(s)}) → ${k} (${pick(k)}): ${r.result.goal ? 'GOL' : 'odbrana'}`);
   }
   if (Object.values(shooters).some((c) => c !== 2)) errors.push(`svako treba da šutira 2 puta: ${JSON.stringify(shooters)}`);
   const got = Object.fromEntries(players.map((p) => [p.name, p.score]));

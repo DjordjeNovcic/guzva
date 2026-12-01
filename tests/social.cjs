@@ -369,7 +369,7 @@ const scenarios = {
   },
 
   // Simboli se pale jedan po jedan (ili svi odjednom): proba ih skuplja sa table dok svetle.
-  // Preokret runde čita iz table (data-twist): unazad / svaki drugi menjaju šta treba ukucati.
+  // Preokret runde (data-twist) se samo ispisuje — niz koji se kuca je uvek isti kao prikazani.
   // Đorđe ponovi savršeno, Mika zameni prva dva (+1, skoro tačno), Žika ukuca sve isti simbol.
   async memory({ host, bots }) {
     const expected = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
@@ -392,7 +392,7 @@ const scenarios = {
       const twist = await host.locator('.talk-live[data-twist]').first().getAttribute('data-twist');
       twists.push(twist);
       const shown = await host.evaluate((k) => window.__mem[k] ?? [], String(r));
-      const seq = twist === 'reverse' ? [...shown].reverse() : twist === 'odd' ? shown.filter((_, i) => i % 2 === 0) : shown;
+      const seq = shown;
       const mika = [seq[1], seq[0], ...seq.slice(2)];
       const pool = await bots[2].page.locator('.sym-btn').allInnerTexts();
       const zika = Array(seq.length).fill(pool.find((s) => s !== seq[0]) ?? pool[0]);

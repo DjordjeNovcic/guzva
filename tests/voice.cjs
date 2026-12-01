@@ -33,7 +33,7 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   }
 
   // Muzika svira u sobi; kad se uključi glas, sama se utiša.
-  for (const p of phones) await p.click('.who-row');
+  for (const p of phones) await p.click('.who-row > .muted');
   await creator.waitForTimeout(600);
   const before = (await creator.evaluate(() => window.__ludnicaVoice()))?.musicVolume ?? 0;
   for (const p of phones) await p.click('[data-action=voice]');

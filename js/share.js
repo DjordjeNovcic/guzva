@@ -1,14 +1,31 @@
 // 📸 Slika rezultata žurke za deljenje (Viber, WhatsApp, Instagram…). Crta se na telefonu, ništa ne ide na server.
 import { L } from './i18n.js';
+import { SITE, isNative } from './native.js';
 
-const SITE = 'ludnica.app';
+const HOST = SITE.replace(/^https?:\/\//, '').replace(/\/$/, '');
+
+// Slika se crta unapred (kad se pojavi završni ekran), da deljenje krene odmah na dodir:
+// Safari dozvoljava meni za deljenje samo dok traje „dodir“, a crtanje slike to prekine.
+let ready = null; // { key, blob }
+export function prepareCard(state, myId) {
+  const key = JSON.stringify([myId, state.players.map((p) => [p.id, p.name, p.avatar, p.total])]);
+  if (ready?.key === key) return;
+  ready = { key, blob: null };
+  const mine = ready;
+  drawCard(state, myId).then((blob) => { mine.blob = blob; }).catch(() => {});
+}
 
 export async function shareCard(state, myId) {
-  const blob = await drawCard(state, myId);
-  const file = new File([blob], 'ludnica.png', { type: 'image/png' });
   const text = L('Ludnica! — igre za žurku', 'Ludnica! — party games');
+  // U aplikaciji meni za deljenje ne prima slike — šaljemo tekst i link.
+  if (isNative()) {
+    if (navigator.share) await navigator.share({ title: 'Ludnica!', text, url: SITE });
+    return;
+  }
+  const blob = ready?.blob ?? await drawCard(state, myId);
+  const file = new File([blob], 'ludnica.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], text: `${text} · https://${SITE}/` });
+    await navigator.share({ files: [file], text: `${text} · ${SITE}` });
     return;
   }
   // Računar ili browser bez deljenja slika: preuzmi sliku.
@@ -97,7 +114,7 @@ function drawCard(state, myId) {
   x.textAlign = 'center';
   x.font = font(800, 38);
   x.fillStyle = '#fff';
-  x.fillText(SITE, W / 2, H - 60);
+  x.fillText(HOST, W / 2, H - 60);
   return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
 }
 

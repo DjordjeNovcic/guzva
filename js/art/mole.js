@@ -1,4 +1,4 @@
-// 🔨 Crteži za Krticu (strip stil): krtica, zlatna krtica, pacov, bomba, detelina, oči u mraku, čekić.
+// 🔨 Crteži za Krticu (strip stil): krtica, zlatna krtica, bomba, detelina, čekić.
 // Likovi vire iz rupe (donji deo seče ivica rupe). Animacije i rupe su u css/games-c.css (deo „C2“).
 // Na TV-u (i tabli u online sobi) u rundi iskoči i po 100 likova — zato tamo crtež stoji JEDNOM
 // (moleDefs), a svako iskakanje ga samo pozove (moleUse); na telefonu je crtež ceo (moleArt).
@@ -8,11 +8,11 @@ const INK = '#111118';
 const X = (cx, cy, r = 11, w = 7, c = INK) => `<path d="M${cx - r} ${cy - r}L${cx + r} ${cy + r}M${cx + r} ${cy - r}L${cx - r} ${cy + r}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
 const STARS = `<g class="mo-stars"><path d="${starPath(38, 26, 15, 6)}" fill="#ffe600" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${starPath(100, 4, 12, 5)}" fill="#fff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${starPath(164, 26, 15, 6)}" fill="#ffe600" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/></g>`;
 
-// Krtica / zlatna krtica / pacov — isti kroj, druge boje i lice.
-function critter({ body, belly, snout, nose, ears = '', extra = '', rat = false, hit = false }) {
+// Krtica / zlatna krtica — isti kroj, druge boje i lice.
+function critter({ body, belly, snout, nose, ears = '', extra = '', hit = false }) {
   const eyes = hit
     ? `${X(72, 84)}${X(128, 84)}`
-    : `<circle cx="72" cy="84" r="10" fill="${INK}"/><circle cx="75" cy="80" r="3.5" fill="#fff"/><circle cx="128" cy="84" r="10" fill="${INK}"/><circle cx="131" cy="80" r="3.5" fill="#fff"/>${rat ? `<path d="M54 64L88 74M146 64L112 74" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>` : ''}`;
+    : `<circle cx="72" cy="84" r="10" fill="${INK}"/><circle cx="75" cy="80" r="3.5" fill="#fff"/><circle cx="128" cy="84" r="10" fill="${INK}"/><circle cx="131" cy="80" r="3.5" fill="#fff"/>`;
   const mouth = hit
     ? `<ellipse cx="100" cy="140" rx="12" ry="10" fill="#5a0c0c" stroke="${INK}" stroke-width="5"/><path d="M96 144q0 16 10 16q9 0 6 -16Z" fill="#ff6b5e" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`
     : `<path d="M92 135h16v15q-8 5 -16 0Z" fill="#fff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M100 136v15" stroke="${INK}" stroke-width="3"/>`;
@@ -22,8 +22,7 @@ function critter({ body, belly, snout, nose, ears = '', extra = '', rat = false,
     <ellipse cx="100" cy="192" rx="40" ry="40" fill="${belly}"/>
     <ellipse cx="58" cy="56" rx="8" ry="16" fill="#fff" opacity=".45" transform="rotate(35 58 56)"/>
     ${eyes}
-    ${rat ? `<path d="M74 122L38 112M74 130L36 134M126 122L162 112M126 130L164 134" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` : ''}
-    <ellipse cx="100" cy="120" rx="${rat ? 28 : 34}" ry="24" fill="${snout}" stroke="${INK}" stroke-width="6"/>
+    <ellipse cx="100" cy="120" rx="34" ry="24" fill="${snout}" stroke="${INK}" stroke-width="6"/>
     <ellipse cx="100" cy="106" rx="14" ry="10" fill="${nose}" stroke="${INK}" stroke-width="5"/>
     ${mouth}
     <ellipse cx="46" cy="192" rx="22" ry="13" fill="${snout}" stroke="${INK}" stroke-width="6"/><ellipse cx="154" cy="192" rx="22" ry="13" fill="${snout}" stroke="${INK}" stroke-width="6"/>
@@ -37,10 +36,6 @@ const BODY = {
     body: '#ffd000', belly: '#fff3a0', snout: '#ffeaa0', nose: '#ff8a00', hit,
     extra: `<path d="${starPath(100, 50, 17, 7)}" fill="#fff" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
       <path class="mo-twinkle" d="${starPath(30, 40, 13, 4)}" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path class="mo-twinkle t2" d="${starPath(176, 70, 11, 3.5)}" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
-  }),
-  rat: (hit) => critter({
-    body: '#9aa3b5', belly: '#d3d9e6', snout: '#d3d9e6', nose: '#ff9db0', rat: true, hit,
-    ears: `<circle cx="42" cy="46" r="29" fill="#9aa3b5" stroke="${INK}" stroke-width="8"/><circle cx="42" cy="46" r="14" fill="#ff9db0"/><circle cx="158" cy="46" r="29" fill="#9aa3b5" stroke="${INK}" stroke-width="8"/><circle cx="158" cy="46" r="14" fill="#ff9db0"/>`,
   }),
   bomb: (hit) => `<path d="M112 50Q116 20 146 22" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/><path d="M112 50Q116 20 146 22" fill="none" stroke="#b8632a" stroke-width="5" stroke-linecap="round"/>
     ${hit ? '' : `<g class="mo-spark"><path d="${starPath(150, 20, 19, 8)}" fill="#ffe600" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><circle cx="150" cy="20" r="6" fill="#ff2d2d"/></g>`}
@@ -61,14 +56,11 @@ const BODY = {
       <circle cx="90" cy="98" r="6" fill="${INK}"/><circle cx="110" cy="98" r="6" fill="${INK}"/><path d="M88 110Q100 122 112 110" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>
       <path class="mo-twinkle" d="${starPath(30, 44, 14, 5)}" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path class="mo-twinkle t2" d="${starPath(172, 60, 12, 4)}" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
   },
-  // 🌑 Mrak: vide se samo oči
-  eyes: () => `<path d="M30 206V130Q30 60 100 60Q170 60 170 130V206Z" fill="#05070d" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>
-    <g class="mo-blink"><ellipse cx="74" cy="118" rx="18" ry="22" fill="#fff"/><ellipse cx="126" cy="118" rx="18" ry="22" fill="#fff"/><circle cx="78" cy="122" r="8" fill="${INK}"/><circle cx="130" cy="122" r="8" fill="${INK}"/></g>`,
 };
 
-export const MOLE_KINDS = ['mole', 'gold', 'bomb', 'rat', 'clover', 'eyes'];
+export const MOLE_KINDS = ['mole', 'gold', 'bomb', 'clover'];
 
-// Ceo crtež (telefon). kind: mole | gold | bomb | rat | clover | eyes; hit: udaren (zvezdice oko glave).
+// Ceo crtež (telefon). kind: mole | gold | bomb | clover; hit: udaren (zvezdice oko glave).
 export function moleArt(kind = 'mole', { hit = false, cls = '' } = {}) {
   return `<svg class="mole-art k-${kind} ${hit ? 'hit' : ''} ${cls}" viewBox="0 0 200 200" aria-hidden="true">${(BODY[kind] ?? BODY.mole)(hit)}</svg>`;
 }

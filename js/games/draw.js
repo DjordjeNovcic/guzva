@@ -197,7 +197,7 @@ function flushSoon(ctx) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || g.step !== 'draw' || payload.nonce !== g.nonce || payload.round !== g.round) return;
+  if (!g || g.step !== 'draw' || payload?.nonce !== g.nonce || payload.round !== g.round) return;
 
   // Telefon crtača se osvežio i nema reč — pošalji ponovo.
   if (type === 'need-word' && from === g.drawer) return sendWord(ctx);

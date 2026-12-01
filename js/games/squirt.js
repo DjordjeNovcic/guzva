@@ -75,7 +75,9 @@ function turn(ctx) {
   // Preskoči one koji su otišli.
   for (let i = 0; i < g.order.length && !ctx.player(current(g))?.connected; i++) advance(g);
   g.step = 'turn';
-  g.turnKey = `${g.round}:${g.pulls}:${g.turnIndex}`;
+  // Redni broj poteza u ključu: 🔄 obrtanje smera vrati pištolj istom igraču sa istim brojem okidanja.
+  g.turnNo = (g.turnNo ?? 0) + 1;
+  g.turnKey = `${g.round}:${g.pulls}:${g.turnIndex}:${g.turnNo}`;
   startTimer(ctx, g, g.turnMs);
   ctx.broadcast();
   const key = g.turnKey;
@@ -99,7 +101,7 @@ function skip(ctx, id) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'squirt' || !g || g.step !== 'turn' || payload.nonce !== g.nonce || payload.key !== g.turnKey) return;
+  if (type !== 'squirt' || !g || g.step !== 'turn' || payload?.nonce !== g.nonce || payload.key !== g.turnKey) return;
   if (from !== current(g) || !['pull', 'pass'].includes(payload.move)) return;
   if (payload.move === 'pass' && (g.passed[from] || g.twist === 'nopass')) return; // dodaje se samo jednom po rundi
   act(ctx, from, payload.move, false);

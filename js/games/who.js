@@ -2,7 +2,7 @@
 // Pitanje o društvu („Ko bi prvi preživeo zombi apokalipsu?“). Svi anonimno glasaju za
 // nekoga iz sobe (može i za sebe). Poene dobijaju oni koji su glasali kao većina (+2).
 // Ko je za koga glasao ostaje tajna (`_votes`) — na otkrivanju se vidi samo koliko je ko dobio glasova.
-import { esc } from '../ui.js';
+import { esc, shuffle } from '../ui.js';
 import { L, byLang, getLang } from '../i18n.js';
 import { P, intro, introPhone, pickFresh, pickTwists, randPick, randStep, reactBar, REVEAL_STEP, revealSound, since, startTimer, stopTimer, timerHost, timerPhone, twistBadge } from './common.js';
 import { ballotBox, sparks, spot } from '../art/bfx.js';
@@ -214,7 +214,7 @@ function nextRound(ctx) {
   Object.assign(g, {
     tw, prompt: blind ? null : plan.prompt, _prompt: plan.prompt, voted: [], guessed: [], _votes: {}, _guess: {}, _gained: {}, result: null, step: 'vote', ids,
     // 🆚 dva nasumična kandidata
-    cands: tw === 'pair' ? [...ids].sort(() => Math.random() - 0.5).slice(0, 2) : null,
+    cands: tw === 'pair' ? shuffle(ids).slice(0, 2) : null,
   });
   const ms = voteMs(tw);
   startTimer(ctx, g, ms);
@@ -229,7 +229,7 @@ const done = (ctx, g) => g.ids.every((id) => !ctx.player(id)?.connected || (Obje
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids?.includes(from)) return;
+  if (!g || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids?.includes(from)) return;
   // Telefon posle osvežavanja ne zna svoje poene — pita.
   if (type === 'pts' && g.step === 'reveal') { sendPts(ctx, g, from); return; }
   if (g.step !== 'vote') return;
@@ -241,7 +241,7 @@ export function onMessage(ctx, from, type, payload) {
     g.voted.push(from);
   } else if (type === 'guess' && g.tw === 'self' && (Object.hasOwn(g._votes, from)) && !(Object.hasOwn(g._guess, from))) {
     const n = Math.round(Number(payload.n));
-    if (!(n >= 0 && n <= g.ids.length * 2)) return;
+    if (!(n >= 0 && n <= g.ids.length)) return;
     g._guess[from] = n;
     g.guessed.push(from);
   } else return;
@@ -360,7 +360,7 @@ export function renderPlayer(pc) {
     const voted = g.voted?.includes(id) || local.vote?.key === key;
     // 🪞 Drugi korak: koliko glasova misliš da ćeš dobiti?
     if (voted && g.tw === 'self' && !g.guessed?.includes(id) && local.guess !== key) {
-      const most = g.tw === 'double' ? g.ids.length * 2 : g.ids.length;
+      const most = g.ids.length;
       return `
       <section class="tap-zone talk-phone">
         ${badge}

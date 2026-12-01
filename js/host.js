@@ -1,7 +1,8 @@
 // Glavni ekran (TV / laptop). Drži stanje sobe i igre, i šalje ga telefonima.
-import { NET_MODE, connect, netFlags } from './net.js';
+import { NET_MODE, PROTO, connect, netFlags } from './net.js';
 import { gamesWord, getLang, L } from './i18n.js';
-import { AVATARS, confetti, esc, joinUrl, makeCode, morph, qrSvg, shuffle } from './ui.js';
+import { AVATARS, PID_RE, clean, confetti, esc, joinUrl, makeCode, morph, qrSvg, shuffle } from './ui.js';
+import { isNative } from './native.js';
 import { GAMES, GAME_ORDER, KIND, MINUTES, metaOf } from './games/index.js';
 import { burstOf, count321 } from './games/common.js';
 import { crownArt, fireworks } from './art.js';
@@ -26,7 +27,9 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   const code = restore?.code ?? chosenCode ?? makeCode();
   const url = joinUrl(code, netFlags());
   const qr = qrSvg(url);
-  const net = connect(code, 'host');
+  // Sanduče igrača je pod njegovim nalogom (uid) — glavni ekran ga zna iz poruke za ulazak.
+  const net = connect(code, 'host', { uidOf: (id) => state.players.find((p) => p.id === id)?.uid });
+  const banned = new Set(); // izbačeni iz sobe (id igrača i nalog) — ne mogu ponovo da uđu u ovu sobu
   const state = { code, phase: 'lobby', players: [], vip: null, gameId: GAME_ORDER[0], selected: [...GAME_ORDER], voice: {}, game: null, penalties: [], wheel: null, party: null, reacts: [] };
   const lastSeen = new Map();
   const shown = new Set(); // ko je već prikazan u sobi (animacija samo za nove)
@@ -63,7 +66,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     try {
       localStorage.setItem(SAVE_KEY(online), JSON.stringify({
         code, online, savedAt: now, phase: state.phase, gameId: state.gameId, selected: state.selected, penalties: state.penalties,
-        party: state.party, players: state.players.map(({ id, name, avatar, total, score, gain, sensor, uid }) => ({ id, name, avatar, total, score, gain, sensor, uid })),
+        party: state.party, players: state.players.map(({ id, name, avatar, total, score, gain, sensor, uid, tok }) => ({ id, name, avatar, total, score, gain, sensor, uid, tok })),
       }));
     } catch { /* pun ili zabranjen storage — nema veze */ }
   }
@@ -87,19 +90,23 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     startGame();
   }
 
-  function broadcast() {
-    clearTimeout(sfxFlush);
-    sfxFlush = null;
+  // Telefoni ne dobijaju naloge (uid), tajni ključ za povratak (tok) ni pomoćna polja glavnog ekrana.
+  // U online sobi preko Firebase-a ide `ru` = nalog igrača: na to mesto drugi telefoni šalju glas preko servera.
+  const relayKeys = online && net.kind === 'firebase';
+  const publicPlayer = ({ uid, tok, reactAt, ...p }) => (relayKeys && uid ? { ...p, ru: uid } : p);
+
+  let lastBoard = null; // poslednja tabla poslata telefonima (šalje se samo kad se promeni)
+  let lastStateKey = null;
+  function broadcast({ ifChanged = false } = {}) {
     state.vip = state.players.find((p) => p.connected)?.id ?? null;
     // Igre sa odbrojavanjem (g.until) šalju i koliko je ostalo, da tajmer na telefonima ide tačno.
     if (state.game?.until) state.game.left = Math.max(0, state.game.until - performance.now());
-    const board = boardHtml();
-    net.send('state', {
+    const payload = {
+      v: PROTO,
       code,
       online,
-      board: online ? board : undefined,
       phase: state.phase,
-      players: state.players,
+      players: state.players.map(publicPlayer),
       vip: state.vip,
       gameId: state.gameId,
       game: publicGame(state.game),
@@ -107,13 +114,27 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       party: state.party,
       selected: state.selected,
       voice: Object.keys(state.voice).filter((id) => state.voice[id] && ctx.player(id)?.connected),
-      sfx: online ? state.sfx : undefined,
       gate: state.gate,
       penaltyCount: state.penalties.length,
       reacts: state.reacts,
       lang: getLang(), // jezik sobe — telefoni se prebace na njega
-    });
-    render(board);
+    };
+    // Poziv posle zvuka: stanje ide samo ako se nešto stvarno promenilo (ne računajući preostalo vreme).
+    const key = JSON.stringify({ ...payload, game: payload.game && { ...payload.game, left: 0 } });
+    if (ifChanged && key === lastStateKey) return;
+    lastStateKey = key;
+    if (online) {
+      // Online: tabla ide telefonima posebno, i samo kad se promeni. U sobi i dok se čitaju pravila
+      // telefoni tablu ne prikazuju, pa se tada i ne šalje (u sobi je i QR kod od ~12 KB).
+      if (state.phase !== 'lobby' && !(state.phase === 'game' && state.game?.step === 'intro')) {
+        const board = boardHtml();
+        if (board !== lastBoard) { lastBoard = board; net.send('board', { html: board }); }
+      }
+      net.send('state', payload);
+    } else {
+      net.send('state', payload);
+      render();
+    }
     save();
   }
 
@@ -220,7 +241,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     }
   }
 
-  // Preskoči igru koja traje: poeni do sada ostaju, žurka ide dalje.
+  // Preskoči igru koja traje: preskočena igra ne nosi bodove za žurku (niko ništa), žurka ide dalje.
   let skipped = false;
   function skipGame() {
     if (state.phase !== 'game') return;
@@ -278,11 +299,11 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     else if (gameId === 'random5') state.selected = pickRandom5();
     else if (gameId === 'min20') state.selected = pickMinutes(20);
     else if (gameId === 'blitz') state.selected = GAME_ORDER.filter((g) => GAMES[g].meta.blitz);
-    else if (!GAMES[gameId]) return;
+    else if (!GAME_ORDER.includes(gameId)) return;
     else if (only) state.selected = [gameId];
     else if (state.selected.includes(gameId)) state.selected = state.selected.filter((g) => g !== gameId);
     else state.selected = GAME_ORDER.filter((g) => g === gameId || state.selected.includes(g));
-    if (GAMES[gameId]) state.gameId = gameId;
+    if (GAME_ORDER.includes(gameId)) state.gameId = gameId;
     broadcast();
   }
 
@@ -342,20 +363,41 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     broadcast();
   }
 
+  // Izbacivanje iz sobe (samo u sobi, pre žurke): igrač i kazne koje je upisao nestaju,
+  // a sa istog telefona ne može ponovo da uđe u ovu sobu (npr. zbog uvredljivog imena).
+  function kick(id) {
+    const p = ctx.player(id);
+    if (state.phase !== 'lobby' || !p) return;
+    banned.add(p.id);
+    if (p.uid) banned.add(`u:${p.uid}`);
+    net.send('kicked', {}, p.id, p.uid);
+    state.players = state.players.filter((x) => x !== p);
+    state.penalties = state.penalties.filter((x) => x.by !== p.id);
+    delete state.voice[p.id];
+    kickAsk = null;
+    broadcast();
+  }
+  let kickAsk = null; // TV: za koga se pita „Izbaci?“
+
   // --- poruke od telefona ---------------------------------------------------
   net.on(({ type, payload = {}, from, uid }) => {
     if (type === 'reconnected') { // veza glavnog ekrana se vratila — niko nije „otišao“ zbog nas
       for (const p of state.players) lastSeen.set(p.id, Date.now());
       return broadcast();
     }
+    if (type === 'netfail') { netFailed = true; return render(); }
+    // Id igrača bira telefon, a završava u HTML-u igara — prima se samo bezopasan oblik.
+    if (typeof from !== 'string' || !PID_RE.test(from)) return;
+    if (payload === null || typeof payload !== 'object') payload = {};
     let player = ctx.player(from);
     // Preko Firebase-a svaka poruka nosi anonimni nalog pošiljaoca (proveren u pravilima baze).
     // Igrač je vezan za nalog kojim je ušao — poruke „u njegovo ime“ sa drugog naloga se odbacuju.
-    // Izuzetak: ponovni ulazak dok je igrač bez veze (nov telefon / nova kartica).
+    // Izuzetak: ponovni ulazak dok je igrač bez veze (nov telefon / nova kartica), ali samo uz
+    // tajni ključ (tok) koji je taj telefon dobio pri prvom ulasku i čuva ga uz id.
     if (uid !== undefined && player) {
       if (!player.uid) player.uid = uid;
       else if (player.uid !== uid) {
-        if (type === 'join' && !player.connected) player.uid = uid;
+        if (type === 'join' && !player.connected && player.tok && payload.tok === player.tok) player.uid = uid;
         else return;
       }
     }
@@ -363,19 +405,25 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
 
     switch (type) {
       case 'join': {
-        const name = String(payload.name ?? '').trim().slice(0, 14) || L('Igrač', 'Player');
+        if (banned.has(from) || (uid && banned.has(`u:${uid}`))) return net.send('kicked', {}, from, uid);
+        // Telefon sa starom (keširanom) verzijom igre: neka osveži stranicu.
+        if (payload.v !== PROTO) return net.send('version', { v: PROTO }, from, uid);
+        const name = clean(String(payload.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 14)) || L('Igrač', 'Player');
         let avatar = AVATARS.includes(payload.avatar) ? payload.avatar : AVATARS[0];
         // Isti lik ne sme dvaput u sobi — na TV-u se igrači prepoznaju po liku.
         const taken = new Set(state.players.filter((p) => p.id !== from).map((p) => p.avatar));
         if (taken.has(avatar)) avatar = shuffle(AVATARS.filter((a) => !taken.has(a)))[0] ?? avatar;
         if (!player) {
-          if (state.players.length >= MAX_PLAYERS) return net.send('full', {}, from);
+          if (state.players.length >= MAX_PLAYERS) return net.send('full', {}, from, uid);
           // Kad žurka krene, novi igrači ne mogu da uđu (ko je već unutra može da se vrati).
-          if (state.phase !== 'lobby') return net.send('started', {}, from);
+          if (state.phase !== 'lobby') return net.send('started', {}, from, uid);
           player = { id: from, name, avatar, score: 0, total: 0, connected: true, uid };
           state.players.push(player);
           sound('join');
         }
+        if (!player.tok && typeof payload.tok === 'string' && /^[A-Za-z0-9]{8,40}$/.test(payload.tok)) player.tok = payload.tok;
+        // Lokalno (probe) tabla ide svima zajedno, pa se posle (ponovnog) ulaska pošalje opet.
+        if (net.kind === 'local') lastBoard = null;
         // Usred žurke se ime i lik ne menjaju (povratak posle osvežavanja ne sme da preimenuje igrača).
         if (state.phase === 'lobby') Object.assign(player, { name, avatar });
         player.connected = true;
@@ -404,7 +452,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
         state.voice[from] = !!payload.on;
         return broadcast();
       case 'rtc':
-        if (player && ctx.player(payload.to)) net.send('rtc', { ...payload, from }, payload.to);
+        if (player && typeof payload.to === 'string' && ctx.player(payload.to)) net.send('rtc', { ...payload, from }, payload.to);
         return;
       case 'ready':
         if (player) { sound('ready'); markReady(from); }
@@ -424,6 +472,9 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       case 'spin':
         if (from === state.vip) spinWheel();
         return;
+      case 'kick':
+        if (from === state.vip && payload.id !== from) kick(payload.id);
+        return;
       // Navijanje: ko trenutno ne igra (ispao, čeka) šalje emoji koji proleti preko table.
       case 'react': {
         const e = String(payload.e ?? '');
@@ -440,7 +491,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
         if (player && typeof payload.ok === 'boolean') player.sensor = payload.ok ? 'ok' : 'none';
         return;
       case 'penalty': {
-        const text = String(payload.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        const text = clean(String(payload.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80));
         if (!player || text.length < 3 || state.penalties.length >= MAX_PENALTIES) return;
         if (state.penalties.some((p) => p.text.toLowerCase() === text.toLowerCase())) return;
         state.penalties.push({ text, by: from });
@@ -486,7 +537,10 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     if (action === 'lobby' && state.party?.done) toLobby();
     if (action === 'spin') spinWheel();
     if (action === 'open-player') window.open(url, '_blank');
-    if (action === 'copy') navigator.clipboard?.writeText(url);
+    if (action === 'kick-ask') { kickAsk = event.target.closest('[data-id]')?.dataset.id ?? null; render(); }
+    if (action === 'kick-no') { kickAsk = null; render(); }
+    if (action === 'kick') kick(event.target.closest('[data-id]')?.dataset.id);
+    if (action === 'retry') location.reload();
   });
 
   // --- zvuk -----------------------------------------------------------------
@@ -495,14 +549,21 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   let sfxSeq = 0;
   let sfxFlush = null;
   // opts.tvLate: zvuk koji je znak za reakciju (SAD!, PUC!) — na TV-u kasni, da telefon bude prvi.
+  // Zvuci idu posebno (mala poruka), skupljeni za 30 ms — ne šalje se celo stanje zbog svakog „klik“.
+  let sfxList = [];
   function sound(kind, opts = {}) {
     if (!online) {
       if (opts.tvLate) return void timers.push(setTimeout(() => play(kind, opts), TV_LATE * speed));
       return play(kind, opts);
     }
     sfxSeq += 1;
-    state.sfx = [...(state.sfx ?? []).filter((s) => sfxSeq - s.seq < 8), { seq: sfxSeq, kind, opts }];
-    sfxFlush ??= setTimeout(() => { sfxFlush = null; broadcast(); }, 30);
+    sfxList = [...sfxList.filter((s) => sfxSeq - s.seq < 8), { seq: sfxSeq, kind, opts }];
+    sfxFlush ??= setTimeout(() => {
+      sfxFlush = null;
+      net.send('sfx', { list: sfxList });
+      // Ako je igra uz zvuk nešto promenila a nije poslala stanje — pošalji ga (samo ako se promenilo).
+      broadcast({ ifChanged: true });
+    }, 30);
     return undefined;
   }
 
@@ -580,8 +641,15 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
       </div>`;
   }
 
-  function render(html = boardHtml()) {
-    morph(app, html);
+  let netFailed = false;
+  function render() {
+    // Online soba: glavni ekran je nevidljiv (tablu crtaju telefoni), pa nema šta da se crta.
+    if (online) return;
+    if (netFailed) {
+      morph(app, `<section class="home-card net-fail"><h1 class="logo">Ludnica<span>!</span></h1><p class="tagline">📡 ${L('Nema veze', 'No connection')}</p><p class="home-sub">${L('Ne možemo da dođemo do servera igre. Proveri internet pa pokušaj ponovo.', "We can't reach the game server. Check your internet and try again.")}</p><button class="btn primary big" data-action="retry">${L('Pokušaj ponovo', 'Try again')}</button></section>`);
+      return;
+    }
+    morph(app, boardHtml());
     syncMusic();
     if (state.phase === 'final' && state.wheel && !online) animateWheel();
   }
@@ -591,11 +659,15 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     const slots = state.players.map((p) => {
       const isNew = !shown.has(p.id);
       shown.add(p.id);
+      const asking = kickAsk === p.id;
       return `
-      <li class="player-chip ${p.connected ? '' : 'away'} ${isNew ? 'pop' : ''}">
+      <li class="player-chip ${p.connected ? '' : 'away'} ${isNew ? 'pop' : ''} ${asking ? 'kick-asking' : ''}" data-id="${esc(p.id)}">
         <span class="avatar">${p.avatar}</span>
         <span class="name">${esc(p.name)}</span>
         ${p.id === state.vip ? `<span class="tag">👑 ${L('bira', 'picks')}</span>` : ''}
+        ${asking
+          ? `<span class="kick-confirm">${L('Izbaci?', 'Remove?')} <button class="chip-btn" data-action="kick">${L('Da', 'Yes')}</button><button class="chip-btn" data-action="kick-no">${L('Ne', 'No')}</button></span>`
+          : `<button class="kick-btn" data-action="kick-ask" aria-label="${esc(L(`Izbaci: ${p.name}`, `Remove: ${p.name}`))}">✕</button>`}
       </li>`;
     }).join('');
     const empty = Array.from({ length: Math.max(0, 4 - state.players.length) }, () => `<li class="player-chip ghost"><span class="avatar">?</span><span class="name">${L('čeka se…', 'waiting…')}</span></li>`).join('');
@@ -611,7 +683,7 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
             ${NET_MODE === 'local'
               ? `${L('Lokalni režim: igrači ulaze iz <b>istog browsera</b> (Firebase još nije podešen).', 'Local mode: players join from the <b>same browser</b> (Firebase not set up).')}<br>`
               : `<span class="join-url">${esc(url.replace(/^https?:\/\//, ''))}</span><br>`}
-            <button class="link" data-action="open-player">➕ ${L('Otvori igrača u novoj kartici', 'Open a player in a new tab')}</button>
+            ${isNative() ? '' : `<button class="link" data-action="open-player">➕ ${L('Otvori igrača u novoj kartici', 'Open a player in a new tab')}</button>`}
           </p>
         </div>
 

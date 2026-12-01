@@ -1,3 +1,5 @@
+import { SITE, isNative } from './native.js';
+
 export const AVATARS = ['🦊', '🐸', '🐼', '🐙', '🦄', '🐯', '🐵', '🦉', '🐢', '🦖', '🐝', '🐧', '🦀', '🐷', '🐻', '🦩'];
 
 export function esc(value) {
@@ -14,13 +16,29 @@ export function makeCode() {
   return code;
 }
 
-export function uid() {
-  return Math.random().toString(36).slice(2, 10);
+// Id igrača: bira ga telefon, pa glavni ekran prima samo ovakav oblik (završava u HTML-u igara).
+export const PID_RE = /^[A-Za-z0-9_-]{4,24}$/;
+
+export function uid(length = 10) {
+  const abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = new Uint8Array(length);
+  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => abc[b % abc.length]).join('');
+}
+
+// Filter ružnih reči za imena i kazne (igru igraju i deca, a TV vide svi): reč koja počinje
+// nekim od ovih korena postaje ***. Namerno kratko — samo najgrublje reči, srpski i engleski.
+const BAD = /^(kurac|kurc|kurv|pick[aeiou]$|pickama$|pizd|jeb|najeb|zajeb|odjeb|govn|peder|drkadz|supak|supci|fuck|motherf|shit|cunt|bitch|dick(s|head)?$|cock(s|sucker)?$|puss(y|ies)$|nigg|fag|whore|slut|retard|bastard|asshole)/;
+const fold = (w) => w.toLowerCase().replace(/[čć]/g, 'c').replace(/š/g, 's').replace(/ž/g, 'z').replace(/đ/g, 'dj')
+  .replace(/[0@]/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/\$/g, 's');
+export function clean(text) {
+  return String(text ?? '').replace(/[\p{L}\p{N}@$]+/gu, (w) => (BAD.test(fold(w)) ? '***' : w));
 }
 
 export function joinUrl(code, flags = '') {
   // U aplikaciji (capacitor://…) pozivnica mora da vodi na sajt, da je otvore i oni bez aplikacije.
-  const url = new URL(window.Capacitor?.isNativePlatform?.() ? 'https://ludnica.app/' : location.href);
+  const url = new URL(isNative() ? SITE : location.href);
   url.search = `?room=${code}${flags}`;
   url.hash = '';
   return url.toString();
@@ -32,6 +50,21 @@ export function qrSvg(text) {
   qr.addData(text);
   qr.make();
   return qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+}
+
+// Stari ključevi u localStorage-u ne smeju da se gomilaju: „živ sam“ signali kartica (stariji od sat
+// vremena) i id-jevi za povratak u sobu (stariji od 2 dana, ili bez vremena — stari oblik).
+export function pruneStore() {
+  try {
+    const now = Date.now();
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      const value = localStorage.getItem(key) ?? '';
+      if (key.startsWith('ludnica:alive:') && !(now - Number(value) < 3600 * 1000)) localStorage.removeItem(key);
+      if (key.startsWith('ludnica:pid:') && !(now - Number(value.split(' ')[2]) < 2 * 86400 * 1000)) localStorage.removeItem(key);
+    }
+  } catch { /* zabranjen storage */ }
 }
 
 // Skladište koje nikad ne baca grešku (privatni režim, blokirani podaci...).

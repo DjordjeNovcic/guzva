@@ -451,7 +451,7 @@ const live = (ctx, ids) => ids.filter((id) => ctx.player(id)?.connected);
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  if (!g || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
 
   if (type === 'lie' && g.step === 'write') {
     const text = String(payload.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);

@@ -44,6 +44,7 @@ async function game(browser, TWIST) {
 
   const round = async () => Number((await host.locator('.round-label').innerText().catch(() => '')).match(/(\d)\//)?.[1] ?? 0);
   const saboteurs = {};
+  let answered = 0; // koliko puta je bot znao tačan odgovor (preko testAnswer na glavnom ekranu)
   const seenFx = new Set();
   let sabotages = 0;
   let finished = false;
@@ -111,8 +112,10 @@ async function game(browser, TWIST) {
           else { sabotages++; n++; }
         }
         if (await p.locator('[data-sab=ans]').count()) { // i saboter tapka odgovore, kao svi
-          const answer = await host.locator('.sab-task').getAttribute('data-answer', { timeout: 100 }).catch(() => null);
-          if (answer) await tap(p, `[data-sab=ans][data-v="${answer}"]`);
+          const seq = await host.locator('.sab-task').getAttribute('data-seq', { timeout: 100 }).catch(() => null);
+          const last = await host.evaluate(async () => (await import('/js/games/sabotage.js')).testAnswer()).catch(() => null);
+          const answer = last && last.seq === seq ? String(last.answer) : null;
+          if (answer) { answered++; await tap(p, `[data-sab=ans][data-v="${answer}"]`); }
         } else if (await p.locator('[data-sab=vote]').count()) {
           const sab = saboteurs[await round()];
           const mine = sab && bot.smart && sab !== bot.name ? sab : null;
@@ -171,6 +174,7 @@ async function game(browser, TWIST) {
   finished = true;
   await Promise.all(running);
   console.log('vrste zadataka:', [...kinds].join(', '));
+  if (!answered) errors.push('botovi nijednom nisu saznali tačan odgovor (testAnswer)');
   if (kinds.size < 3) errors.push(`premalo vrsta zadataka: ${[...kinds]}`);
 
   console.log('saboteri (telefoni):', JSON.stringify(saboteurs));

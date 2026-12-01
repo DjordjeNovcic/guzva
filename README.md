@@ -36,7 +36,8 @@ U folderu `app/` je ista igra upakovana kao aplikacija (Capacitor): prava vibrac
 - **Zatvorena stranica domaćina** ne briše sobu odmah (osvežavanje i zatvaranje izgledaju isto): ostali vide „Čekamo domaćina…“, a posle ~25 s i dugme za izlazak. Stara soba se briše kad isti uređaj napravi novu.
 - **Igrač se vraća i iz nove kartice.** Ako igrač zatvori karticu i ponovo otvori link usred žurke, vraća se kao isti igrač (telefon pamti svoj ID za tu sobu). Ime i lik se usred žurke ne menjaju.
 - **Traka „Nešto je zapelo"** sa dugmetom Osveži pojavi se ako se desi neočekivana greška. Osvežavanje vraća igrača u istu sobu.
-- Stara soba sa istog uređaja se briše kad se napravi nova.
+- Stara soba sa istog uređaja se briše kad se napravi nova. Ostale sobe starije od 12 sati briše svaka nova soba (bez servera: spisak soba je u `idx/{kanta od 6 h}`, a kantu sme da čita svako tek kad je stara 18 h) — u praksi najkasnije oko dan posle igre.
+- **Nova verzija:** stanje i ulazak nose broj verzije (`PROTO` u `js/net.js`). Telefon sa starom verzijom (keš) dobija „Nova verzija — osveži“ umesto prazne stranice; service worker uvek proverava fajlove kod servera (`cache: 'no-cache'`).
 
 ## Šta radi
 
@@ -260,7 +261,7 @@ Otvori http://localhost:4180 i klikni **📺 Napravi sobu**. Zatim klikni **➕ 
 4. **Project settings → General → Your apps → Web (`</>`)**: registruj aplikaciju (Hosting nije potreban) i kopiraj `firebaseConfig`.
 5. Nalepi ga u [`js/firebase-config.js`](js/firebase-config.js) umesto `null`.
 
-Sobu briše sam glavni ekran kad se zatvori (`onDisconnect`), pa se baza ne puni.
+Baza se ne puni: kad uređaj napravi novu sobu, briše svoju prethodnu, a usput i do nekoliko tuđih soba starijih od 12 sati (pravila baze to dozvoljavaju samo za tako stare sobe). Zatvaranje stranice sobu ne briše odmah (osvežavanje i zatvaranje izgledaju isto) — samo je označi da je domaćin odsutan (`onDisconnect`).
 
 ### Zaštita baze (anonimna prijava)
 
@@ -268,9 +269,12 @@ Sobu briše sam glavni ekran kad se zatvori (`onDisconnect`), pa se baza ne puni
 - Svaki uređaj se tiho prijavi anonimno (bez imena, lozinke i e-maila; `vendor/firebase/firebase-auth.js`).
 - Pravila (`database.rules.json`, nalepiti u **Realtime Database → Rules → Publish**):
   - bez prijave nema ni čitanja ni pisanja;
-  - sobu (stanje igre, sanduče igrača, brisanje) menja samo nalog koji ju je napravio (`owner`);
-  - poruka telefona nosi svoj nalog (`u`), a baza proverava da je pravi; glavni ekran igrača veže za nalog kojim je ušao, pa niko ne može da igra „u tuđe ime“;
-  - glas preko servera ide kroz posebno mesto (`peer`), odakle telefon prima samo zvuk.
+  - sobu (stanje igre, tablu, sanduče igrača, brisanje) menja samo nalog koji ju je napravio (`owner`); nova soba mora da upiše sebe kao vlasnika, a tuđu sobu sme da obriše samo ako je starija od 12 sati;
+  - svi prijavljeni čitaju samo `state`, `board`, `sfx`, `closed` i `createdAt`; sanduče (`inbox/{nalog}/{igrač}`) i glas preko servera (`peer/{nalog}/{igrač}`) čita i briše samo nalog kome su namenjeni — tajne uloge i reči ne vidi niko drugi;
+  - poruka telefona nosi svoj nalog (`u`), a baza proverava da je pravi; glavni ekran igrača veže za nalog kojim je ušao, pa niko ne može da igra „u tuđe ime“ (nova kartica preuzima igrača bez veze samo uz tajni ključ koji je telefon dobio pri ulasku);
+  - poruke (`toHost`, `peer`) idu samo u sobu koja postoji;
+  - glas preko servera nosi nalog pošiljaoca, a telefon prima samo zvuk i proverava da je pošiljalac baš taj igrač (`ru` u stanju sobe).
+  - **Posle svake promene `database.rules.json` pravila treba ponovo nalepiti u konzolu (Rules → Publish)** — odmah posle objave sajta.
 - Proba: `LUDNICA_NET=emu node tests/security.cjs` (pokušava da vara i očekuje da baza i glavni ekran odbiju).
 
 ## Objavljivanje (GitHub Pages)
@@ -310,6 +314,7 @@ node tests/security.cjs http://localhost:4180                   # Pokušaji vara
 node tests/late-join.cjs http://localhost:4180 [folder-za-slike] # Ulazak u online sobu dok igra traje (ime mora moći da se upiše)
 node tests/resilience.cjs http://localhost:4180                  # Isti lik, preskakanje na pravilima, navijanje, osvežen TV, povratak igrača iz nove kartice
 node tests/online-reload.cjs http://localhost:4180               # Kreator online sobe osveži stranicu usred žurke → ista soba, „Nastavi“
+node tests/moderation.cjs http://localhost:4180                 # Ružne reči → ***, izbacivanje igrača, loš id/link, nova verzija, smanjeno kretanje
 node tests/twists-a.cjs http://localhost:4180 all                # Preokreti u Refleksu, Bombi, Kukavici, Satu, Dvoboju, Statui i Konopcu
 ```
 

@@ -71,21 +71,28 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // --- rečnik (učitava ga samo glavni ekran, kad igra počne) -----------------
 // Rečnik po jeziku sobe (vendor/words-<lang>.txt). Ako fali — srpski.
 const dicts = {};
+const DICT_TIMEOUT_MS = 10000;
 let gameLang = 'sr'; // jezik rečnika za igru koja traje
 function loadDict(lang = gameLang) {
   if (!BAGS[lang]) lang = 'sr';
-  dicts[lang] ??= fetch(new URL(`../../vendor/words-${lang}.txt`, import.meta.url))
+  if (dicts[lang]) return dicts[lang];
+  // Bez odgovora 10 s — odustajemo (inače bi igra zauvek čekala „Učitavam…“).
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), DICT_TIMEOUT_MS) : null;
+  dicts[lang] = fetch(new URL(`../../vendor/words-${lang}.txt`, import.meta.url), ctrl ? { signal: ctrl.signal } : undefined)
     .then((r) => {
       if (!r.ok) throw new Error(`words-${lang}.txt: ${r.status}`);
       return r.text();
     })
     .then((text) => {
+      clearTimeout(timer);
       const list = text.split('\n').map((w) => w.trim()).filter(Boolean);
       const seeds = list.filter((w) => w.length >= 8 && w.length <= 12);
       if (!seeds.length) throw new Error(`words-${lang}.txt: empty`);
       return { lang, set: new Set(list), list, seeds };
     })
     .catch((err) => {
+      clearTimeout(timer);
       if (lang === 'sr') { delete dicts.sr; throw err; }
       console.warn('Rečnik nije učitan, ide srpski:', err);
       return loadDict('sr');
@@ -199,7 +206,8 @@ async function nextRound(ctx) {
   const g = ctx.state.game;
   let d;
   try {
-    d = await getDict();
+    // Ukupno najviše 15 s čekanja (rezervni jezik + ponovni pokušaj), pa poruka i dalje.
+    d = await Promise.race([getDict(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
   } catch {
     // Bez rečnika nema igre: poruka na ekranu, pa sledeća igra (bez bodova).
     if (ctx.state.game !== g || ctx.state.phase !== 'game') return;
@@ -288,7 +296,7 @@ function tellPlayer(ctx, id, last = null) {
 
 export async function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || g.step !== 'play' || payload.nonce !== g.nonce || payload.round !== g.round) return;
+  if (!g || g.step !== 'play' || payload?.nonce !== g.nonce || payload.round !== g.round) return;
   // Telefon posle osvežavanja pita za svoju najdužu reč.
   if (type === 'word-hello') return tellPlayer(ctx, from);
   if (type !== 'word') return;
@@ -345,7 +353,8 @@ async function finishRound(ctx, round) {
   const short = g.rule?.twist === 'short';
   // Mera: dužina najduže reči (ili broj različitih reči u „kratkim rečima“).
   const score = (id) => (short ? g._words[id]?.length ?? 0 : best[id]?.length ?? 0);
-  const ids = ctx.activePlayers().map((p) => p.id);
+  // Ko je bio kratko odsutan, ne gubi reč ni poene: i oni sa rečju ulaze u rezultat.
+  const ids = [...new Set([...ctx.activePlayers().map((p) => p.id), ...Object.keys(best), ...Object.keys(g._words)])].filter((id) => ctx.player(id));
   const top = Math.max(0, ...ids.map(score));
   // Poeni u odnosu na ostale: najbolji 3, drugi 2, svaki drugi sa ispravnom reči 1.
   const levels = [...new Set(ids.map(score).filter(Boolean))].sort((a, b) => b - a);

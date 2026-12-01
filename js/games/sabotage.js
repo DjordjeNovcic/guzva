@@ -311,6 +311,7 @@ function nextTask(ctx, round, n) {
   g.step = 'tasks';
   g.task = { n, total: cfg.tasks, seq: `${round}:${n}`, kind, kind2: prevKind, show: t.show, opts: t.opts, btn: t.btn, ms };
   g._answer = t.answer;
+  lastAnswer = { seq: g.task.seq, answer: t.answer };
   g._answered = {};
   // 🔦 Trag: na pola runde TV otkrije jednog sigurno nevinog.
   if (g._twist === 'clue' && n === Math.ceil(cfg.tasks / 2) && !g.clue) {
@@ -360,6 +361,9 @@ const allVoted = (ctx) => {
 };
 
 let effectSeq = 0;
+// Samo za automatske probe (tests/sabotage.cjs) — čita se iz stranice glavnog ekrana, nikad ne ide telefonima.
+let lastAnswer = null;
+export const testAnswer = () => lastAnswer;
 function applyEffect(ctx, target, powerKey) {
   const g = ctx.state.game;
   effectSeq += 1;
@@ -378,7 +382,7 @@ function applyEffect(ctx, target, powerKey) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  if (!g || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
   const sabs = sabsOf(g);
 
   if (type === 'need-role' && g.step !== 'intro') return sendRole(ctx, from);
@@ -523,7 +527,7 @@ export function renderHost(ctx) {
         ${label}
         ${twistLine(g)}
         <p class="sab-q"><span class="muted">${L(`Zadatak ${t.n}/${t.total}`, `Task ${t.n}/${t.total}`)} ·</span> ${KINDS[t.kind].q}</p>
-        <div class="sab-slot"><div class="sab-task kind-${t.kind}" data-seq="${t.seq}" data-kind="${t.kind}" data-answer="${esc(String(g._answer ?? ''))}">${taskView(t)}</div></div>
+        <div class="sab-slot"><div class="sab-task kind-${t.kind}" data-seq="${t.seq}" data-kind="${t.kind}">${taskView(t)}</div></div>
         <div class="sab-slot"><div class="sab-timer" style="animation-duration:${Math.round(t.ms * ctx.speed)}ms" data-seq="${t.seq}"></div></div>
         <div class="sab-alert-slot">${clue || alert}</div>
         <ul class="player-row">${chips}</ul>

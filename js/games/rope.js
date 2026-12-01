@@ -169,7 +169,7 @@ const teamOf = (g, id) => (g.ffa ? (g.teams.all?.includes(id) ? 'ffa' : null) : 
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'pull' || !g || g.step !== 'pull' || payload.nonce !== g.nonce || payload.round !== g.round) return;
+  if (type !== 'pull' || !g || g.step !== 'pull' || payload?.nonce !== g.nonce || payload.round !== g.round) return;
   const team = teamOf(g, from);
   if (!team) return;
   // Najviše ~20 tapova u sekundi po igraču (računato od početka vučenja).

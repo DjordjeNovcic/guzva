@@ -40,9 +40,14 @@ export function setupNative() {
     navigator.share = ({ title, text, url } = {}) => share.share({ title, text, url, dialogTitle: title });
   }
 
-  // Ekran ne sme da se ugasi dok traje igra (posebno kod onog ko vodi online sobu).
-  plugin('KeepAwake')?.keepAwake?.().catch?.(() => {});
+  // Na početnoj ekran sme normalno da se ugasi; dok je soba otvorena — ne (vidi keepScreenOn).
+  plugin('KeepAwake')?.allowSleep?.().catch?.(() => {});
 
-  // Plava traka gore, belo pismo.
+  // Plava traka gore, belo pismo (style DARK = svetlo pismo; isto piše u capacitor.config.json).
   plugin('StatusBar')?.setStyle?.({ style: 'DARK' }).catch?.(() => {});
+}
+
+// Ekran ne sme da se ugasi dok je soba otvorena (posebno kod onog ko vodi online sobu).
+export function keepScreenOn() {
+  if (isNative()) plugin('KeepAwake')?.keepAwake?.().catch?.(() => {});
 }

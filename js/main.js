@@ -1,7 +1,7 @@
-import { setupNative } from './native.js';
+import { keepScreenOn, setupNative } from './native.js';
 import { SAVE_MAX_AGE, startHost } from './host.js';
 import { startPlayer } from './player.js';
-import { enableTapFx, esc, makeCode } from './ui.js';
+import { enableTapFx, esc, makeCode, pruneStore } from './ui.js';
 import { freeRoomCode } from './net.js';
 import { GAME_ORDER, metaOf } from './games/index.js';
 import { L, LANGS, gamesWord, getLang, setLang } from './i18n.js';
@@ -23,6 +23,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 setupNative();
+pruneStore();
 const app = document.getElementById('app');
 // Brojači koji „odbrojavaju“ (CSS @property) — samo gde browser to ume; inače se odmah vidi konačan broj.
 if (window.CSS?.registerProperty) document.documentElement.classList.add('has-prop');
@@ -66,7 +67,16 @@ async function boot() {
     const restore = savedRoom(online);
     // „fresh“ (nova soba sa početne) važi samo jednom — osvežavanje posle toga treba da vrati istu sobu.
     if (params.has('fresh')) { params.delete('fresh'); history.replaceState(null, '', `?${params.toString().replace(/=(?=&|$)/g, '')}`); }
-    const code = restore?.code ?? await freeRoomCode(makeCode);
+    let code = restore?.code;
+    try {
+      code ??= await freeRoomCode(makeCode);
+    } catch {
+      // Nema veze sa serverom (nema interneta, blokiran Google): jasna poruka umesto večitog „Pravim sobu…“.
+      app.innerHTML = `<section class="home-card"><h1 class="logo">Ludnica<span>!</span></h1><p class="tagline">📡 ${L('Nema veze', 'No connection')}</p><p class="home-sub">${L('Ne možemo da dođemo do servera igre. Proveri internet pa pokušaj ponovo.', "We can't reach the game server. Check your internet and try again.")}</p><button class="btn primary big" type="button" data-retry>${L('Pokušaj ponovo', 'Try again')}</button><a class="link" href="./">← ${L('Početna', 'Home')}</a></section>`;
+      app.querySelector('[data-retry]').addEventListener('click', () => boot());
+      return;
+    }
+    keepScreenOn();
     if (!online) {
       startHost(app, { speed, only, autoready, order, code, restore });
     } else {
@@ -75,8 +85,12 @@ async function boot() {
       startHost(document.createElement('div'), { speed, online: true, only, autoready, order, code, restore });
       startPlayer(app, code, { creator: true });
     }
-  } else if (params.get('room')) {
-    startPlayer(app, params.get('room').toUpperCase().slice(0, 4));
+  } else if (params.has('room')) {
+    // Šifra iz linka: tačno 4 slova (inače bi neobični znakovi srušili vezu sa bazom).
+    const room = String(params.get('room') ?? '').trim().toUpperCase();
+    if (!/^[A-Z]{4}$/.test(room)) return renderHome('join', L('Ovaj link nema ispravnu šifru sobe. Upiši šifru od 4 slova.', "This link doesn't have a valid room code. Enter the 4-letter code."));
+    keepScreenOn();
+    startPlayer(app, room);
   } else {
     renderHome(params.has('join') ? 'join' : 'start');
   }
@@ -164,6 +178,7 @@ function renderHome(view = 'start', error = '') {
       <p class="tagline">${L('Upiši šifru sobe', 'Enter the room code')}</p>
       <p class="home-sub">${L('4 slova — sa table ili iz poruke', '4 letters — from the board or the message')}</p>
       <form class="join-code" id="join-form" autocomplete="off">
+        <label for="code" class="sr-only">${L('Šifra sobe', 'Room code')}</label>
         <input id="code" name="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="go" autofocus>
         <button class="btn primary big" type="submit">${L('Uđi', 'Join')} 🚪</button>
         ${error ? `<p class="error">${esc(error)}</p>` : ''}
@@ -177,10 +192,6 @@ function renderHome(view = 'start', error = '') {
       ${views[view]}
     </section>`;
   homeShown = true;
-  // Ukras u pozadini: živi van #app, da promena pogleda ne prekida lebdenje.
-  if (false) {
-    document.body.insertAdjacentHTML('afterbegin', `<div class="home-deco" aria-hidden="true">${['🎉', '💣', '🎈', '⚡', '🎡', '🤠', '🧠', '🎨'].map((e, i) => `<i style="--i:${i}">${e}</i>`).join('')}</div>`);
-  }
 
   app.querySelectorAll('[data-home]').forEach((el) => el.addEventListener('click', () => renderHome(el.dataset.home)));
   app.querySelectorAll('[data-lang]').forEach((el) => el.addEventListener('click', () => { setLang(el.dataset.lang); renderHome(view); }));

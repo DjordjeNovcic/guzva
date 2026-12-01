@@ -29,6 +29,8 @@ export const meta = {
 const ROUNDS = 3;
 const POINTS = [3, 2, 1];
 const MAX_PER_MSG = 14; // zaštita od „čudnih“ skokova
+const RATE = 13;        // najviše mućkova u sekundi (senzor broji najviše ~12/s, tapkanje ~7/s)
+const BURST = 8;        // malo prostora preko toga (mreža zna da „zgusne“ poruke)
 const GRACE = 300;      // ms posle prvog čepa — čekamo javke sa sporijih telefona
 const TRUST = 1000;     // vreme sa telefona sme da bude najviše toliko bolje od onoga što vidi glavni ekran
 const READY_MS = 2400;
@@ -74,7 +76,7 @@ function nextRound(ctx) {
   const twist = g._twists[g.round - 1] ?? 'classic';
   const goal = twist === 'sprint' ? randStep(14, 22) : twist === 'marathon' ? randStep(110, 150) : randStep(35, 90);
   const ms = twist === 'sprint' ? 7000 : twist === 'marathon' ? 22000 : randStep(12000, 16000, 1000);
-  Object.assign(g, { twist, goal, ms, red: twist === 'redlight' ? lights(ms) : null, n: {}, winner: null, result: null, closing: false, _times: {} });
+  Object.assign(g, { twist, goal, ms, red: twist === 'redlight' ? lights(ms) : null, n: {}, _n: {}, _up: {}, winner: null, result: null, closing: false, _times: {} });
   if (twist === 'classic') return go(ctx);
   g.step = 'ready';
   stopTimer(g);
@@ -104,14 +106,19 @@ export const isRed = (g, t) => !!g.red?.some(([a, b]) => t >= a && t < b);
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'fizz' || !g || g.step !== 'shake' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
-  const prev = g.n[from] ?? 0;
-  // Pritisak može i da padne (🚦 crveno, 🕳️ curenje), ali ne može da skoči.
-  const n = Math.max(0, Math.min(prev + MAX_PER_MSG, Math.round(Number(payload.n) || 0)));
-  g.n[from] = Math.max(n, g._times[from] != null ? g.goal : 0);
+  if (type !== 'fizz' || !g || g.step !== 'shake' || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  const prev = g._n[from] ?? 0;
+  const hostMs = performance.now() - g._startedAt;
+  // Pritisak može i da padne (🚦 crveno, 🕳️ curenje), ali ne može da skoči: najviše MAX_PER_MSG po
+  // poruci, i ukupno ne više rasta nego što se stigne izmućkati od početka runde (RATE/s + BURST).
+  const budget = Math.max(0, Math.floor((hostMs / 1000) * RATE + BURST) - (g._up[from] ?? 0));
+  const n = Math.max(0, Math.min(prev + Math.min(MAX_PER_MSG, budget), Math.round(Number(payload.n) || 0)));
+  if (n > prev) g._up[from] = (g._up[from] ?? 0) + n - prev;
+  g._n[from] = Math.max(n, g._times[from] != null ? g.goal : 0);
+  // 🙈 Naslepo: pritisak ostaje samo kod glavnog ekrana do kraja runde.
+  if (g.twist !== 'blind') g.n[from] = g._n[from];
   if (n >= g.goal && g._times[from] == null) {
     // Vreme do čepa sa telefona (bez kašnjenja mreže), ali ne „bolje“ od TRUST u odnosu na glavni ekran.
-    const hostMs = performance.now() - g._startedAt;
     const phoneMs = Math.max(0, Number(payload.ms) || hostMs);
     g._times[from] = Math.min(hostMs, Math.max(phoneMs, hostMs - TRUST));
     if (!g.closing) {
@@ -130,6 +137,7 @@ function finishRound(ctx, round) {
   if (g.round !== round || g.step !== 'shake') return;
   ctx.clearTimers();
   stopTimer(g);
+  g.n = { ...g._n }; // 🙈 sada se vidi i koliko je ko namućkao
   // Ko je stigao do čepa — po vremenu sa telefona; ostali po tome koliko su namućkali.
   const t = (id) => g._times[id] ?? Infinity;
   const ranked = [...g.ids].sort((a, b) => t(a) - t(b) || (g.n[b] ?? 0) - (g.n[a] ?? 0));
@@ -171,7 +179,7 @@ export function renderHost(ctx) {
     const win = done && g.winner === id;
     const v = hide ? 0 : pct(g, id);
     return `
-      <div class="fizz-bottle ${popped ? 'popped' : ''} ${win ? 'win' : ''} ${done && !popped ? 'flat' : ''}" data-key="${id}" style="--i:${i}; --p:${v / 100}">
+      <div class="fizz-bottle ${popped ? 'popped' : ''} ${win ? 'win' : ''} ${done && !popped ? 'flat' : ''}" data-key="${esc(id)}" style="--i:${i}; --p:${v / 100}">
         <div class="fz-stand">
           <div class="c1-jolt fz-jolt j${(g.n?.[id] ?? 0) % 4}">${bottleArt({ avatar: pl?.avatar ?? '', mood: moodOf(v, done, popped), blind: hide })}</div>
           ${popped ? sprayFx(win) : done ? fizzleFx() : ''}${win ? burstWord(L('PUF!', 'POP!'), 'fz-word') : ''}

@@ -25,7 +25,7 @@ const TWISTS = [
   { id: 'classic', weight: 2, emoji: '🎯', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
   { id: 'under', emoji: '📉', get name() { return L('Ne prelazi!', 'Don’t go over!'); }, get hint() { return L('Pobeđuje najbliži ISPOD tačnog broja — preko = 0', 'Closest WITHOUT going over wins — over = 0'); } },
   { id: 'double', emoji: '💰', get name() { return L('Dupli poeni', 'Double points'); }, get hint() { return L('Ova runda nosi duplo: +6 · +4 · +2', 'This round counts double: +6 · +4 · +2'); } },
-  { id: 'range', emoji: '↔️', get name() { return L('Opseg', 'Range'); }, get hint() { return L('Upiši OD–DO · najuži opseg u kom je tačan broj pobeđuje', 'Give a FROM–TO range · the narrowest one containing the answer wins'); } },
+  { id: 'range', emoji: '↔️', get name() { return L('Opseg', 'Range'); }, get hint() { return L('Upiši OD–DO · najuži opseg u kom je tačan broj pobeđuje · opseg širi od samog broja ne važi', 'Give a FROM–TO range · the narrowest one containing the answer wins · a range wider than the answer itself doesn’t count'); } },
   { id: 'zone', emoji: '🟢', get name() { return L('Zona', 'The zone'); }, get hint() { return L('Do 10% od tačnog +3 · do 25% +1 — mogu svi!', 'Within 10% +3 · within 25% +1 — everyone can score!'); } },
   { id: 'fast', emoji: '⚡', get name() { return L('Brzo!', 'Quick!'); }, get hint() { return L('Samo 12 sekundi — po osećaju!', 'Only 12 seconds — go with your gut!'); } },
   { id: 'hint', emoji: '🔍', get name() { return L('Trag', 'Clue'); }, get hint() { return L('Znaš koliko cifara ima tačan odgovor', 'You know how many digits the answer has'); } },
@@ -671,7 +671,7 @@ function nextRound(ctx) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'guess' || g.step !== 'guess' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  if (type !== 'guess' || g.step !== 'guess' || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
   if (g.tw === 'range') {
     const lo = parseNum(payload.lo);
     const hi = parseNum(payload.hi);
@@ -705,10 +705,13 @@ function rank(rows) {
 export function score(tw, answer, guesses) {
   const entries = Object.entries(guesses);
   if (tw === 'range') {
+    // Opseg širi od samog tačnog broja (npr. 0–999999999) ne boduje se — inače „sve“ uvek pobeđuje.
+    const maxWidth = Math.max(1, Math.abs(answer));
     const rows = rank(entries.map(([id, x]) => {
       const inside = x.lo <= answer && answer <= x.hi;
-      // širina opsega; promašaji idu na kraj (po tome koliko su promašili)
-      return { id, lo: x.lo, hi: x.hi, v: (x.lo + x.hi) / 2, out: inside ? 0 : 1, diff: inside ? x.hi - x.lo : Math.min(Math.abs(x.lo - answer), Math.abs(x.hi - answer)) };
+      const wide = inside && x.hi - x.lo > maxWidth;
+      // širina opsega; promašaji (i preširoki) idu na kraj (po tome koliko su promašili)
+      return { id, lo: x.lo, hi: x.hi, v: (x.lo + x.hi) / 2, out: inside && !wide ? 0 : 1, wide: wide || undefined, diff: inside ? x.hi - x.lo : Math.min(Math.abs(x.lo - answer), Math.abs(x.hi - answer)) };
     }));
     rows.forEach((r) => { r.pts = r.out ? 0 : POINTS[r.place - 1] ?? 0; });
     return { rows };
@@ -785,7 +788,7 @@ const hintTag = (g) => (g.digits ? `<div class="closest-hint">🔍 ${L('Tačan o
 // Kako se procena ispisuje (Opseg: „od–do“).
 const valOf = (g, r, fmt) => (g.tw === 'range' ? `${fmt(r.lo)}–${fmt(r.hi)}` : fmt(r.v));
 function noteOf(g, r, fmt) {
-  if (g.tw === 'range') return r.out ? L('promašen', 'missed') : `${L('širina', 'width')} ${fmt(r.diff)}`;
+  if (g.tw === 'range') return r.wide ? L('preširok', 'too wide') : r.out ? L('promašen', 'missed') : `${L('širina', 'width')} ${fmt(r.diff)}`;
   if (g.tw === 'under' && r.out) return L('preko!', 'over!');
   return `±${fmt(r.diff)}`;
 }

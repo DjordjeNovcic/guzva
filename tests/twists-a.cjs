@@ -87,13 +87,14 @@ async function clock(browser) {
     await dj.page.evaluate(() => new Promise((resolve) => {
       let t0 = null;
       let k = 0;
+      // Ciljeve pamti kao čovek: dok se vide na „spremi se“ („Zapamti“ ih posle krije i u stanju).
+      const g0 = window.__g;
+      const goals = g0.goals ?? [g0.target];
       const tick = () => {
         if (t0 == null) {
           if (!document.querySelector('.clock-phone:not(.ready)')) return requestAnimationFrame(tick);
           t0 = performance.now();
         }
-        const g = window.__g;
-        const goals = g.goals ?? [g.target];
         if (performance.now() - t0 >= goals[k]) {
           document.querySelector('.tap-zone').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
           k += 1;
@@ -184,7 +185,6 @@ async function reflex(browser) {
 // ---------------------------------------------------------------------------
 // 💣 Bomba: bot rešava svaki zadatak (kao tests/bomb.cjs) i baca prvom ponuđenom.
 const WORD_TO_COLOR = { CRVENU: 'red', PLAVU: 'blue', ZELENU: 'green', 'ŽUTU': 'yellow', 'LJUBIČASTU': 'purple', 'NARANDŽASTU': 'orange' };
-const INK_TO_COLOR = { CRVENOM: 'red', PLAVOM: 'blue', ZELENOM: 'green', 'ŽUTOM': 'yellow', 'LJUBIČASTOM': 'purple', 'NARANDŽASTOM': 'orange' };
 const taskShots = new Set();
 async function bombBot(page, stop, seen) {
   const ARROW = { '⬆️': 'up', '⬇️': 'down', '⬅️': 'left', '➡️': 'right' };
@@ -197,7 +197,7 @@ async function bombBot(page, stop, seen) {
         const type = await page.evaluate(() => {
           const t = document.querySelector('.bomb-task');
           if (!t) return null;
-          for (const [sel, name] of [['.wire', 'wire'], ['.count-grid', 'count'], ['.max-grid', 'max'], ['.math', 'math'], ['.order-grid', 'order'], ['.spell-pad', 'spell'], ['.stroop-grid', 'stroop'], ['.tap-bomb', 'taps'], ['.pump-gauge', 'pump'], ['.odd-grid', 'odd'], ['.keypad', 'code'], ['.arrow-pad', 'arrow'], ['.cool-btn', 'cool'], ['.throw-target', 'throw']]) if (t.querySelector(sel)) return name;
+          for (const [sel, name] of [['.wire', 'wire'], ['.count-grid', 'count'], ['.max-grid', 'max'], ['.math', 'math'], ['.tap-bomb', 'taps'], ['.pump-gauge', 'pump'], ['.odd-grid', 'odd'], ['.keypad', 'code'], ['.arrow-pad', 'arrow'], ['.throw-target', 'throw']]) if (t.querySelector(sel)) return name;
           return null;
         });
         if (type) seen[type] = (seen[type] ?? 0) + 1;
@@ -206,9 +206,6 @@ async function bombBot(page, stop, seen) {
         else if (type === 'count') await page.click(`.option:text-is("${(await page.locator('.count-grid span').allInnerTexts()).filter((x) => x === '💣').length}")`);
         else if (type === 'max') await page.click(`.option:text-is("${Math.max(...(await page.locator('.max-grid .option').allInnerTexts()).map(Number))}")`);
         else if (type === 'math') await page.click(`.option:text-is("${Function(`return (${(await page.locator('.math').innerText()).replace('= ?', '').replace('−', '-').replace('×', '*')})`)()}")`);
-        else if (type === 'order') { const n = await page.locator('.order-grid button').count(); for (let k = 1; k <= n; k++) await page.click(`.order-cell[data-v="${k}"]`); }
-        else if (type === 'spell') { for (const ch of (await page.locator('.code-digits b').allInnerTexts()).join('')) await page.locator('.spell-pad .key:not([disabled])', { hasText: ch }).first().click(); }
-        else if (type === 'stroop') await page.click(`.stroop-word[data-ink="${INK_TO_COLOR[(await page.locator('.bomb-task h2 .ink').innerText()).trim()]}"]`);
         else if (type === 'taps') { const need = Number((await page.locator('.tap-bomb span').innerText()).split('/')[1]); for (let i = 0; i < need; i++) await page.click('.tap-bomb'); }
         else if (type === 'pump') {
           const lo = Number(await page.locator('.pump-gauge').getAttribute('data-lo'));
@@ -222,10 +219,6 @@ async function bombBot(page, stop, seen) {
           const flip = (await page.locator('.bomb-task h2').innerText()).includes('SUPROTNO');
           const dir = ARROW[(await page.locator('.arrow-big').innerText()).trim()];
           await page.click(`.arrow-btn[data-v="${flip ? OPP[dir] : dir}"]`);
-        } else if (type === 'cool') {
-          const box = await page.locator('.cool-btn').boundingBox();
-          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-          await page.mouse.down(); await page.waitForTimeout(2800); await page.mouse.up();
         } else if (type === 'throw') await page.locator('.throw-target').first().click();
         else if (await has('.pump-btn')) await page.click('.pump-btn');
       }

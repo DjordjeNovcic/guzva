@@ -27,6 +27,7 @@ export const meta = {
 
 const ROUNDS = 5;
 const READY_MS = 2400; // najava preokreta
+const GRACE = 1000;    // vreme tapa sa telefona sme da bude najviše toliko posle onoga što meri glavni ekran
 
 export const TWISTS = [
   { id: 'classic', weight: 2, emoji: '🎯', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
@@ -126,6 +127,7 @@ function nextRound(ctx) {
 function run(ctx) {
   const g = ctx.state.game;
   g.step = 'run';
+  g._startedAt = performance.now();
   ctx.sound('go');
   ctx.broadcast();
   const round = g.round;
@@ -134,13 +136,16 @@ function run(ctx) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'stop' || !g || g.step !== 'run' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from) || from in g.stops) return;
-  const t = Math.max(0, Math.min(g.cfg.ms * 2, Number(payload.t) || 0));
+  if (type !== 'stop' || !g || g.step !== 'run' || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from) || Object.hasOwn(g.stops, from)) return;
+  // Vreme tapa meri telefon (bez kašnjenja mreže), ali ne sme da bude „kasnije“ nego što je stvarno prošlo
+  // na glavnom ekranu (+ 🛑 kočenje i malo popuštanja) — inače bi se moglo izabrati najbolje mesto unapred.
+  const hostMs = performance.now() - g._startedAt;
+  const t = Math.max(0, Math.min(g.cfg.ms * 2, hostMs + (g.cfg.brake ?? 0) + GRACE, Number(payload.t) || 0));
   const near = nearest(g.cfg, t);
   g.stops[from] = { t, x: markerAt(g.cfg, t), c: near.c, w: near.w, pts: scoreFor(g.cfg, t) };
   ctx.sound(g.stops[from].pts ? 'cash' : 'out');
   // 🛑 Slabe kočnice: kvadratić na telefonu još klizi — rezultat tek kad i poslednji stane.
-  if (g.ids.every((id) => id in g.stops || !ctx.player(id)?.connected)) {
+  if (g.ids.every((id) => Object.hasOwn(g.stops, id) || !ctx.player(id)?.connected)) {
     if (g.cfg.brake) { const round = g.round; ctx.broadcast(); ctx.after(g.cfg.brake + 150, () => endRound(ctx, round)); } else endRound(ctx, g.round);
   } else ctx.broadcast();
 }

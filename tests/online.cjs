@@ -36,12 +36,9 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
     players.push({ name, page });
   }
 
-  // Tabla na vrhu telefona mora da pokazuje sobu sa sva tri igrača.
+  // U sobi telefoni ne prikazuju tablu (pa se ona i ne šalje) — spisak igrača je na samom telefonu.
   const boardText = async (page) => page.frameLocator('iframe.board').locator('#app').innerText().catch(() => '');
-  await players[2].page.waitForFunction(() => {
-    const doc = document.querySelector('iframe.board')?.contentDocument;
-    return doc && doc.querySelectorAll('.player-chip:not(.ghost)').length === 3;
-  });
+  await players[2].page.waitForFunction(() => document.querySelectorAll('.who-row .who-chip').length === 3);
   if (SHOTS) for (const p of players) await p.page.screenshot({ path: `${SHOTS}/o1-${p.name}.png` });
 
   // --- Refleks (kreator pokreće) ---

@@ -128,7 +128,7 @@ export function onMessage(ctx, from, type, payload) {
 
 function burn(ctx, id) {
   const g = ctx.state.game;
-  if (!g.alive.includes(id)) return;
+  if (g.step !== 'hot' || !g.alive.includes(id)) return;
   g.alive = g.alive.filter((x) => x !== id);
   g.out = [...g.out, id];
   g.heat[id] = 1;
@@ -172,7 +172,7 @@ export function renderHost(ctx) {
     const h = g.heat?.[id] ?? 0;
     const dead = !g.alive.includes(id);
     return `
-      <div class="potato-cell ${dead ? 'dead' : ''}" data-key="${id}">
+      <div class="potato-cell ${dead ? 'dead' : ''}" data-key="${esc(id)}">
         <div class="pt-stand ${wins.includes(id) ? 'cool' : potatoMood(h, dead)}" style="--h:${dead ? 1 : wins.includes(id) ? 0 : h}">${potatoArt()}${dead ? burstWord('TSSS!', 'pt-word') : ''}</div>
         <div class="potato-bar"><i style="width:${Math.round(h * 100)}%"></i></div>
         <b>${P(players, id)?.avatar ?? ''} ${esc(P(players, id)?.name ?? '')}</b>

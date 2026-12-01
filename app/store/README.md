@@ -16,9 +16,9 @@ Sve što App Store Connect traži, spremno za kopiranje. Slike su u `screenshots
 | Content rights | Ne sadrži tuđi sadržaj (No) |
 | Age rating | Popuni upitnik: sve **None**, osim „Mild Cartoon or Fantasy Violence“ → **Infrequent/Mild** (bomba, vodeni pištolj) → izlazi **9+** |
 | Price | **Free** |
-| Support URL | `https://djordjenovcic.github.io/ludnica/` |
-| Marketing URL | `https://djordjenovcic.github.io/ludnica/` |
-| Privacy Policy URL | `https://djordjenovcic.github.io/ludnica/privacy.html` |
+| Support URL | `https://ludnica.app/` |
+| Marketing URL | `https://ludnica.app/` |
+| Privacy Policy URL | `https://ludnica.app/privacy.html` |
 | Copyright | `2026 Dorde Novcic` |
 | Contact e-mail | `ludnica.igra@gmail.com` |
 
@@ -93,7 +93,7 @@ Ludnica! is a local multiplayer party game. It needs at least 2 devices in the s
 How to test with ONE iPhone:
 1. Open the app → "New game" → "On a TV or laptop".
    A room with a 4-letter code and a QR code appears (this screen is the game board).
-2. On a Mac/PC browser open https://djordjenovcic.github.io/ludnica/ → "Join a game",
+2. On a Mac/PC browser open https://ludnica.app/ → "Join a game",
    type the 4-letter code and a name. (Or scan the QR code with a second phone.)
 3. Back on the iPhone tap "Start the party" and then "Ready" on both screens.
 

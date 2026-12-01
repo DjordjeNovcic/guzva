@@ -5,7 +5,7 @@
 //   - linkovi za ulazak u sobu vode na sajt (da ih otvore i oni bez aplikacije).
 // Na sajtu ovaj fajl ne radi ništa.
 
-export const SITE = 'https://djordjenovcic.github.io/ludnica/';
+export const SITE = 'https://ludnica.app/';
 export const isNative = () => !!window.Capacitor?.isNativePlatform?.();
 // Bez alata za pakovanje: plugin se „registruje“ po imenu (Capacitor sam ubacuje svoje jezgro u aplikaciju).
 const plugin = (name) => window.Capacitor?.Plugins?.[name] ?? window.Capacitor?.registerPlugin?.(name);

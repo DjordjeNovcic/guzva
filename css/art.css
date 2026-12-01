@@ -134,3 +134,38 @@ body.host .player-grid .player-chip.ghost:nth-child(2n) { animation-delay: -.9s;
 @media (prefers-reduced-motion: reduce) {
   body.host .player-grid .player-chip .avatar, body.host .player-grid .player-chip.ghost { animation: none !important; }
 }
+
+/* ================= Početni ekran ================= */
+body.home #app { display: block; padding: 0; }
+body.home .home-card { width: min(440px, 100%); margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 58px) 20px calc(env(safe-area-inset-bottom, 0px) + 18px); }
+body.home .home-card.view-start { justify-content: flex-start; }
+/* Jezik: mali prekidač gore desno */
+.lang-pick.top { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 14px; z-index: 5; display: flex; gap: 0; margin: 0; border: 3px solid #111118; border-radius: 999px; overflow: hidden; box-shadow: 3px 3px 0 #111118; background: #fff; }
+.lang-pick.top .lang-btn { border: 0; border-radius: 0; box-shadow: none; padding: 6px 11px; font-size: 14px; font-weight: 800; background: #fff; color: #111118; }
+.lang-pick.top .lang-btn.on { background: #ffe600; }
+.lang-pick.top .lang-btn + .lang-btn { border-left: 3px solid #111118; }
+body:not(.home) .lang-pick.top { display: none; }
+/* Junak: logo okružen nacrtanim likovima iz igara */
+.home-card .logo { position: relative; z-index: 2; margin: 0; }
+.home-hero { order: -1; position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: center; gap: 26px; height: 118px; margin-bottom: 4px; }
+.home-hero .hh { display: block; line-height: 1; }
+.home-hero .hh svg { height: 1em; width: auto; display: block; overflow: visible; }
+.hh-balloon { font-size: 104px; transform: rotate(-10deg); animation: hh-float 3.4s ease-in-out infinite; }
+.hh-bomb { font-size: 78px; transform: rotate(8deg); animation: hh-float 2.9s ease-in-out -1.2s infinite; }
+.hh-hand { font-size: 64px; transform: rotate(-12deg); animation: hh-float 3.8s ease-in-out -2s infinite; }
+body.home .home-card .logo { white-space: nowrap; font-size: clamp(54px, 17vw, 84px); }
+@keyframes hh-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+body.home .tagline { margin: 34px 0 6px; font-size: 21px; padding: 10px 22px; border-radius: 18px; transform: rotate(-2deg); }
+.home-sub { color: #fff; opacity: .92; font-size: 15px; line-height: 1.4; max-width: 30ch; margin: 12px 0 0; }
+body.home .home-actions { width: 100%; margin-top: auto; padding-top: 28px; display: grid; gap: 14px; }
+.chip-link { margin: 18px 0 0; background: rgba(255, 255, 255, .14); color: #fff; border: 2px solid rgba(255, 255, 255, .55); border-radius: 999px; padding: 8px 16px; font: 800 15px/1 inherit; cursor: pointer; }
+.chip-link:active { transform: translateY(2px); }
+body.home .install-btn, body.home .install-ios { margin-top: 12px; }
+.home-foot { margin-top: 18px; font-size: 12px; color: rgba(255, 255, 255, .7); }
+.home-foot a { color: inherit; }
+body.home .view-start > :not(.logo):not(.home-hero) { position: relative; z-index: 2; }
+@media (min-height: 760px) { body.home .home-card { padding-top: calc(env(safe-area-inset-top, 0px) + 84px); } }
+@media (max-height: 640px) { .home-hero { height: 80px; font-size: 70%; } body.home .home-card { padding-top: calc(env(safe-area-inset-top, 0px) + 56px); } }
+@media (prefers-reduced-motion: reduce) { .home-hero .hh { animation: none; } }
+.view-join .join-code { margin-top: 22px; width: 100%; }

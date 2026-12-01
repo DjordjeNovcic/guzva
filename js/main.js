@@ -4,6 +4,9 @@ import { enableTapFx, esc, makeCode } from './ui.js';
 import { freeRoomCode } from './net.js';
 import { GAME_ORDER, metaOf } from './games/index.js';
 import { L, LANGS, gamesWord, getLang, setLang } from './i18n.js';
+import { balloonArt } from './art.js';
+import { bombArt } from './art/bomb.js';
+import { handArt } from './art/rps.js';
 
 // Instalacija na telefon (PWA): service worker + dugme „Instaliraj“ kad browser to dozvoli.
 if ('serviceWorker' in navigator && window.isSecureContext) {
@@ -98,7 +101,13 @@ function renderHome(view = 'start', error = '') {
   const flags = location.search.includes('emu') ? '&emu' : location.search.includes('local') ? '&local' : '';
   const views = {
     start: `
-      <p class="tagline">${L(`Igre za žurku — ${GAME_ORDER.length} ${gamesWord(GAME_ORDER.length)}, telefoni su kontroleri.`, `Party games — ${GAME_ORDER.length} games, phones are the controllers.`)}</p>
+      <div class="home-hero" aria-hidden="true">
+        <span class="hh hh-balloon">${balloonArt({ mood: '' })}</span>
+        <span class="hh hh-bomb">${bombArt({ heat: 1 })}</span>
+        <span class="hh hh-hand">${handArt('rock')}</span>
+      </div>
+      <p class="tagline">${L(`${GAME_ORDER.length} ludih igara za žurku`, `${GAME_ORDER.length} crazy party games`)}</p>
+      <p class="home-sub">${L('Telefon je dugme, TV je tabla — ili svako sa svog telefona.', 'Your phone is the button, the TV is the board — or everyone on their own phone.')}</p>
       <div class="home-actions">
         <button class="btn primary big home-btn" data-home="new">🎉 ${L('Nova igra', 'New game')}</button>
         <button class="btn big home-btn" data-home="join">🚪 ${L('Pridruži se igri', 'Join a game')}</button>
@@ -106,10 +115,8 @@ function renderHome(view = 'start', error = '') {
       ${standalone() ? '' : `
         <button class="link install-btn" data-home-install ${installPrompt ? '' : 'hidden'}>📲 ${L('Instaliraj na telefon', 'Install on your phone')}</button>
         ${isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
-      <button class="link small about-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
-      <a class="link small privacy-link" href="privacy.html">${L('Privatnost', 'Privacy')}</a>
-      <p class="copyright">© 2026 Ludnica! · ${L('sva prava zadržana', 'all rights reserved')}</p>
-      <div class="lang-pick">${Object.entries(LANGS).map(([code, l]) => `<button class="lang-btn ${code === getLang() ? 'on' : ''}" data-lang="${code}" aria-label="${l.name}">${l.flag} ${l.name}</button>`).join('')}</div>`,
+      <button class="chip-link about-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
+      <footer class="home-foot"><a href="privacy.html">${L('Privatnost', 'Privacy')}</a> · © 2026 Ludnica!</footer>`,
     new: `
       <p class="tagline">${L('Gde će biti tabla sa igrom?', 'Where will the game board be?')}</p>
       <div class="mode-cards">
@@ -152,7 +159,8 @@ function renderHome(view = 'start', error = '') {
       </div>
       <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
     join: `
-      <p class="tagline">${L('Upiši šifru sobe (4 slova sa table ili iz poruke)', 'Enter the room code (4 letters from the board or the message)')}</p>
+      <p class="tagline">${L('Upiši šifru sobe', 'Enter the room code')}</p>
+      <p class="home-sub">${L('4 slova — sa table ili iz poruke', '4 letters — from the board or the message')}</p>
       <form class="join-code" id="join-form" autocomplete="off">
         <input id="code" name="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="go" autofocus>
         <button class="btn primary big" type="submit">${L('Uđi', 'Join')} 🚪</button>
@@ -161,13 +169,14 @@ function renderHome(view = 'start', error = '') {
       <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
   };
   app.innerHTML = `
+    <div class="lang-pick top" role="group" aria-label="${L('Jezik', 'Language')}">${Object.entries(LANGS).map(([code, l]) => `<button class="lang-btn ${code === getLang() ? 'on' : ''}" data-lang="${code}" aria-label="${l.name}">${l.flag} ${code.toUpperCase()}</button>`).join('')}</div>
     <section class="home-card view-${view} ${homeShown ? '' : 'first'}">
       <h1 class="logo">Ludnica<span>!</span></h1>
       ${views[view]}
     </section>`;
   homeShown = true;
   // Ukras u pozadini: živi van #app, da promena pogleda ne prekida lebdenje.
-  if (!document.querySelector('.home-deco')) {
+  if (false) {
     document.body.insertAdjacentHTML('afterbegin', `<div class="home-deco" aria-hidden="true">${['🎉', '💣', '🎈', '⚡', '🎡', '🤠', '🧠', '🎨'].map((e, i) => `<i style="--i:${i}">${e}</i>`).join('')}</div>`);
   }
 

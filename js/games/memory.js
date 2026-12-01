@@ -52,14 +52,8 @@ const TONES = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319]; // svaki si
 // 🌀 Preokreti (prvi je klasika). Tekst preko gettera — L() ne sme na vrhu modula.
 export const TWISTS = [
   { id: 'classic', weight: 3, emoji: '🧠', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
-  { id: 'reverse', emoji: '🔙', get name() { return L('Unazad!', 'Backwards!'); }, get hint() { return L('Ponovi niz od poslednjeg ka prvom', 'Repeat the sequence from last to first'); } },
-  { id: 'odd', emoji: '✂️', get name() { return L('Svaki drugi', 'Every other one'); }, get hint() { return L('Ponovi samo 1., 3., 5.… simbol', 'Repeat only the 1st, 3rd, 5th… symbol'); } },
   { id: 'fast', emoji: '⚡', get name() { return L('Munjevito', 'Lightning'); }, get hint() { return L('Simboli trepću duplo brže', 'The symbols flash twice as fast'); } },
   { id: 'double', emoji: '🔁', get name() { return L('Dva puta', 'Twice'); }, get hint() { return L('Duži niz, ali se prikaže dvaput (drugi put brže)', 'A longer sequence, shown twice (faster the second time)'); } },
-  { id: 'twins', emoji: '😈', get name() { return L('Blizanci', 'Twins'); }, get hint() { return L('Simboli su skoro isti — gledaj pažljivo', 'The symbols look almost the same — look closely'); } },
-  { id: 'shuffle', emoji: '🔀', get name() { return L('Mešalica', 'Shuffler'); }, get hint() { return L('Dugmad na telefonu se mešaju posle svakog dodira', 'The buttons on your phone reshuffle after every tap'); } },
-  { id: 'blind', emoji: '🙈', get name() { return L('Naslepo', 'Blindfolded'); }, get hint() { return L('Na telefonu ne vidiš šta si već ukucao/la', 'Your phone won’t show what you already typed'); } },
-  { id: 'glance', emoji: '📸', get name() { return L('Jedan pogled', 'One glance'); }, get hint() { return L('Ceo niz bljesne odjednom — pa nestane', 'The whole sequence flashes at once — then it’s gone'); } },
 ];
 const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 
@@ -82,12 +76,12 @@ function roundPlan(round, twist) {
   const twins = twist === 'twins';
   const themes = twins ? TWINS : THEMES;
   const [theme] = pickFresh(twins ? 'memory:twins' : 'memory:themes', Object.keys(themes), 1);
-  let len = Math.round(randStep(3.4 + round * 0.8, 4.6 + round * 0.8, 0.1));
+  let len = Math.round(randStep(2.6 + round * 0.6, 3.4 + round * 0.6, 0.1)); // 3–4 u prvoj rundi, do 6–7 u poslednjoj
   if (twist === 'reverse' || twist === 'twins') len -= 1;
   if (twist === 'double') len += 1;
   if (twist === 'odd') len = Math.max(7, len + 2);
-  len = Math.max(4, Math.min(twist === 'odd' ? 11 : 9, len));
-  const poolSize = Math.min(themes[theme].length, twins ? randStep(6, 8) : randStep(6, 9));
+  len = Math.max(3, Math.min(7, len));
+  const poolSize = Math.min(themes[theme].length, 6);
   const on = twist === 'fast' ? randStep(280, 360, 10) : randStep(460, 780, 10);
   const off = twist === 'fast' ? randStep(90, 130, 10) : randStep(140, 300, 10);
   return { theme, pool: shuffle(themes[theme]).slice(0, poolSize), len, on, off };

@@ -78,7 +78,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - Ko je tapnuo i ko je pao vidi se tek na kraju runde („🙈 Mika je pao/la na PUŽ!“), a rezultati se otkrivaju red po red.
 - **💣 Bomba**: kod koga je bomba, mora da reši zadatak na telefonu i tek onda bira kome će je baciti.
   - 🎨 Crteži i animacije: bomba sa licem koje se sve više plaši, fitilj koji vidljivo dogoreva i varniči, bomba preleti u luku od igrača do igrača, a eksplozija je pravi stripovski „BUM!“ sa krhotinama, dimom i čađavom žrtvom.
-  - 🌀 Svaka runda je drugačija: fitilj ima drugu raspodelu (od 6 do 40 s), a zadataka ima 13 vrsta (novo: redom, prebroj bombe, sriči, najveći broj, boja reči). Preokreti: Dve bombe (5+ igrača), Samo u krug, Kratak fitilj, Vruć krompir (bez zadatka), Teški zadaci i Tihi fitilj.
+  - 🌀 Svaka runda je drugačija: fitilj ima drugu raspodelu (od 6 do 40 s), a zadaci su laki (žica, račun, tapkanje, pumpanje, nađi drugačiji, šifra, strelica, prebroj bombe, najveći broj). Preokreti: Dve bombe (5+ igrača), Samo u krug, Kratak fitilj, Vruć krompir (bez zadatka) i Tihi fitilj.
   - Zadaci su nasumični:
     - preseci pravu žicu (reč je napisana drugom bojom 😈),
     - izračunaj,
@@ -87,7 +87,6 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
     - **nađi drugačiji** emoji među 12 sličnih,
     - **ukucaj šifru** od 3 cifre,
     - **strelica**: tapni ISTO ili SUPROTNO od prikazane,
-    - **🧊 ohladi bombu**: drži prst 1,5 s; ako pustiš ranije, kreće ispočetka.
   - Ko pogreši, ima sekund kazne i dobija novi zadatak.
   - Bomba ne sme odmah nazad onome ko ti ju je dao, osim ako nema nikog drugog.
   - Fitilj je tajan: obično 15–32 s, ali u oko 30% rundi je baš kratak (6–12 s). Bomba se trese i tiktaka sve brže, ali u nasumičnim trenucima, pa se kraj fitilja ne može izračunati.
@@ -167,7 +166,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - 🌀 Svaka runda je drugačija: broj rundi, vreme za reč i redosled se menjaju, a parova reči ima triput više. Preokreti: dva uljeza, uljez zna (ima samo trag), dva kruga, tri reči, pantomima, brzopotezno, „na slovo X“ — a ponekad uljeza uopšte nema (otkrije se tek na kraju; glas „🤷 Nema uljeza“ tada +2).
 - **🧠 Memorija**: simboli se pale na tabli jedan po jedan, svaki sa svojim tonom, a ti ponoviš niz. Niz je sve duži, a u poslednjoj rundi su simboli namerno slični. Ceo niz tačno +2, a skoro tačno (najviše 2 simbola van reda — fali, višak ili zamena) +1.
   - 🎨 Crteži i animacije: simboli su strip-karte koje se okreću u 3D i zasvetle uz talas, tačan niz na kraju „zatalasa“, a odgovori se porede red po red uz pečate ✔/✘.
-  - 🌀 Svaka runda je drugačija: druga tema simbola (životinje, hrana, strelice, satovi, mesec…), nasumična dužina niza, brzina paljenja i broj simbola na tabli. Preokreti: 🔙 unazad, ✂️ svaki drugi, ⚡ munjevito, 🔁 dva puta, 😈 blizanci, 🔀 mešalica, 🙈 naslepo, 📸 jedan pogled.
+  - 🌀 Svaka runda je drugačija: druga tema simbola, a niz je kratak na početku (3–4) i raste do najviše 7. Preokreti su samo laki: 🔁 dva puta (niz se prikaže dvaput) i ⚡ munjevito.
 - **🌀 Lavirint** (blic): svi imaju isti lavirint, a kuglica se vozi naginjanjem telefona (na računaru strelicama ili prevlačenjem — svi istom brzinom, najviše jedno polje na 0,12 s). Na TV-u se vide svi kako jure. Prvi do 🏁 dobija +5, pa +3, +2, a ostali koji stignu +1. Poredak se računa po vremenu koje izmeri sam telefon.
   - 🎨 Crteži i animacije: lavirint u strip stilu, zastavica koja se vijori, ključ koji se vrti, portali-vrtlozi i led koji sija; kuglica je lik sa očima koji ostavlja trag, a na cilju prasne vatromet i iskoči medalja.
   - 🌀 Svaka runda je drugačija: veličina lavirinta, start i izlaz (bilo gde, ali daleko) i broj prečica su nasumični. Preokreti: 🌑 mrak (vidiš samo oko kuglice), 🔄 obrnute komande, 🔑 prvo ključ pa izlaz, 🧊 klizanje do zida, 🟣 portali.
@@ -176,10 +175,10 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - 🌀 Svaka runda je drugačija: brzina, širina i mesto okvira, početna tačka i način kretanja (ravnomerno, „klatno“, samo s leva na desno). Preokreti: 👻 duh, 🎯 dva okvira, 🏃 okvir beži, 🛑 slabe kočnice, 🔻 okvir se skuplja, 🔬 mini okvir (+3/+2).
 - **✊ Kamen, papir, makaze** (blic): svi biraju istovremeno (ili 🎲 nasumično) i svako igra protiv svakog. Kad svi izaberu, TV izviče „Kamen… papir… makaze… SAD!“. Više pobeda nego poraza +1, a ruka koja pobeđuje najpopularniju ruku runde još +1. Poslednja runda nosi duplo.
   - 🎨 Crteži i animacije: crtane šake (i gušter, Spok, bunar), pesnice pumpaju u taktu izvikivanja, najčešći duel runde se odigra kao sudar uz prasak („TRAS!“, „CVAK!“…), a pobednici dobijaju krunu.
-  - 🌀 Svaka partija ima 4–6 rundi i drugačije vreme za izbor, a runde imaju preokrete: 🦎 Gušter-Spok, 🔄 obrnuto, 🕳️ bunar, ⭐ tajni favorit (+1), ✖️ dupli poeni (umesto stalno duple poslednje runde), 🐑 manjina pobeđuje (+2), ⚡ brzi prsti.
+  - 🌀 Svaka partija ima 4–6 rundi i drugačije vreme za izbor. Preokreti su samo ✖️ dupli poeni i ⚡ brzi prsti.
 - **🔨 Krtica** (blic): na telefonu je 9 rupa, a krtice iskaču svima istim redom. 🐹 donosi +1, ⭐ +3, a 💣 −2. Sve su brže kako runda odmiče, a poslednje 3,5 s je ⭐ zlatna groznica (skoro same zlatne krtice, uz poneku bombu). Za rundu: najviše pogodaka 3, pa 2, pa 1.
   - 🎨 Crteži i animacije: krtica, zlatna krtica, pacov, bomba i detelina iskaču iz rupa uz grumenje zemlje; udarac je zamah čekića, prasak „TRAS!“ i zvezdice oko glave, a zlatna groznica svetluca.
-  - 🌀 Svaka runda je drugačija: 6, 9 ili 12 rupa, dužina, tempo (sve brže, stalno, naleti), udeo bombi i zvezda; retko iskoči 🍀 (+5). Preokreti: 🐀 pacovi (−1), 🌑 mrak, 🔄 obrnuto (udaraj bombe), 🌊 talasi, ⭐ groznica na početku, 👯 parovi.
+  - 🌀 Svaka runda je drugačija: dužina, tempo (sve brže, stalno, naleti), udeo bombi i zvezda; retko iskoči 🍀 (+5). Preokreti: 🌊 talasi, ⭐ groznica na početku, 👯 parovi. Tuđi udarci se ne vide i ne čuju — svako vidi samo svoje.
 - **🔥 Šibice** (3+): svako vidi svoju šibicu samo otprilike (kratka / srednja / duga — „duga“ ne mora da bude najduža), pa je zadrži ili zameni naslepo sa nekim. Zamene idu redom kojim su poslate, a TV ih na kraju odigra jednu po jednu. Najduža +3, najkraća −1, ostali +1.
   - 🎨 Crteži i animacije: drvene šibice sa plamenom koji treperi, zamene lete u ukrštenim lukovima, na kraju pobednička bukne a gubitnička dogori uz dim; džoker je karta koja se okreće.
   - 🌀 Svaka runda je drugačija: dužine u cm, koliko je procena mutna (3 ili 5 „korpi“) i vreme za odluku. Preokreti: 🔻 najkraća pobeđuje, 🔁 obavezna zamena, 🃏 tajni džoker (+2), 🔍 oštro oko, 🙈 naslepo, ⚖️ zlatna sredina, 👀 proviri.
@@ -197,7 +196,7 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
   - 🌀 Svaka runda je drugačija: koliko mućkova treba i koliko traje. Preokreti: 🚦 crveno-zeleno, 🕳️ boca curi, 🏃 sprint, 🏔️ maraton, 🙈 naslepo, 🙃 naglavačke.
 - **🤠 Rodeo** (pokret): telefon je bik. Tabla izvikuje komande **nagni levo / nagni desno / protresi / miruj / naopako**, a vremena je sve manje. Ko ne stigne ili se mrdne na „MIRUJ“, pada. U svakoj rundi poslednji na biku dobija +3, ko je pao pre njega +2, pa +1 (ko padne prvi, ništa). Ako svi padnu na istoj komandi, niko ne ispada. Igraju se **3 runde**, a u svakoj svi ponovo kreću. Nagib i naopako važe tek kad telefon držiš mirno oko 0,3 s (tresenje ne pomaže), a rok meri sam telefon, pa spora mreža ne obara.
   - 🎨 Crteži i animacije: nacrtan bik zauzima pozu svake komande, jahači sa šeširima skakuću mu na leđima, a ko padne odleti u luku u prašinu sa zvezdicama oko glave.
-  - 🌀 Više komandi (i 🍽️ RAVNO i kombinacije „X PA Y“), nasumičan broj protresanja, dužina MIRUJ i broj komandi u rundi. Preokreti: ⚡ brzi bik, 🗣️ Simon kaže (sive komande se NE rade), 🪞 ogledalo, 🔗 samo kombinacije, 🏔️ maraton.
+  - 🌀 Komande su jednostavne (levo, desno, protresi, naopako, miruj), a nasumični su broj protresanja, dužina MIRUJ i broj komandi u rundi. Bez preokreta — teže varijante su izbačene.
 - **🎣 Pecanje** (pokret): držiš telefon mirno kao štap. Plovak ponekad samo zaigra (lažno), a kad riba zagrize i piše **VUCI!**, podigneš ili trgneš telefon (računa se i promena nagiba od oko 20°, a tap je uvek rezerva). Prvi +2, drugi +1. Svaki tap ili trzaj pre VUCI! je prerano: −1 i bez mamca u toj rundi. Lažni trzaj plovka vibrira isto kao pravi ugriz, a sa TV-om telefon prvi pokaže VUCI!. Pet rundi, svaka sa drugom „ribom“.
   - 🎨 Crteži i animacije: jezerce sa talasima i plovkom, senka ribe na lažni trzaj, pljusak kad zagrize, riba koja iskače na udici i prazna udica za one koji trgnu prerano.
   - 🌀 Svaka runda je drugačija: 20 vrsta „ulova“ (i retke), čekanje nekad kratko a nekad dugo, 0–4 lažna trzaja raznih vrsta, ugriz kraći ili duži. Preokreti: 🐠 zlatna ribica (+3, tren), 🎣 dva ugriza, 😬 nervozna riba, 🌫️ mutna voda, 🦈 ajkula (vuci 3 puta).

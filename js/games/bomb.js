@@ -30,7 +30,6 @@ const POOL = [
   { id: 'ring', emoji: '🔁', get name() { return L('Samo u krug', 'Pass it on'); }, get hint() { return L('Bomba ide samo sledećem u krugu (redosled je na TV-u)', 'The bomb only goes to the next player in the circle (order on the TV)'); } },
   { id: 'short', emoji: '🧨', get name() { return L('Kratak fitilj', 'Short fuse'); }, get hint() { return L('Fitilj je baš kratak — zadaci su laki, BRZO!', 'A really short fuse — easy tasks, be QUICK!'); } },
   { id: 'potato', emoji: '🥔', get name() { return L('Vruć krompir', 'Hot potato'); }, get hint() { return L('Bez zadatka — samo je baci što pre!', 'No task — just throw it, fast!'); } },
-  { id: 'hard', emoji: '🧠', get name() { return L('Teški zadaci', 'Hard tasks'); }, get hint() { return L('Zadaci su teži, ali i fitilj je duži', 'Harder tasks, but a longer fuse too'); } },
   { id: 'silent', emoji: '🤫', get name() { return L('Tihi fitilj', 'Silent fuse'); }, get hint() { return L('Nema tiktakanja ni tresenja — ne znaš koliko je ostalo', 'No ticking, no shaking — no idea how long is left'); } },
 ];
 const twistOf = (g) => POOL.find((t) => t.id === g.twist) ?? POOL[0];
@@ -340,7 +339,8 @@ export function renderHost(ctx) {
 // ---------------------------------------------------------------------------
 
 // Zadatak: `level` 'easy' (kratak fitilj), 'normal' ili 'hard' (teški zadaci).
-const TASKS = ['wire', 'wire', 'math', 'taps', 'pump', 'pump', 'odd', 'code', 'arrow', 'cool', 'order', 'count', 'spell', 'max', 'stroop'];
+// Izbačeni (preteški / dosadni na pravom telefonu): hlađenje (cool), redom (order), sriči (spell), boja reči (stroop).
+const TASKS = ['wire', 'wire', 'math', 'taps', 'taps', 'pump', 'pump', 'odd', 'code', 'arrow', 'count', 'max'];
 const EASY = ['taps', 'arrow', 'wire', 'odd', 'max', 'math'];
 function makeTask(level = 'normal') {
   const hard = level === 'hard';

@@ -58,12 +58,7 @@ export const rulesFor = (twist) => RULES[twist] ?? CLASSIC;
 
 export const TWISTS = [
   { id: 'classic', weight: 2, emoji: '✊', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
-  { id: 'lizard', emoji: '🦎', get name() { return L('Gušter-Spok', 'Lizard-Spock'); }, get hint() { return L('Pet ruku: svaka pobeđuje dve i gubi od dve', 'Five hands: each beats two and loses to two'); } },
-  { id: 'reverse', emoji: '🔄', get name() { return L('Obrnuto', 'Upside down'); }, get hint() { return L('Pobeđuje ruka koja bi inače izgubila', 'The hand that would normally lose wins'); } },
-  { id: 'well', emoji: '🕳️', get name() { return L('Bunar', 'The Well'); }, get hint() { return L('Bunar guta kamen i makaze, a papir ga pokriva', 'The well swallows rock and scissors, paper covers it'); } },
-  { id: 'fav', emoji: '⭐', get name() { return L('Tajni favorit', 'Secret favourite'); }, get hint() { return L('Jedna ruka tajno nosi +1 — otkriva se na kraju', 'One hand secretly pays +1 — revealed at the end'); } },
   { id: 'double', emoji: '✖️', get name() { return L('Dupli poeni', 'Double points'); }, get hint() { return L('Ova runda nosi duplo', 'This round counts double'); } },
-  { id: 'minority', emoji: '🐑', get name() { return L('Manjina pobeđuje', 'Minority wins'); }, get hint() { return L('Bez duela: najređa ruka nosi +2', 'No duels: the rarest hand gets +2'); } },
   { id: 'fast', emoji: '⚡', get name() { return L('Brzi prsti', 'Quick fingers'); }, get hint() { return L('Imaš samo 3 sekunde!', 'You only get 3 seconds!'); } },
 ];
 const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];

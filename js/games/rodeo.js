@@ -23,14 +23,14 @@ export const meta = {
   get name() { return L('Rodeo', 'Rodeo'); },
   get rules() {
     return L(
-      'Telefon je bik! Radi šta tabla kaže: <b>nagni levo/desno</b>, <b>protresi</b>, <b>okreni naopako</b>, <b>položi ravno</b> ili <b>MIRUJ</b>. Vremena je sve manje. Ko ne stigne — <b>pada</b>. U svakoj rundi: poslednji na biku <b>+3</b>, ko je pao pre njega <b>+2</b>, pa <b>+1</b>.',
-      'Your phone is the bull! Do what the board says: <b>tilt left/right</b>, <b>shake</b>, <b>flip it over</b>, <b>lay it flat</b> or <b>FREEZE</b>. You get less and less time. Too slow — you <b>fall off</b>. Each round: last rider <b>+3</b>, the one who fell before them <b>+2</b>, then <b>+1</b>.',
+      'Telefon je bik! Radi šta tabla kaže: <b>nagni levo/desno</b>, <b>protresi</b>, <b>okreni naopako</b> ili <b>MIRUJ</b>. Vremena je sve manje. Ko ne stigne — <b>pada</b>. U svakoj rundi: poslednji na biku <b>+3</b>, ko je pao pre njega <b>+2</b>, pa <b>+1</b>.',
+      'Your phone is the bull! Do what the board says: <b>tilt left/right</b>, <b>shake</b>, <b>flip it over</b> or <b>FREEZE</b>. You get less and less time. Too slow — you <b>fall off</b>. Each round: last rider <b>+3</b>, the one who fell before them <b>+2</b>, then <b>+1</b>.',
     );
   },
 };
 
-const BASIC = ['left', 'right', 'shake', 'still', 'flip', 'flat', 'combo'];
-const BUTTONS = ['left', 'right', 'shake', 'flip', 'flat'];
+const BASIC = ['left', 'right', 'shake', 'still', 'flip']; // „ravno“ i kombinacije izbačeni — preteško
+const BUTTONS = ['left', 'right', 'shake', 'flip'];
 const HEATS = 3;       // koliko rundi (u svakoj svi ponovo jašu)
 const WIN_BONUS = 3;
 const GRACE = 1500;  // ms: koliko glavni ekran čeka javke posle roka
@@ -45,11 +45,6 @@ const ICON = { left: '⬅️', right: '➡️', shake: '📳', still: '🧊', fl
 
 export const TWISTS = [
   { id: 'classic', weight: 2, emoji: '🤠', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
-  { id: 'fast', emoji: '⚡', get name() { return L('Brzi bik', 'Bucking bull'); }, get hint() { return L('Svaka komanda ima trećinu manje vremena', 'Every command gets a third less time'); } },
-  { id: 'simon', emoji: '🗣️', get name() { return L('Simon kaže', 'Simon says'); }, get hint() { return L('Radi samo kad piše „SIMON KAŽE“ — sivu komandu NE radi', 'Only obey “SIMON SAYS” — DON’T do the grey command'); } },
-  { id: 'mirror', emoji: '🪞', get name() { return L('Ogledalo', 'Mirror'); }, get hint() { return L('LEVO znači DESNO, DESNO znači LEVO', 'LEFT means RIGHT, RIGHT means LEFT'); } },
-  { id: 'combo', emoji: '🔗', get name() { return L('Kombinacije', 'Combos'); }, get hint() { return L('Svaka komanda ima dva poteza zaredom', 'Every command is two moves in a row'); } },
-  { id: 'marathon', emoji: '🏔️', get name() { return L('Maraton', 'Marathon'); }, get hint() { return L('Više komandi, a vreme se brže skraćuje', 'More commands, and the time shrinks faster'); } },
 ];
 const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 

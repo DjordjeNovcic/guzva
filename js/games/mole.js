@@ -10,6 +10,7 @@
 import { esc } from '../ui.js';
 import { P, intro, introPhone, pickTwists, randPick, randStep, reactBar, resultsAttrs, revealSound, twistBadge } from './common.js';
 import { L } from '../i18n.js';
+import { play } from '../sound.js';
 import { hammerArt, moleArt, moleDefs, moleUse } from '../art/mole.js';
 import { comicBurst, sparks } from '../art/c2-fx.js';
 
@@ -30,9 +31,6 @@ const REVERSE_PTS = { mole: -2, gold: 3, bomb: 1, rat: -1, clover: 5 };
 
 export const TWISTS = [
   { id: 'classic', weight: 2, emoji: '🔨', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
-  { id: 'rats', emoji: '🐀', get name() { return L('Pacovi', 'Rats'); }, get hint() { return L('Među krticama ima pacova 🐀 — oni nose −1', 'Rats 🐀 sneak in among the moles — they cost −1'); } },
-  { id: 'dark', emoji: '🌑', get name() { return L('Mrak', 'Darkness'); }, get hint() { return L('Vidiš ih samo na tren, posle samo 👀', 'You only see them for a blink, then just 👀'); } },
-  { id: 'reverse', emoji: '🔄', get name() { return L('Obrnuto', 'Upside down'); }, get hint() { return L('Udaraj BOMBE 💣 (+1) — krtice 🐹 sad nose −2', 'Whack the BOMBS 💣 (+1) — moles 🐹 now cost −2'); } },
   { id: 'waves', emoji: '🌊', get name() { return L('Talasi', 'Waves'); }, get hint() { return L('Čas sporo, čas ludo brzo', 'Slow, then crazy fast, then slow again'); } },
   { id: 'early', emoji: '⭐', get name() { return L('Groznica odmah', 'Frenzy first'); }, get hint() { return L('Zlatna groznica je na POČETKU runde', 'The golden frenzy comes at the START'); } },
   { id: 'twins', emoji: '👯', get name() { return L('Parovi', 'Pairs'); }, get hint() { return L('Iskaču po dve odjednom', 'They pop up two at a time'); } },
@@ -41,7 +39,7 @@ const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 
 // Plan runde: rupe, dužina, tempo, udeo bombi/zvezda i groznica — sve nasumično.
 function makePlan(twist) {
-  const holes = randPick([6, 9, 9, 12]);
+  const holes = 9;
   const ms = randStep(18000, 26000, 1000);
   const frenzyLen = randStep(3000, 4500, 250);
   const frenzy = twist === 'early' ? [700, 700 + frenzyLen] : [ms - frenzyLen, ms - 300];
@@ -141,7 +139,6 @@ export function onMessage(ctx, from, type, payload) {
   if (!e || g.hits[from].includes(i)) return;
   g.hits[from].push(i);
   g.scores[from] += g.pts[e[2]];
-  ctx.sound(g.pts[e[2]] < 0 ? 'out' : 'tick');
   flush ??= setTimeout(() => { flush = null; ctx.broadcast(); }, 200);
 }
 
@@ -234,7 +231,7 @@ const popHtml = (g, e) => (g.twist === 'dark'
 function tvGrid(g, players = []) {
   // Ko je šta udario: indeks iskakanja → avatari.
   const by = {};
-  for (const id of g.ids) for (const i of g.hits[id] ?? []) (by[i] ??= []).push(P(players, id)?.avatar ?? '•');
+  // Tuđi udarci se na tabli NE prikazuju (ni zvukom ni praskom) — svako vidi samo svoje na telefonu, a zbir ide uživo.
   const glow = `animation: mole-show 0s linear ${g.frenzy[0]}ms forwards, mole-gone 0s linear ${g.frenzy[1]}ms forwards`;
   return `
   <div class="mole-tv ${g.twist === 'dark' ? 'dark' : ''}" data-key="mole-r${g.round}" style="--cols:${colsOf(g.holes)}">
@@ -354,6 +351,7 @@ export function playerTap(pc, event) {
   local.score += g.pts[e.kind];
   const bad = g.pts[e.kind] < 0;
   navigator.vibrate?.(bad ? [120, 50, 120] : 15);
+  play(bad ? 'out' : 'tick'); // zvuk udarca samo na svom telefonu
   hole.classList.add(bad ? 'boom' : 'whacked');
   // Pogrešan udarac: ceo ekran se zatrese (nov „sat“, da ponovno crtanje ne prekine tresak).
   if (bad) { local.shakeAt = performance.now(); document.querySelector('.mole-phone')?.style.setProperty('--shake', '0ms'); document.querySelector('.mole-phone')?.classList.add('shake'); }

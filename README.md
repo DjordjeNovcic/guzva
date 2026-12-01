@@ -17,6 +17,10 @@ Tada se igra otvara preko celog ekrana, sa svojom ikonicom. Uz igru su:
 - `icons/`: ikonice, koje pravi `scripts/make-icons.py`,
 - `privacy.html`: privatnost, potrebna i za Google Play.
 
+## 📱 Aplikacija za iPhone (App Store)
+
+U folderu `app/` je ista igra upakovana kao aplikacija (Capacitor): prava vibracija na iPhone-u, deljenje kroz meni telefona, ekran se ne gasi tokom igre, pozivnice vode na sajt. Uputstvo za Mac (Xcode, TestFlight, App Store) je u [`app/README.md`](app/README.md). Na sajtu `js/native.js` ne radi ništa.
+
 ## 🌍 Jezici (srpski / English)
 
 - Jezik se bira na početnoj (🇷🇸 Srpski / 🇬🇧 English). Prvi put se pogađa po jeziku telefona: srpski, hrvatski, bosanski i crnogorski idu na srpski, a sve ostalo na engleski. `?lang=en` u adresi ga namešta ručno.

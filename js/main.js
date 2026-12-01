@@ -1,3 +1,4 @@
+import { setupNative } from './native.js';
 import { SAVE_MAX_AGE, startHost } from './host.js';
 import { startPlayer } from './player.js';
 import { enableTapFx, esc, makeCode } from './ui.js';
@@ -21,6 +22,7 @@ window.addEventListener('beforeinstallprompt', (event) => {
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
+setupNative();
 const app = document.getElementById('app');
 // Brojači koji „odbrojavaju“ (CSS @property) — samo gde browser to ume; inače se odmah vidi konačan broj.
 if (window.CSS?.registerProperty) document.documentElement.classList.add('has-prop');

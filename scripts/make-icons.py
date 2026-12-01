@@ -53,4 +53,9 @@ draw(512).save('icons/icon-512.png')
 draw(512, scale=0.72, rounded=False).save('icons/maskable-512.png')  # Android sam seče oblik
 draw(180, rounded=False).convert('RGB').save('icons/apple-touch-icon.png')
 draw(48).save('icons/favicon-48.png')
+# iPhone aplikacija (App Store): 1024×1024, kvadrat bez providnosti — iOS sam zaobli ivice.
+import os
+ios_icon = 'app/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'
+if os.path.isdir(os.path.dirname(ios_icon)):
+    draw(1024, rounded=False).convert('RGB').save(ios_icon)
 print('ikonice napravljene')

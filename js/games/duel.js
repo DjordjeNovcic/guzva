@@ -58,6 +58,7 @@ const DRAWN_ABOVE = -10;   // otprilike vodoravno (ili više)
 const SKY_ABOVE = 35;      // „Pucaj u nebo“: vrh telefona jasno ka plafonu
 const VIBRATE = 120;       // ista vibracija za lažni i pravi znak
 const SKIP_MS = 5000;
+const MIN_MS = 80; // brže od ovoga niko ne reaguje
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
@@ -67,7 +68,7 @@ const randInt = (min, max) => Math.floor(rand(min, max + 1));
 // ---------------------------------------------------------------------------
 
 // Ima senzor: telefon je javio (ping žurke ili poruka ove igre).
-const hasSensor = (ctx, g, id) => ctx.player(id)?.sensor === 'ok' || !!g._sensors?.[id];
+const hasSensor = (ctx, g, id) => ctx.player(id)?.sensor === 'ok' || Object.hasOwn(g._sensors ?? {}, id);
 const shooters = (ctx, g) => ctx.activePlayers().map((p) => p.id).filter((id) => hasSensor(ctx, g, id));
 // Sa 2–3 revolveraša 3 dvoboja; inače svako puca dvaput (onoliko dvoboja koliko ima revolveraša).
 const duelsFor = (n) => (n <= 3 ? 3 : n);
@@ -116,7 +117,8 @@ function nextDuel(ctx) {
   const active = shooters(ctx, g);
   if (active.length < 2) {
     // Nema dovoljno telefona sa senzorima — ne glumimo dvoboje u kojima niko ne može da puca.
-    if (g.n === 0 || ctx.activePlayers().length < 2) return skip(ctx);
+    // Pre prvog dvoboja: preskačemo igru. Posle — kraj igre (poeni ostaju).
+    if (g.n === 0) return skip(ctx);
     return ctx.finish();
   }
   if (g.n === 0) g.total = duelsFor(active.length);
@@ -130,6 +132,7 @@ function nextDuel(ctx) {
   g.ready = Object.fromEntries(ids.map((id) => [id, false]));
   g.draws = {};
   g.bets = {};
+  g._sigs = {};
   g.signal = null;
   g.lastSig = null;
   g.result = null;
@@ -189,6 +192,8 @@ function setSignal(ctx, kind, look = {}) {
   const g = ctx.state.game;
   g.seq += 1;
   g.signal = { kind, seq: g.seq, ...look };
+  // Domaćin pamti znakove dvoboja (vreme i reč) — da proveri šta telefon javi.
+  g._sigs = { ...(g._sigs ?? {}), [g.seq]: { kind, at: performance.now(), word: look.word } };
   if (kind !== 'wait') {
     g.lastSig = g.signal;
     ctx.sound(kind === 'go' ? 'bang' : look.snd ?? 'fake', { tvLate: true });
@@ -216,24 +221,29 @@ export function onMessage(ctx, from, type, payload) {
   }
 
   if (type === 'bet' && (g.step === 'pair' || (g.step === 'standoff' && g.signal?.kind !== 'go'))) {
-    if (isDuelist(g, from) || !isDuelist(g, payload.on) || from in g.bets) return;
+    if (isDuelist(g, from) || !isDuelist(g, payload.on) || Object.hasOwn(g.bets, from)) return;
     g.bets[from] = payload.on;
     ctx.broadcast();
     return;
   }
 
-  if (type === 'draw' && g.step === 'standoff' && isDuelist(g, from) && !(from in g.draws)) {
+  if (type === 'draw' && g.step === 'standoff' && isDuelist(g, from) && !(Object.hasOwn(g.draws, from))) {
     const still = () => duelists(g).filter((id) => !g.draws[id]?.early);
     if (payload.saw !== 'go' || g.signal?.kind !== 'go') {
-      g.draws[from] = { early: payload.saw === 'fake' ? (String(payload.word || '').slice(0, 12) || L('lažnjak', 'a fake')) : 'prerano' };
+      // Na TV ide samo reč koju je domaćin stvarno pokazao u ovom dvoboju.
+      const seen = Object.hasOwn(g._sigs ?? {}, payload.seq) ? g._sigs[payload.seq] : g.signal?.kind === 'fake' ? g._sigs?.[g.signal.seq] : null;
+      g.draws[from] = { early: payload.saw === 'fake' ? (seen?.kind === 'fake' ? String(seen.word || '').slice(0, 16) : L('lažnjak', 'a fake')) : 'prerano' };
       ctx.sound('out');
       // Dvoboj: odmah gotovo. Trostruki: ispada samo on — ostali i dalje čekaju PUC!
-      if (still().length <= 1 || still().every((id) => id in g.draws)) resolve(ctx, g.n);
+      if (still().length <= 1 || still().every((id) => Object.hasOwn(g.draws, id))) resolve(ctx, g.n);
       else ctx.broadcast();
       return;
     }
-    g.draws[from] = { ms: Math.max(0, Math.round(Number(payload.ms) || 0)) };
-    if (still().every((id) => id in g.draws)) resolve(ctx, g.n);
+    // Vreme sa telefona: ne brže od ljudskog refleksa, ne duže nego što PUC! stvarno stoji (+1 s).
+    const goAt = g._sigs?.[g.signal.seq]?.at ?? performance.now();
+    const upTo = performance.now() - goAt + 1000;
+    g.draws[from] = { ms: Math.round(Math.min(upTo, Math.max(MIN_MS, Number(payload.ms) || 0))) };
+    if (still().every((id) => Object.hasOwn(g.draws, id))) resolve(ctx, g.n);
     else {
       ctx.broadcast();
       // Daj ostalima delić sekunde da im poruka stigne (telefoni mere sami, ne redosled poruka).
@@ -443,7 +453,7 @@ function setHolstered(pc, holstered) {
   if (g.step === 'standoff' && !holstered && wasHolstered && !local.drew) {
     const sig = g.signal ?? { kind: 'wait' };
     const saw = sig.kind === 'go' && local.goSeq === sig.seq ? 'go' : sig.kind === 'fake' ? 'fake' : 'wait';
-    const payload = { nonce: g.nonce, n: g.n, saw };
+    const payload = { nonce: g.nonce, n: g.n, saw, seq: sig.seq };
     if (saw === 'go') payload.ms = Math.round(performance.now() - local.goAt);
     if (saw === 'fake') payload.word = sig.word;
     local.drew = saw === 'go' ? { ms: payload.ms } : { early: true };
@@ -507,7 +517,7 @@ export function renderPlayer(pc) {
       else if (g.draws[id]?.early) { big = '💀'; line = L('Trgao/la si se prerano!', 'You flinched too early!'); }
       else if (r.winner) { big = '⚰️'; line = L(`${esc(P(r.winner)?.name ?? '')} je bio/la brži/a`, `${esc(P(r.winner)?.name ?? '')} was quicker`); }
       else { big = '🤷'; line = L('Niko nije pucao', 'Nobody fired'); }
-    } else if (id in g.bets) {
+    } else if (Object.hasOwn(g.bets, id)) {
       const ok = g.bets[id] === r.winner;
       big = ok ? '💰' : '💸';
       line = ok ? L('Pogodio/la si opkladu!', 'Your bet came in!') : L('Promašena opklada', 'Bet lost');
@@ -542,7 +552,7 @@ export function renderPlayer(pc) {
         <h2>${L('Ko će pobediti?', 'Who’ll win?')}</h2>
         <div class="throw-grid">
           ${ids.map((pid) => `
-            <button class="throw-target" data-duel="bet" data-v="${pid}">
+            <button class="throw-target" data-duel="bet" data-v="${esc(pid)}">
               <span class="av-wrap"><span class="avatar">${P(pid)?.avatar ?? '❔'}</span><span class="hat">${hatArt()}</span></span><span class="name">${esc(P(pid)?.name ?? '?')}</span>
             </button>`).join('')}
         </div>

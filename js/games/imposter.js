@@ -194,7 +194,7 @@ function nextTurn(ctx, round, turn) {
 
 const allVoted = (ctx) => {
   const g = ctx.state.game;
-  return g.ids.every((id) => id in g._votes || !here(ctx, id));
+  return g.ids.every((id) => Object.hasOwn(g._votes, id) || !here(ctx, id));
 };
 
 function startVote(ctx) {
@@ -216,11 +216,11 @@ function startVote(ctx) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids?.includes(from)) return;
+  if (!g || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids?.includes(from)) return;
   if (type === 'need-word' && g.step !== 'intro') return ctx.sendTo(from, 'word', { nonce: g.nonce, round: g.round, ...wordFor(g, from) });
   if (type === 'said' && g.step === 'talk' && speakerOf(g) === from) nextTurn(ctx, g.round, g.turn);
   const validVote = payload.on === 'none' || (g.ids.includes(payload.on) && payload.on !== from);
-  if (type === 'vote' && g.step === 'vote' && !(from in g._votes) && validVote) {
+  if (type === 'vote' && g.step === 'vote' && !Object.hasOwn(g._votes, from) && validVote) {
     // Za koga je ko glasao — tajna do otkrivanja (javno je samo da je glasao).
     g._votes[from] = payload.on;
     g.voted[from] = true;
@@ -410,8 +410,7 @@ export function renderPlayer(pc) {
   if (g.step === 'intro') return introPhone(hero(), L('Ne pokazuj nikome svoju reč 🤫 Uljez ne zna da je uljez!', 'Don\'t show anyone your word 🤫 The imposter doesn\'t know they\'re the imposter!'));
   const key = `${g.nonce}:${g.round}`;
   const got = local.word?.key === key ? local.word : null;
-  // „Uljez zna“: uljez umesto reči ima samo trag.
-  // „Uljez zna“: telefon uljeza izgleda kao svaki drugi (krupno piše trag kao da je reč) — da se ne vidi preko ramena.
+  // „Uljez zna“: uljez umesto reči ima samo trag; telefon uljeza izgleda kao svaki drugi (krupno piše trag kao da je reč) — da se ne vidi preko ramena.
   const myWord = got ? got.word ?? (got.knows ? got.clue : null) : null;
   // Osvežen telefon nema reč — traži je (najviše jednom u 2 s).
   if (!got && g.ids?.includes(id) && g.step !== 'reveal' && mayAsk(pc, key)) pc.send('need-word', { nonce: g.nonce, round: g.round });
@@ -419,6 +418,10 @@ export function renderPlayer(pc) {
     ? `<div class="secret-word">${esc(myWord)}</div>${got.knows ? `<p class="muted small">🤫 ${L('Ovo ti je samo trag — blefiraj', 'This is only a clue — bluff')}</p>` : ''}`
     : `<p class="muted">${L('Čekam reč…', 'Waiting for the word…')}</p>`;
   const badge = twistBadge(badgeFor(g));
+  // Ušao/la usred runde (nije u redosledu): samo gleda do sledeće runde.
+  if (!g.ids?.includes(id) && g.step !== 'reveal') {
+    return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You’re in from the next round')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
+  }
 
   if (g.step === 'talk') {
     const speaker = speakerOf(g);
@@ -442,11 +445,12 @@ export function renderPlayer(pc) {
         <h2>${g.twist === 'two' ? L('Glasaj za jednog uljeza', 'Vote for one imposter') : L('Ko je uljez?', 'Who is the imposter?')}</h2>
         <p class="muted">${got?.knows ? `${L('Tvoj trag', 'Your clue')}: <b>${esc(got.clue ?? '?')}</b>` : `${L('Tvoja reč:', 'Your word:')} <b>${esc(myWord ?? '?')}</b>`}</p>
         ${timerPhone(g, local)}
-        <div class="throw-grid">${g.ids.filter((pid) => pid !== id).map((pid) => `<button class="throw-target" data-g="vote" data-v="${pid}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}</span></button>`).join('')}<button class="throw-target nobody" data-g="vote" data-v="none"><span class="avatar">🤷</span><span class="name">${L('Nema uljeza', 'No imposter')}</span></button></div>
+        <div class="throw-grid">${g.ids.filter((pid) => pid !== id).map((pid) => `<button class="throw-target" data-g="vote" data-v="${esc(pid)}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}</span></button>`).join('')}<button class="throw-target nobody" data-g="vote" data-v="none"><span class="avatar">🤷</span><span class="name">${L('Nema uljeza', 'No imposter')}</span></button></div>
       </section>`;
   }
   if (g.step === 'guess') {
-    if (local.caught === key) {
+    // Uhvaćen/a: javno g.imposter (ne samo privatna poruka — telefon se možda osvežio).
+    if (local.caught === key || g.imposter === id) {
       const sent = local.sent?.key === key ? local.sent.text : null;
       return `
         <section class="tap-zone talk-phone evil">

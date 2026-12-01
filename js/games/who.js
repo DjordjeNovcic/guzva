@@ -225,7 +225,7 @@ function nextRound(ctx) {
 
 // Za koga sme da se glasa u ovoj rundi.
 const candidatesFor = (g, voter) => (g.cands ?? g.ids).filter((id) => !(g.tw === 'notself' && id === voter));
-const done = (ctx, g) => g.ids.every((id) => !ctx.player(id)?.connected || (id in g._votes && (g.tw !== 'self' || id in g._guess)));
+const done = (ctx, g) => g.ids.every((id) => !ctx.player(id)?.connected || (Object.hasOwn(g._votes, id) && (g.tw !== 'self' || Object.hasOwn(g._guess, id))));
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
@@ -233,13 +233,13 @@ export function onMessage(ctx, from, type, payload) {
   // Telefon posle osvežavanja ne zna svoje poene — pita.
   if (type === 'pts' && g.step === 'reveal') { sendPts(ctx, g, from); return; }
   if (g.step !== 'vote') return;
-  if (type === 'vote' && !(from in g._votes)) {
+  if (type === 'vote' && !(Object.hasOwn(g._votes, from))) {
     const ok = candidatesFor(g, from);
     const on = (Array.isArray(payload.on) ? payload.on : [payload.on]).map(String);
     if (on.length !== (g.tw === 'double' ? 2 : 1) || new Set(on).size !== on.length || !on.every((x) => ok.includes(x))) return;
     g._votes[from] = on;
     g.voted.push(from);
-  } else if (type === 'guess' && g.tw === 'self' && (from in g._votes) && !(from in g._guess)) {
+  } else if (type === 'guess' && g.tw === 'self' && (Object.hasOwn(g._votes, from)) && !(Object.hasOwn(g._guess, from))) {
     const n = Math.round(Number(payload.n));
     if (!(n >= 0 && n <= g.ids.length * 2)) return;
     g._guess[from] = n;
@@ -250,7 +250,7 @@ export function onMessage(ctx, from, type, payload) {
   else ctx.broadcast();
 }
 
-const sendPts = (ctx, g, id) => ctx.sendTo(id, 'who-pts', { nonce: g.nonce, round: g.round, pts: g._gained[id] ?? 0, voted: id in g._votes });
+const sendPts = (ctx, g, id) => ctx.sendTo(id, 'who-pts', { nonce: g.nonce, round: g.round, pts: g._gained[id] ?? 0, voted: Object.hasOwn(g._votes, id) });
 
 // Bodovanje (po preokretu): tally = koliko je ko dobio glasova; gained = poeni glasača.
 export function score(tw, votes, guesses = {}) {
@@ -380,7 +380,7 @@ export function renderPlayer(pc) {
         ${g.tw === 'double' ? `<p class="muted">${picked ? L('Izaberi još jednog', 'Pick one more') : L('Izaberi dvoje', 'Pick two people')}</p>` : ''}
         ${timerPhone(g, local)}
         <div class="throw-grid">${candidatesFor(g, id).map((pid) => `
-          <button class="throw-target ${picked === pid ? 'picked' : ''}" data-g="vote" data-v="${pid}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}${pid === id ? L(' (ja)', ' (me)') : ''}</span></button>`).join('')}</div>
+          <button class="throw-target ${picked === pid ? 'picked' : ''}" data-g="vote" data-v="${esc(pid)}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}${pid === id ? L(' (ja)', ' (me)') : ''}</span></button>`).join('')}</div>
       </section>`;
   }
   const r = g.result;

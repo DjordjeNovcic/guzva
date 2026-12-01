@@ -187,7 +187,8 @@ export function onMessage(ctx, from, type, payload) {
     }
   }
   if (!flushTimer) {
-    flushTimer = setTimeout(() => { flushTimer = null; ctx.broadcast(); }, 120);
+    const nonce = ctx.state.game?.nonce;
+    flushTimer = setTimeout(() => { flushTimer = null; if (ctx.state.game?.id === 'rope' && ctx.state.game.nonce === nonce) ctx.broadcast(); }, 120);
   }
 }
 

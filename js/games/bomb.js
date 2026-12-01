@@ -495,7 +495,7 @@ export function renderPlayer(pc) {
       <h2>${g.twist === 'ring' ? L('Dodaj sledećem!', 'Pass it on!') : L('Kome je baciš?', 'Who gets it?')}</h2>
       <div class="throw-grid ${targets.length === 1 ? 'one' : ''}">
         ${targets.map((p) => `
-          <button class="throw-target" data-bomb="throw" data-v="${p.id}">
+          <button class="throw-target" data-bomb="throw" data-v="${esc(p.id)}">
             <span class="avatar">${p.avatar}</span><span class="name">${esc(p.name)}</span>
           </button>`).join('')}
       </div>
@@ -527,7 +527,7 @@ function renderTask(task, heat = 0, local = {}) {
     return `
       <h2 class="math">${task.text} = ?</h2>
       <div class="options">
-        ${task.options.map((o) => `<button class="option" data-bomb="opt" data-v="${o}">${o}</button>`).join('')}
+        ${task.options.map((o) => `<button class="option" data-bomb="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}
       </div>`;
   }
   if (task.type === 'pump') {
@@ -586,7 +586,7 @@ function renderTask(task, heat = 0, local = {}) {
     return `
       <h2>${L('Koliko ima 💣?', 'How many 💣?')}</h2>
       <div class="count-grid">${task.items.map((e) => `<span>${e}</span>`).join('')}</div>
-      <div class="options">${task.options.map((o) => `<button class="option" data-bomb="opt" data-v="${o}">${o}</button>`).join('')}</div>`;
+      <div class="options">${task.options.map((o) => `<button class="option" data-bomb="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   }
   if (task.type === 'spell') {
     return `
@@ -598,7 +598,7 @@ function renderTask(task, heat = 0, local = {}) {
   if (task.type === 'max') {
     return `
       <h2>${L('Tapni NAJVEĆI broj', 'Tap the BIGGEST number')}</h2>
-      <div class="options max-grid">${task.nums.map((o) => `<button class="option" data-bomb="opt" data-v="${o}">${o}</button>`).join('')}</div>`;
+      <div class="options max-grid">${task.nums.map((o) => `<button class="option" data-bomb="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   }
   if (task.type === 'stroop') {
     return `

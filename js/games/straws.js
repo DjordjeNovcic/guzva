@@ -114,7 +114,7 @@ function nextRound(ctx) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids?.includes(from)) return;
+  if (!g || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids?.includes(from)) return;
   // Telefon koji se osvežio traži svoju šibicu ponovo.
   if (type === 'need-stick') { if (g.step === 'choose') sendStick(ctx, from); return; }
   if (type !== 'decide' || g.step !== 'choose' || g.decided[from]) return;
@@ -258,7 +258,7 @@ export function renderPlayer(pc) {
           ? `<h2>${local.choice ? L(`Menjaš sa ${esc(P(players, local.choice)?.name ?? '')} ⇄`, `Swapping with ${esc(P(players, local.choice)?.name ?? '')} ⇄`) : L('Zadržavaš 🤞', 'Keeping it 🤞')}</h2><p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>`
           : `${g.twist === 'mustswap' ? '' : `<button class="btn primary big" data-g="keep">🤞 ${L('Zadrži', 'Keep')}</button>`}
              <p class="muted">${g.twist === 'mustswap' ? L('Zameni naslepo sa:', 'Swap blind with:') : L('ili zameni naslepo sa:', 'or swap blind with:')}</p>
-             <div class="throw-grid">${g.ids.filter((pid) => pid !== id).map((pid) => `<button class="throw-target" data-g="swap" data-v="${pid}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}</span></button>`).join('')}</div>`}
+             <div class="throw-grid">${g.ids.filter((pid) => pid !== id).map((pid) => `<button class="throw-target" data-g="swap" data-v="${esc(pid)}"><span class="avatar">${P(players, pid)?.avatar ?? ''}</span><span class="name">${esc(P(players, pid)?.name ?? '')}</span></button>`).join('')}</div>`}
       </section>`;
   }
 
@@ -270,10 +270,17 @@ export function renderPlayer(pc) {
   const pts = r.gained[id] ?? 0;
   const changed = r.start[id] !== r.sticks[id];
   const rank = r.sticks[id];
+  // Naslov prema preokretu (🔻 najkraća / ⚖️ sredina pobeđuju), isto kao poeni (gainFor).
+  const gain = gainFor(g.twist, rank, r.n);
+  const extreme = rank === r.n ? L('najduža', 'longest') : L('najkraća', 'shortest');
+  const title = gain === 3
+    ? (g.twist === 'shortest' ? L('🔻 Najkraća — pobeda!', '🔻 Shortest — you win!') : g.twist === 'middle' ? L('⚖️ Zlatna sredina!', '⚖️ Golden middle!') : L('🔥 Najduža!', '🔥 Longest!'))
+    : gain < 0 ? `😬 ${extreme[0].toUpperCase()}${extreme.slice(1)}…`
+      : g.twist === 'middle' ? L('Blizu sredine', 'Near the middle') : L('Sredina', 'In the middle');
   return `
     <section class="tap-zone result straws-res ${pts >= 3 ? 'win' : pts < 0 ? 'lose' : ''}">
       <div class="my-stick ${pts >= 3 ? 'long' : pts < 0 ? 'short' : ''}">${pts >= 3 ? comicBurst('', { cls: 'stay back' }) : ''}${stick(stickPct(r.cm[rank - 1], r.cm), 'lit')}</div>
-      <h2>${rank === r.n ? L('🔥 Najduža!', '🔥 Longest!') : rank === 1 ? L('😬 Najkraća…', '😬 Shortest…') : L('Sredina', 'In the middle')}${changed ? L(' (posle zamene)', ' (after swapping)') : ''}${r.joker === rank ? ' 🃏' : ''}</h2>
+      <h2>${title}${changed ? L(' (posle zamene)', ' (after swapping)') : ''}${r.joker === rank ? ' 🃏' : ''}</h2>
       <p class="muted">${cmText(r.cm[rank - 1])}</p>
       <p class="pts-big">${pts > 0 ? '+' : ''}${pts}</p>
     </section>`;

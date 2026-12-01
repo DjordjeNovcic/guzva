@@ -1,8 +1,8 @@
 // 🧠 Memorija
 // TV pali simbole JEDAN PO JEDAN (kao Simon), svaki sa svojim tonom. Na telefonu ponovi tačan redosled.
 // Raznolikost: svaka runda ima drugu temu simbola (životinje, hrana, strelice, satovi, mesec…),
-// nasumičnu dužinu niza, brzinu paljenja i veličinu table — i često preokret (unazad, svaki drugi,
-// sve odjednom, blizanci, tabla se meša…), da se igra ne može naučiti napamet.
+// nasumičnu dužinu niza, brzinu paljenja i veličinu table — i poneki preokret (munjevito, dva puta),
+// da se igra ne može naučiti napamet.
 // Poeni: ceo niz tačno +2, skoro tačno (najviše 2 simbola van reda — kod kratkih nizova 1) +1.
 import { esc, shuffle } from '../ui.js';
 import { L } from '../i18n.js';
@@ -39,14 +39,6 @@ const THEMES = {
   hands: ['👍', '👎', '👌', '✌️', '🤞', '🤘', '👋', '✊', '🤙'],
   squares: ['🟥', '🟧', '🟨', '🟩', '🟦', '🟪', '🟫', '⬛', '⬜'],
 };
-// Teme „blizanaca“: simboli koji liče jedan na drugi (preokret 😈 Blizanci).
-const TWINS = {
-  red: ['🍎', '🍅', '🍒', '🍓', '🔴', '❤️', '🌹', '🎈'],
-  moons: ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'],
-  clocks: ['🕐', '🕑', '🕒', '🕓', '🕔', '🕕', '🕖', '🕗', '🕘'],
-  hearts: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍'],
-  cats: ['😺', '😸', '😹', '😻', '😼', '😽', '🙀', '😿', '😾'],
-};
 const TONES = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319]; // svaki simbol table ima svoj ton (kao Simon)
 
 // 🌀 Preokreti (prvi je klasika). Tekst preko gettera — L() ne sme na vrhu modula.
@@ -64,27 +56,16 @@ export function start(ctx) {
   ctx.after(6000, () => nextRound(ctx));
 }
 
-// Šta igrač treba da ukuca (posle preokreta).
-export function wanted(secret, twist) {
-  if (twist === 'reverse') return [...secret].reverse();
-  if (twist === 'odd') return secret.filter((_, i) => i % 2 === 0);
-  return [...secret];
-}
-
 // Parametri runde: tema, broj simbola na tabli, dužina niza i brzina paljenja — sve nasumično.
 function roundPlan(round, twist) {
-  const twins = twist === 'twins';
-  const themes = twins ? TWINS : THEMES;
-  const [theme] = pickFresh(twins ? 'memory:twins' : 'memory:themes', Object.keys(themes), 1);
+  const [theme] = pickFresh('memory:themes', Object.keys(THEMES), 1);
   let len = Math.round(randStep(2.6 + round * 0.6, 3.4 + round * 0.6, 0.1)); // 3–4 u prvoj rundi, do 6–7 u poslednjoj
-  if (twist === 'reverse' || twist === 'twins') len -= 1;
   if (twist === 'double') len += 1;
-  if (twist === 'odd') len = Math.max(7, len + 2);
   len = Math.max(3, Math.min(7, len));
-  const poolSize = Math.min(themes[theme].length, 6);
+  const poolSize = Math.min(THEMES[theme].length, 6);
   const on = twist === 'fast' ? randStep(280, 360, 10) : randStep(460, 780, 10);
   const off = twist === 'fast' ? randStep(90, 130, 10) : randStep(140, 300, 10);
-  return { theme, pool: shuffle(themes[theme]).slice(0, poolSize), len, on, off };
+  return { theme, pool: shuffle(THEMES[theme]).slice(0, poolSize), len, on, off };
 }
 
 function nextRound(ctx) {
@@ -93,11 +74,10 @@ function nextRound(ctx) {
   const twist = g._twists[g.round - 1] ?? 'classic';
   const plan = roundPlan(g.round, twist);
   const secret = Array.from({ length: plan.len }, () => randPick(plan.pool));
-  const want = wanted(secret, twist);
-  // _secret, _want i _answers su tajni (ne idu telefonima); tabla pali jedan po jedan simbol (g.flash).
+  // _want i _answers su tajni (ne idu telefonima); tabla pali jedan po jedan simbol (g.flash).
   Object.assign(g, {
-    twist, theme: plan.theme, pool: shuffle(plan.pool), _secret: secret, _want: want, _answers: {}, sent: [],
-    length: secret.length, need: want.length, flash: null, show: null, want: null, result: null, step: 'show', pass: 1,
+    twist, theme: plan.theme, pool: shuffle(plan.pool), _want: secret, _answers: {}, sent: [],
+    length: secret.length, need: secret.length, flash: null, want: null, result: null, step: 'show', pass: 1,
   });
   g.ids = ctx.activePlayers().map((p) => p.id);
   stopTimer(g);
@@ -106,45 +86,28 @@ function nextRound(ctx) {
   const tone = (sym) => TONES[plan.pool.indexOf(sym)] ?? 660;
   const lead = twist === 'classic' ? 700 : 2200; // preokret: malo vremena da se pročita natpis
   let t = lead;
-  if (twist === 'glance') {
-    // Sve odjednom: ceo niz svetli kratko (≈ 0,3 s po simbolu), pa nestane.
-    const ms = 500 + secret.length * randStep(260, 340, 10);
-    ctx.after(t, () => {
-      if (g.round !== round || g.step !== 'show') return;
-      g.flash = { all: true };
-      ctx.sound('blip', { freq: 880 });
-      ctx.broadcast();
-    });
-    ctx.after(t + ms, () => {
-      if (g.round !== round || g.step !== 'show') return;
-      g.flash = { i: -1, done: secret.length };
-      ctx.broadcast();
-    });
-    t += ms;
-  } else {
-    const passes = twist === 'double' ? [[plan.on, plan.off], [Math.round(plan.on * 0.6), Math.round(plan.off * 0.7)]] : [[plan.on, plan.off]];
-    passes.forEach(([on, off], p) => {
-      if (p > 0) {
-        t += 700;
-        ctx.after(t - 500, () => { if (g.round === round && g.step === 'show') { g.pass = p + 1; g.flash = null; ctx.broadcast(); } });
-      }
-      secret.forEach((sym, i) => {
-        const at = t + i * (on + off);
-        ctx.after(at, () => {
-          if (g.round !== round || g.step !== 'show') return;
-          g.flash = { i, sym };
-          ctx.sound('blip', { freq: tone(sym) });
-          ctx.broadcast();
-        });
-        ctx.after(at + on, () => {
-          if (g.round !== round || g.step !== 'show') return;
-          g.flash = { i: -1, done: i + 1 };
-          ctx.broadcast();
-        });
+  const passes = twist === 'double' ? [[plan.on, plan.off], [Math.round(plan.on * 0.6), Math.round(plan.off * 0.7)]] : [[plan.on, plan.off]];
+  passes.forEach(([on, off], p) => {
+    if (p > 0) {
+      t += 700;
+      ctx.after(t - 500, () => { if (g.round === round && g.step === 'show') { g.pass = p + 1; g.flash = null; ctx.broadcast(); } });
+    }
+    secret.forEach((sym, i) => {
+      const at = t + i * (on + off);
+      ctx.after(at, () => {
+        if (g.round !== round || g.step !== 'show') return;
+        g.flash = { i, sym };
+        ctx.sound('blip', { freq: tone(sym) });
+        ctx.broadcast();
       });
-      t += secret.length * (on + off);
+      ctx.after(at + on, () => {
+        if (g.round !== round || g.step !== 'show') return;
+        g.flash = { i: -1, done: i + 1 };
+        ctx.broadcast();
+      });
     });
-  }
+    t += secret.length * (on + off);
+  });
   ctx.after(t + 300, () => askRound(ctx, round));
 }
 
@@ -161,12 +124,13 @@ function askRound(ctx, round) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'seq' || g.step !== 'answer' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from) || from in g._answers) return;
-  const seq = Array.isArray(payload.seq) ? payload.seq.slice(0, g._want.length).map(String) : [];
+  if (type !== 'seq' || g.step !== 'answer' || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from) || Object.hasOwn(g._answers, from)) return;
+  // Samo simboli sa table ove runde (bilo šta drugo bi se iscrtalo na tabli i telefonima).
+  const seq = Array.isArray(payload.seq) ? payload.seq.slice(0, g._want.length).map(String).filter((s) => g.pool.includes(s)) : [];
   g._answers[from] = seq;
   g.sent = Object.keys(g._answers);
   ctx.sound('pass');
-  if (g.ids.every((id) => id in g._answers || !ctx.player(id)?.connected)) reveal(ctx, g.round);
+  if (g.ids.every((id) => Object.hasOwn(g._answers, id) || !ctx.player(id)?.connected)) reveal(ctx, g.round);
   else ctx.broadcast();
 }
 
@@ -208,7 +172,6 @@ function reveal(ctx, round) {
     const p = ctx.player(r.id);
     if (p) p.score += r.pts;
   }
-  g.show = g._secret;
   g.want = want;
   g.result = rows;
   g.step = 'reveal';
@@ -217,18 +180,15 @@ function reveal(ctx, round) {
   ctx.after(Math.max(4000, 1800 + rows.length * 380), () => (g.round < g.rounds ? nextRound(ctx) : ctx.finish()));
 }
 
-const strip = (seq, cls = '') => `<div class="sym-row ${cls}">${seq.map((s, k) => `<span class="sym" style="--k:${k}">${s}</span>`).join('')}</div>`;
+const strip = (seq, cls = '') => `<div class="sym-row ${cls}">${seq.map((s, k) => `<span class="sym" style="--k:${k}">${esc(s)}</span>`).join('')}</div>`;
 
 // Tabla dok se niz pali: prazna mesta, upaljeno samo trenutno (prošli se gase — sve je u glavi).
 // Svako mesto je ISTI element kroz celu rundu (bez data-key): menja mu se samo klasa, pa se okrene samo ta karta.
 function flashRow(g) {
   const f = g.flash ?? { i: -1 };
-  if (f.all) {
-    return `<div class="sym-row big mem-flash all ${g.length > 7 ? 'long' : ''}">${g._secret.map((s, k) => `<span class="sym on" data-i="${k}">${s}</span>`).join('')}</div>`;
-  }
   return `<div class="sym-row big mem-flash ${g.length > 7 ? 'long' : ''}">${Array.from({ length: g.length }, (_, k) => (k === f.i
-    ? `<span class="sym on" data-i="${k}">${f.sym}</span>`
-    : `<span class="sym off ${k < (f.done ?? f.i) ? 'was' : ''} ${g.twist === 'odd' && k % 2 === 0 ? 'odd' : ''}">${k + 1}</span>`)).join('')}</div>`;
+    ? `<span class="sym on" data-i="${k}">${esc(f.sym)}</span>`
+    : `<span class="sym off ${k < (f.done ?? f.i) ? 'was' : ''}">${k + 1}</span>`)).join('')}</div>`;
 }
 
 const labelOf = (g) => `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
@@ -252,16 +212,14 @@ export function renderHost(ctx) {
         <ul class="player-row mem-sent">${g.ids.map((id) => `<li class="player-chip ${g.sent.includes(id) ? 'cashed' : ''}"><span class="avatar">${P(players, id)?.avatar ?? ''}</span><span class="name">${esc(P(players, id)?.name ?? '')}</span><span>${g.sent.includes(id) ? '✅' : '🤔'}</span></li>`).join('')}</ul>
       </section>`;
   }
-  const changed = g.twist === 'reverse' || g.twist === 'odd';
   return `
     <section class="talk-live mem-reveal" data-twist="${g.twist}">${head}
-      ${changed ? `<p class="muted mem-shown">${L('Prikazano', 'Shown')}: ${g.show.join(' ')}</p>` : ''}
       ${strip(g.want, `big mem-answer ${g.want.length > 7 ? 'long' : ''}`)}
       <ol ${resultsAttrs(g.result.length)}>${g.result.map((r, i) => `
         <li class="result-row ${r.perfect ? 'perfect' : ''}" style="--i:${i}">
           <span class="place">${i + 1}</span><span class="avatar">${P(players, r.id)?.avatar ?? ''}</span>
           <span class="name">${esc(P(players, r.id)?.name ?? '')} ${r.perfect ? `<span class="tag-pill lion">🧠 ${L('savršeno', 'perfect')}</span>` : ''}</span>
-          <span class="ms seq-small">${r.seq.map((s, k) => `<span class="${r.ok[k] ? 'ok' : 'bad'}" style="--k:${k}">${s}</span>`).join('') || '—'}</span>
+          <span class="ms seq-small">${r.seq.map((s, k) => `<span class="${r.ok[k] ? 'ok' : 'bad'}" style="--k:${k}">${esc(s)}</span>`).join('') || '—'}</span>
           <span class="pts ${r.pts ? 'plus' : ''}">+${r.pts}</span>
         </li>`).join('')}</ol>
     </section>`;
@@ -278,29 +236,28 @@ export function renderPlayer(pc) {
     return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You’re in from the next round')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   }
   if (g.step === 'show') {
-    const n = g.flash?.all ? g.length : g.flash ? (g.flash.i >= 0 ? g.flash.i + 1 : g.flash.done ?? 0) : 0;
+    const n = g.flash ? (g.flash.i >= 0 ? g.flash.i + 1 : g.flash.done ?? 0) : 0;
     return `<section class="tap-zone intro"><div class="huge">👀</div>${twistBadge(tw, true)}<h2>${L('Gledaj tablu i pamti!', 'Watch the board and remember!')}</h2>
       <p class="mem-count">${n}/${g.length}</p></section>`;
   }
   if (g.step === 'answer') {
     if (g.sent?.includes(id) || local.sent) {
-      return `<section class="tap-zone intro"><div class="huge">🤞</div>${strip(g.twist === 'blind' ? local.seq.map(() => '❔') : local.seq)}<p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}</section>`;
+      return `<section class="tap-zone intro"><div class="huge">🤞</div>${strip(local.seq)}<p class="muted">${L('Čekamo ostale…', 'Waiting for the others…')}</p>${timerPhone(g, local)}</section>`;
     }
     local.pad ??= [...g.pool];
-    const blind = g.twist === 'blind';
     return `
       <section class="tap-zone talk-phone mem-phone">
-        <h2>${g.twist === 'reverse' ? L('Ponovi UNAZAD', 'Repeat it BACKWARDS') : g.twist === 'odd' ? L('Samo svaki drugi', 'Every other one only') : L('Ponovi niz', 'Repeat it')} (${local.seq.length}/${g.need})</h2>
+        <h2>${L('Ponovi niz', 'Repeat it')} (${local.seq.length}/${g.need})</h2>
         ${twistBadge(tw)}
         ${timerPhone(g, local)}
-        <div class="sym-row slots">${Array.from({ length: g.need }, (_, i) => `<span class="sym ${local.seq[i] != null ? 'full' : i === local.seq.length ? 'next' : ''} ${i === local.seq.length - 1 ? 'last' : ''}" ${i === local.seq.length - 1 ? `style="--since:${since(local, 'slot', `${key}:${local.seq.length}`)}"` : ''}>${local.seq[i] != null ? (blind ? '❔' : local.seq[i]) : '·'}</span>`).join('')}</div>
-        <div class="sym-pad">${local.pad.map((s) => `<button class="sym-btn ${local.hitSym?.v === s ? 'hit' : ''}" data-g="sym" data-v="${s}" ${local.hitSym?.v === s ? `style="--since:${since(local, 'key', `${key}:${local.hitSym.n}`)}"` : ''}>${s}</button>`).join('')}</div>
+        <div class="sym-row slots">${Array.from({ length: g.need }, (_, i) => `<span class="sym ${local.seq[i] != null ? 'full' : i === local.seq.length ? 'next' : ''} ${i === local.seq.length - 1 ? 'last' : ''}" ${i === local.seq.length - 1 ? `style="--since:${since(local, 'slot', `${key}:${local.seq.length}`)}"` : ''}>${local.seq[i] != null ? esc(local.seq[i]) : '·'}</span>`).join('')}</div>
+        <div class="sym-pad">${local.pad.map((s) => `<button class="sym-btn ${local.hitSym?.v === s ? 'hit' : ''}" data-g="sym" data-v="${esc(s)}" ${local.hitSym?.v === s ? `style="--since:${since(local, 'key', `${key}:${local.hitSym.n}`)}"` : ''}>${esc(s)}</button>`).join('')}</div>
         <div class="word-actions"><button class="btn" data-g="back">⌫</button><button class="btn" data-g="clear">✖</button><button class="btn primary" data-g="send" ${local.seq.length === g.need ? '' : 'disabled'}>${L('Pošalji', 'Send')}</button></div>
       </section>`;
   }
   const r = g.result.find((x) => x.id === id);
   // Poređenje red po red: gore tačan niz, dole moj — sa pečatima ✔/✘.
-  const mineRow = r?.seq?.length ? `<div class="sym-row mem-mine">${r.seq.map((s, k) => `<span class="sym ${r.ok[k] ? 'ok' : 'bad'}" style="--k:${k}">${s}</span>`).join('')}</div>` : '';
+  const mineRow = r?.seq?.length ? `<div class="sym-row mem-mine">${r.seq.map((s, k) => `<span class="sym ${r.ok[k] ? 'ok' : 'bad'}" style="--k:${k}">${esc(s)}</span>`).join('')}</div>` : '';
   return `
     <section class="tap-zone result mem-result ${r?.perfect ? 'perfect' : r?.pts ? 'near' : 'miss'}">
       <div class="huge">${r?.perfect ? `${comicBurst('', { cls: 'stay back' })}<span>🧠</span>` : r?.pts ? '🙂' : '🫠'}</div>
@@ -320,8 +277,7 @@ export function playerTap(pc, event) {
   if (what === 'sym' && local.seq.length < g.need) {
     local.seq.push(btn.dataset.v);
     // Taster „odskoči“ posle dodira (ekran se crta iznova, pa :active ne bi stigao da se vidi).
-    local.hitSym = g.twist === 'shuffle' ? null : { v: btn.dataset.v, n: (local.hitSym?.n ?? 0) + 1 };
-    if (g.twist === 'shuffle') local.pad = shuffle(g.pool);
+    local.hitSym = { v: btn.dataset.v, n: (local.hitSym?.n ?? 0) + 1 };
   }
   if (what === 'back') local.seq.pop();
   if (what === 'clear') local.seq = [];

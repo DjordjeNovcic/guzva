@@ -284,7 +284,9 @@ function watch(ctx, round) {
 let flushTimer = null;
 function flushSoon(ctx) {
   if (flushTimer) return;
-  flushTimer = setTimeout(() => { flushTimer = null; ctx.broadcast(); }, 350);
+  const nonce = ctx.state.game?.nonce;
+  // Tajmer je van ctx.after — proveri da je i dalje ista igra pre slanja.
+  flushTimer = setTimeout(() => { flushTimer = null; if (ctx.state.game?.id === 'statue' && ctx.state.game.nonce === nonce) ctx.broadcast(); }, 350);
 }
 
 const standingIds = (ctx, g) => g.ids.filter((id) => !g.out.includes(id) && ctx.player(id)?.connected);

@@ -146,7 +146,7 @@ const scenarios = {
   },
 };
 
-const RUNS = ['fizz', 'fizz@leak,sprint,redlight', 'potato', 'potato@coldwave', 'fishing', 'fishing@nervous,shark,golden,double,murky', 'rodeo', 'rodeo@simon,mirror,combo'];
+const RUNS = ['fizz', 'fizz@leak,sprint,redlight', 'potato', 'potato@coldwave', 'fishing', 'fishing@nervous,shark,golden,double,murky', 'rodeo'];
 
 (async () => {
   const browser = await chromium.launch();

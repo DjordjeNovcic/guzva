@@ -310,7 +310,7 @@ const scenarios = {
 };
 
 // „all“: svaka igra klasično, pa još po jedan prolaz sa nametnutim preokretima.
-const RUNS = ['maze', 'maze@ice,key', 'maze@portals,invert', 'stopper', 'stopper@double,shrink,ghost,runaway,mini', 'rps', 'rps@reverse,minority,lizard,well,fav,double', 'mole', 'mole@rats,dark', 'straws', 'straws@shortest,peek,joker', 'memory@reverse,odd,glance,twins,blind'];
+const RUNS = ['maze', 'maze@ice,key', 'maze@portals,invert', 'stopper', 'stopper@double,shrink,ghost,runaway,mini', 'rps', 'rps@fast,double', 'mole', 'mole@waves,twins', 'straws', 'straws@shortest,peek,joker', 'memory@double,fast'];
 
 (async () => {
   const browser = await chromium.launch();

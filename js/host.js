@@ -390,7 +390,6 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
     if (type === 'netfail') { netFailed = true; return render(); }
     // Id igrača bira telefon, a završava u HTML-u igara — prima se samo bezopasan oblik.
     if (typeof from !== 'string' || !PID_RE.test(from)) return;
-    if (payload === null || typeof payload !== 'object') payload = {};
     let player = ctx.player(from);
     // Preko Firebase-a svaka poruka nosi anonimni nalog pošiljaoca (proveren u pravilima baze).
     // Igrač je vezan za nalog kojim je ušao — poruke „u njegovo ime“ sa drugog naloga se odbacuju.

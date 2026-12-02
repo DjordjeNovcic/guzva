@@ -84,6 +84,7 @@ No accounts, no ads, no tracking.
   - **User Content → Other User Content** (ime/nadimak u sobi, odgovori u igrama, crteži) — *App Functionality*, **Not linked to identity**, **No tracking**.
   - **Audio Data** — samo ako se uključi „Glas“; prolazi kroz server i odmah se briše, ne čuva se — *App Functionality*, **Not linked**, **No tracking**.
 - Sve ostalo: **No**.
+- Napomena: sobe (ime, odgovori, kazne) se brišu automatski — najkasnije oko dan posle igre (vidi privacy.html). U sobi onaj ko vodi igru može da izbaci igrača (✕), a imena i kazne prolaze kroz filter ružnih reči (smernica 1.2, sadržaj korisnika).
 
 ## Napomena za Apple-ovog ispitivača (App Review Information → Notes)
 

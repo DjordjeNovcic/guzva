@@ -1,5 +1,6 @@
 // 🪑 Muzičke stolice — crteži: stolica, igrači koji plešu u krug oko stolica, sedanje, reflektor i propadanje.
 // Krug je CSS: vodoravno i uspravno klaćenje sa pomakom od četvrt kruga daju elipsu (bez JS petlje).
+import { esc } from '../ui.js';
 
 export const chairArt = () => `
   <svg class="c1-art ch-chair" viewBox="0 0 100 130" aria-hidden="true">
@@ -22,7 +23,7 @@ export function ringArt({ chairs = 1, dancers = [], T = 2000, at = 0, stopAt = n
   const list = dancers.map((d) => {
     const o = (d.slot / Math.max(1, d.of)) * 2 * T;
     return `
-      <span class="ch-dy" data-key="d-${d.id}" style="--dy:${-Math.round(at + o + T / 2)}ms;--ny:${count((stopAt ?? 0) + o + T / 2)};--dx:${-Math.round(at + o)}ms;--nx:${count((stopAt ?? 0) + o)};--s:${(d.slot - (d.of - 1) / 2).toFixed(1)}"><span class="ch-dx"><span class="ch-dancer" style="--i:${d.slot}"><b>${d.avatar}</b>${tag(d.name)}</span></span></span>`;
+      <span class="ch-dy" data-key="d-${esc(d.id)}" style="--dy:${-Math.round(at + o + T / 2)}ms;--ny:${count((stopAt ?? 0) + o + T / 2)};--dx:${-Math.round(at + o)}ms;--nx:${count((stopAt ?? 0) + o)};--s:${(d.slot - (d.of - 1) / 2).toFixed(1)}"><span class="ch-dx"><span class="ch-dancer" style="--i:${d.slot}"><b>${d.avatar}</b>${tag(d.name)}</span></span></span>`;
   }).join('');
   return `
     <div class="ch-stage ring" style="--c:${chairs};--T:${Math.round(T)}ms;--rx:${Math.max(1.5, chairs * 0.42 + 1.05).toFixed(2)}em">

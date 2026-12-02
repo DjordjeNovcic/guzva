@@ -1,5 +1,6 @@
 // 🤠 Rodeo — crteži: bik (rita se prema komandi), jahači sa šeširima na leđima, pad u prašinu sa zvezdicama.
-// Poze bika su CSS klase (p-left, p-right, p-shake, p-still, p-flip, p-flat); kombinacija = dve poze naizmenično.
+// Poze bika su CSS klase (p-left, p-right, p-shake, p-still, p-flip).
+import { esc } from '../ui.js';
 
 const hat = () => '<svg class="c1-art rd-hat" viewBox="0 0 60 32" aria-hidden="true"><path class="k" stroke-width="5" fill="#c98a3c" d="M4 24 Q30 34 56 24 Q50 17 44 19 L40 7 Q30 1 20 7 L16 19 Q10 17 4 24 Z"/><path class="kl" stroke-width="4" style="stroke:#ff2d2d" d="M17 18 Q30 23 43 18"/></svg>';
 
@@ -45,7 +46,7 @@ export function bullArt(mood = '') {
     </svg>`;
 }
 
-const rider = (r, i) => `<span class="rd-rider ${r.ok ? 'ok' : ''}" data-key="r-${r.id}" style="--i:${i}">${hat()}<b>${r.avatar}</b></span>`;
+const rider = (r, i) => `<span class="rd-rider ${r.ok ? 'ok' : ''}" data-key="r-${esc(r.id)}" style="--i:${i}">${hat()}<b>${r.avatar}</b></span>`;
 // Ko je pao: sedi u prašini, zvezdice mu se vrte oko glave.
 export const dizzyArt = (avatar) => `<span class="rd-dizzy"><b>${avatar}</b><i class="rd-stars"><u>✦</u><u>✦</u><u>✦</u></i></span>`;
 export const riderArt = (avatar) => rider({ id: 'me', avatar }, 0);
@@ -56,8 +57,8 @@ export const riderArt = (avatar) => rider({ id: 'me', avatar }, 0);
 export function rodeoScene({ poses = [], riders = [], out = [], fell = [], mood = '', trophy = false, mount = false } = {}) {
   const side = (i) => (i % 2 ? 1 : -1);
   const far = (i) => 0.86 + Math.floor(i / 2) * 0.3;
-  const ground = out.map((p, i) => `<span class="rd-out" data-key="o-${p.id}" style="--x:${(side(i) * far(i)).toFixed(2)}">${dizzyArt(p.avatar)}</span>`).join('');
-  const flying = fell.map((p, j) => { const i = out.length + j; return `<span class="rd-fall" data-key="f-${p.id}" style="--x:${(side(i) * far(i)).toFixed(2)};--j:${j}"><span>${dizzyArt(p.avatar)}</span><em></em></span>`; }).join('');
+  const ground = out.map((p, i) => `<span class="rd-out" data-key="o-${esc(p.id)}" style="--x:${(side(i) * far(i)).toFixed(2)}">${dizzyArt(p.avatar)}</span>`).join('');
+  const flying = fell.map((p, j) => { const i = out.length + j; return `<span class="rd-fall" data-key="f-${esc(p.id)}" style="--x:${(side(i) * far(i)).toFixed(2)};--j:${j}"><span>${dizzyArt(p.avatar)}</span><em></em></span>`; }).join('');
   const [a, b] = poses;
   return `
     <div class="rd-scene ${poses.length ? 'posed' : ''} ${mount ? 'mount' : ''} ${riders.length > 6 ? 'crowd' : ''}">

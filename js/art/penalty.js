@@ -1,4 +1,4 @@
-// ⚽ Penali — crteži: lopta, golman (sa rukavicama i licem), velika rukavica, publika, zastavica za vetar.
+// ⚽ Penali — crteži: lopta, golman (sa rukavicama i licem), velika rukavica, publika.
 import { bits, burstWord } from './c1fx.js';
 
 export const ballArt = () => `
@@ -39,13 +39,6 @@ export const gloveArt = () => `
 
 // Publika iza gola: talas (svaka glava skoči u svoje vreme).
 export const crowdArt = (n = 16) => `<div class="pk-crowd" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="--k:${i}" class="c${i % 4}"></i>`).join('')}</div>`;
-
-// Zastavica na uglu gola: vijori se niz vetar (dir: 1 = udesno, −1 = ulevo).
-export const flagArt = (dir = 1) => `
-  <svg class="c1-art pk-flag ${dir < 0 ? 'left' : ''}" viewBox="0 0 80 90" aria-hidden="true">
-    <path class="kl" d="M10 88 L10 8"/>
-    <g class="pk-cloth"><path class="k" fill="#ffe600" d="M10 10 Q30 2 44 12 Q58 22 74 14 L70 40 Q56 48 42 38 Q28 28 10 38 Z"/></g>
-  </svg>`;
 
 // Efekat kad lopta stigne: gol = iskre iz mreže, odbrana = zvezda „PAF!“.
 export const hitFx = (goal, word = 'PAF!') => (goal ? bits(10, 'pk-sparks', [0, 360], [40, 110]) : `${bits(7, 'pk-sparks save', [0, 360], [30, 80])}${burstWord(word, 'pk-word')}`);

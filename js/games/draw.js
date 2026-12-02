@@ -121,6 +121,8 @@ function isClose(guess, word) {
 }
 
 let flush = null;
+const MAX_STROKES = 400;
+const MAX_POINTS = 8000;
 
 export function start(ctx) {
   const ids = ctx.activePlayers().map((p) => p.id);
@@ -152,7 +154,7 @@ function nextRound(ctx) {
   let ms = Math.max(30, Math.round((g.drawMs / 1000) * randStep(0.85, 1.15, 0.05) / 5) * 5 + (tier === 'hard' ? 5 : 0)) * 1000;
   if (twist === 'fast') ms = randStep(25, 30, 5) * 1000;
   Object.assign(g, {
-    step: 'draw', drawer, strokes: [], guessed: [], feed: [], hint: null, word: null, gained: null,
+    step: 'draw', drawer, strokes: [], _pts: 0, _open: false, guessed: [], feed: [], hint: null, word: null, gained: null,
     tier, twist, limit: twist === 'limit' ? randStep(4, 8, 1) : 0, strokeCount: 0, ms,
   });
   g.ids = ctx.activePlayers().map((p) => p.id);
@@ -189,12 +191,13 @@ function sendWord(ctx) {
 
 // Crtež se šalje najviše 4 puta u sekundi (svaki paket nosi celo stanje).
 function flushSoon(ctx) {
-  flush ??= setTimeout(() => { flush = null; if (ctx.state.game?.id === 'draw') ctx.broadcast(); }, 250);
+  const nonce = ctx.state.game?.nonce;
+  flush ??= setTimeout(() => { flush = null; if (ctx.state.game?.id === 'draw' && ctx.state.game.nonce === nonce) ctx.broadcast(); }, 250);
 }
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || g.step !== 'draw' || payload.nonce !== g.nonce || payload.round !== g.round) return;
+  if (!g || g.step !== 'draw' || payload?.nonce !== g.nonce || payload.round !== g.round) return;
 
   // Telefon crtača se osvežio i nema reč — pošalji ponovo.
   if (type === 'need-word' && from === g.drawer) return sendWord(ctx);
@@ -202,10 +205,13 @@ export function onMessage(ctx, from, type, payload) {
   if (type === 'ink' && from === g.drawer && Array.isArray(payload.ops)) {
     const cap = strokeCap(g);
     for (const op of payload.ops.slice(0, 80)) {
-      if (op.t === 'start' && g.strokes.length < 400) {
+      if (!op || typeof op !== 'object') continue;
+      if (op.t === 'start') {
         // Potez preko ograničenja se odbacuje (zajedno sa svojim tačkama).
-        g._open = !cap || g.strokeCount < cap;
+        // Granice: najviše 400 poteza i 8000 tačaka ukupno (stanje mora da ostane malo).
+        g._open = (!cap || g.strokeCount < cap) && g.strokes.length < MAX_STROKES && (g._pts ?? 0) < MAX_POINTS;
         if (!g._open) continue;
+        g._pts = (g._pts ?? 0) + 1;
         g.strokeCount += 1;
         // Preokreti: bez boja = samo crna (gumica ostaje), debela olovka = uvek debelo.
         const c = g.twist === 'mono' && op.c !== '#ffffff' ? COLORS[0] : COLORS.includes(op.c) ? op.c : COLORS[0];
@@ -213,9 +219,14 @@ export function onMessage(ctx, from, type, payload) {
         g.strokes.push({ c, w, p: [clampPt(op.p)] });
       } else if (op.t === 'pts' && g.strokes.length && g._open !== false) {
         const s = g.strokes[g.strokes.length - 1];
-        for (const pt of (op.p ?? []).slice(0, 200)) if (s.p.length < 600) s.p.push(clampPt(pt));
+        for (const pt of (Array.isArray(op.p) ? op.p : []).slice(0, 200)) {
+          if (g._pts >= MAX_POINTS) { g._open = false; break; }
+          if (s.p.length < 600) { s.p.push(clampPt(pt)); g._pts += 1; }
+        }
       } else if (op.t === 'clear') {
         g.strokes = [];
+        g._pts = 0;
+        g._open = false;
         // Jedan potez: brisanje = kreni ispočetka. Ograničen broj poteza: potrošeni ostaju potrošeni.
         if (g.twist === 'oneline') g.strokeCount = 0;
       }
@@ -379,7 +390,7 @@ export function renderPlayer(pc) {
         <p class="muted">${L('Nacrtaj (ne piši slova!):', 'Draw (no letters!):')} ${tier ? `<b class="draw-tier tier-${local.word.tier}">${tier.stars}</b>` : ''}</p>
         <h2 class="secret-word">${esc(word.toUpperCase())}</h2>
         <div class="canvas-wrap">
-          <canvas id="draw-canvas" data-key="${key}" width="1000" height="1000"></canvas>${tapes()}
+          <canvas id="draw-canvas" data-key="${esc(key)}" width="1000" height="1000"></canvas>${tapes()}
           ${g.twist === 'blind' ? `<div class="blind-note">🙈 ${L('Crtaš naslepo — gledaj TV posle!', 'Drawing blind — check the TV later!')}</div>` : ''}
         </div>
         <div class="palette">
@@ -388,6 +399,18 @@ export function renderPlayer(pc) {
           ${strokeCap(g) ? `<span class="strokes-left" id="strokes-left">${strokesLeft(g, local)}</span>` : ''}
         </div>
         ${timerPhone(g, local)}
+      </section>`;
+  }
+
+  // Ušao/la usred runde: pogađa od sledeće (pokušaji ne bi ni stigli).
+  if (g.step === 'draw' && !g.ids?.includes(id)) {
+    return `
+      <section class="tap-zone talk-phone guess-phone">
+        ${twistBadge(twist)}
+        <h2>👀 ${L('Gledaš ovu rundu', 'You’re watching this round')}</h2>
+        <p class="muted">${L('Crta', 'Drawing')}: ${P(players, g.drawer)?.avatar ?? ''} ${esc(P(players, g.drawer)?.name ?? '')}</p>
+        ${g.strokes ? `<div class="draw-paper">${drawingSvg(g.strokes, `phone ${viewCls(g)}`)}${tapes()}</div>` : ''}
+        ${reactBar(L('Navijaj:', 'Cheer:'))}
       </section>`;
   }
 

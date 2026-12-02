@@ -1,5 +1,6 @@
 // 🎣 Pecanje — crteži: jezerce sa talasima, plovak, senka ribe, pljusak, udica.
 // Jezerce je HTML sa slojevima (talasi klize CSS-om), a sitni crteži su SVG. Isto crta TV i telefon.
+import { esc } from '../ui.js';
 import { bits } from './c1fx.js';
 
 // Talasasta ivica vode (traka šira od jezerceta — klizi ulevo za tačno jednu talasnu dužinu).
@@ -52,7 +53,7 @@ const reeds = () => `
 export function pondArt({ state = 'wait', murky = false, phone = false, nib = null, lost = [], fish = '' } = {}) {
   const nibStyle = nib?.seq && state === 'wait' ? `style="animation-name:fp-nib${nib.kind};animation-delay:${nib.ago ?? 0}ms"` : '';
   const shadow = nib?.seq && state === 'wait' ? `<span class="fp-shadow ${nib.seq % 2 ? 'rev' : ''}" data-seq="s${nib.seq}" style="animation-delay:${nib.ago ?? 0}ms">${fishShadow()}</span>` : '';
-  const hooks = lost.map((l) => `<span class="fp-lost ${l.fresh ? 'fresh' : ''}" data-key="lost-${l.key}" style="left:${l.x}%">${hookArt()}<b>${l.avatar}</b></span>`).join('');
+  const hooks = lost.map((l) => `<span class="fp-lost ${l.fresh ? 'fresh' : ''}" data-key="lost-${esc(l.key)}" style="left:${l.x}%">${hookArt()}<b>${l.avatar}</b></span>`).join('');
   const wet = state === 'bite' || state === 'reel' || state === 'catch';
   return `
     <div class="fish-pond ${phone ? 'phone' : ''} ${murky ? 'murky' : ''} st-${state}">

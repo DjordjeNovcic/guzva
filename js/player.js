@@ -1,13 +1,14 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
-import { connect, netFlags } from './net.js';
-import { gamesWord, L, ordinal, setLang } from './i18n.js';
-import { AVATARS, confetti, esc, joinUrl, morph, store, uid } from './ui.js';
+import { NET_MODE, PROTO, connect, netFlags } from './net.js';
+import { gamesWord, getLang, L, ordinal, setLang } from './i18n.js';
+import { AVATARS, PID_RE, confetti, esc, joinUrl, morph, store, uid } from './ui.js';
+import { isNative } from './native.js';
 import { musicMuted, musicVolume, needsTap, onSoundState, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound, wake as wakeSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { burstOf, count321 } from './games/common.js';
 import { renderWheelPlayer } from './wheel.js';
 import { listenMotion, motion } from './games/motion.js';
-import { shareCard } from './share.js';
+import { prepareCard, shareCard } from './share.js';
 import { createVoice } from './voice.js';
 
 // creator = ovaj telefon je napravio online sobu (i vodi igru u pozadini).
@@ -15,14 +16,17 @@ export function startPlayer(app, code, { creator = false } = {}) {
   // Id po kartici (sessionStorage), da više kartica = više igrača.
   // Ako je kartica zatvorena pa link ponovo otvoren, vrati se pod istim imenom u istu sobu
   // (id za tu sobu je zapamćen, a nijedna druga otvorena kartica ga trenutno ne koristi).
+  // Uz id ide i tajni ključ (tok): samo sa njim nova kartica sme da preuzme igrača koji je ostao bez veze.
   let id = store.get('ludnica:id', 'session');
+  let tok = store.get('ludnica:tok', 'session');
   let reclaimed = false;
-  if (!id) {
-    const prev = store.get(`ludnica:pid:${code}`);
+  if (!id || !PID_RE.test(id) || !tok) {
+    const [prev, prevTok] = (store.get(`ludnica:pid:${code}`) ?? '').split(' ');
     const alive = Number(store.get(`ludnica:alive:${prev}`) ?? 0);
-    if (prev && Date.now() - alive > 6000) { id = prev; reclaimed = true; }
-    else id = uid();
+    if (prev && PID_RE.test(prev) && prevTok && Date.now() - alive > 6000) { id = prev; tok = prevTok; reclaimed = true; }
+    else { id = uid(); tok = uid(16); }
     store.set('ludnica:id', id, 'session');
+    store.set('ludnica:tok', tok, 'session');
   }
   listenMotion(); // da glavni ekran zna ko ima senzor pokreta (Android odmah; iPhone posle dozvole)
   const heartbeat = () => store.set(`ludnica:alive:${id}`, String(Date.now()));
@@ -40,6 +44,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
   let error = '';
   let hostGone = false;
   let hostAway = false; // domaćin je trenutno bez veze — čekamo da se vrati
+  let netFail = false; // nema veze sa serverom igre
+  let outdated = 0; // ≠ 0: ovaj telefon i soba imaju različite verzije igre (1 = telefon je stariji, -1 = soba)
+  let kicked = false; // izbačen/a iz sobe — ne vraćaj se sam/a
   let retry = null;
   const local = {}; // stanje koje živi samo na telefonu (npr. trenutak signala)
   const KEEP_LOCAL = ['gamesOpen', 'penaltiesOpen', 'readyKey', 'readyAt'];
@@ -57,10 +64,42 @@ export function startPlayer(app, code, { creator = false } = {}) {
     render,
   };
 
-  net.on(({ type, payload, from }) => {
-    if (type === 'aud') { if (from && from !== 'host') voice?.onRelay(from, payload); return; }
+  let board = null; // poslednja tabla (stiže posebno, samo kad se promeni)
+  let lastSfx = null;
+  net.on(({ type, payload, from, uid: sender }) => {
+    if (type === 'netfail') { netFail = true; render(); return; }
+    if (type === 'aud') {
+      // Glas preko servera: pošiljalac mora da bude baš taj igrač (njegov nalog = `ru` iz stanja sobe).
+      if (!from || from === 'host') return;
+      if (net.kind === 'firebase' && state?.players?.find((p) => p.id === from)?.ru !== sender) return;
+      voice?.onRelay(from, payload);
+      return;
+    }
     if (from !== 'host') return;
+    if (type === 'board') {
+      board = String(payload?.html ?? '');
+      if (state?.online && joined) updateBoard(board);
+      return;
+    }
+    if (type === 'sfx') {
+      const list = Array.isArray(payload?.list) ? payload.list : [];
+      const newest = list.length ? list[list.length - 1].seq : 0;
+      // Stari zvuci od pre ulaska (ili pre osvežavanja) se preskaču.
+      if (lastSfx != null && joined && state?.online) for (const x of list) if (x.seq > lastSfx) play(x.kind, x.opts);
+      lastSfx = lastSfx == null ? newest : Math.max(lastSfx, newest);
+      return;
+    }
+    if (type === 'kicked') {
+      kicked = true; joined = false; joining = false; clearInterval(retry);
+      voice?.disable();
+      error = L('Izbačen/a si iz ove sobe.', 'You were removed from this room.');
+      render();
+      return;
+    }
+    if (type === 'version') { outdated = (payload?.v ?? 0) > PROTO ? 1 : -1; joining = false; clearInterval(retry); render(); return; }
     if (type === 'state') {
+      if ((payload?.v ?? 1) !== PROTO) { outdated = (payload?.v ?? 1) > PROTO ? 1 : -1; render(); return; }
+      outdated = 0;
       state = payload;
       // Telefon priča jezikom sobe (pitanja, pravila i tabla su na tom jeziku).
       if (state.lang) setLang(state.lang, false);
@@ -69,13 +108,19 @@ export function startPlayer(app, code, { creator = false } = {}) {
       // ne sme da sakrije „Čekamo domaćina…“. Lokalno (probe) toga nema, pa stanje znači da je domaćin tu.
       if (net.kind !== 'firebase') hostAway = false;
       const me = state.players.find((p) => p.id === id);
-      if (me && !joined) {
+      if (me && !joined && !kicked) {
         joined = true;
         joining = false;
         error = '';
         clearInterval(retry);
         store.set(`ludnica:joined:${code}`, '1', 'session');
-        store.set(`ludnica:pid:${code}`, id);
+        store.set(`ludnica:pid:${code}`, `${id} ${tok} ${Date.now()}`);
+      }
+      // Bili smo u sobi, a više nismo na spisku (npr. zaključan telefon pa „Nova žurka“ izbaci one bez veze):
+      // vrati se sam/a pod istim imenom.
+      if (joined && !me) {
+        joined = false;
+        if (profile.name && !joining) { join(); return; }
       }
       // Glavni ekran je mogao da promeni lika (isti lik ne sme dvaput u sobi).
       if (me && me.avatar !== profile.avatar) { profile.avatar = me.avatar; store.set('ludnica:avatar', me.avatar); }
@@ -91,12 +136,12 @@ export function startPlayer(app, code, { creator = false } = {}) {
         voice ??= createVoice({
           myId: id,
           send: (msg) => net.send('rtc', msg),
-          sendPeer: (to, data) => net.sendPeer?.(to, 'aud', data),
+          sendPeer: (to, data) => net.sendPeer?.(to, 'aud', data, state?.players?.find((p) => p.id === to)?.ru),
           onChange: () => { if (talkTime()) render(); },
         });
         voice.sync(state.voice, talkTime());
-        updateBoard(state.board);
-        playSfx();
+        if (board != null) updateBoard(board);
+        else ensureBoard();
         if (state.phase === 'lobby') startMusic();
         else stopMusic();
       }
@@ -109,7 +154,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (type === 'back') { hostAway = false; render(); return; }
     if (type === 'rtc') { voice?.onSignal(payload); return; }
     // Privatne poruke samo za ovaj telefon (npr. tajna uloga u Saboteru).
-    if (!['state', 'full', 'closed', 'started', 'away', 'back'].includes(type) && state?.gameId) GAMES[state.gameId]?.onPrivate?.(pc, type, payload);
+    if (!['state', 'full', 'closed', 'started', 'away', 'back'].includes(type) && joined && state?.gameId) GAMES[state.gameId]?.onPrivate?.(pc, type, payload);
   });
 
   function join() {
@@ -118,14 +163,24 @@ export function startPlayer(app, code, { creator = false } = {}) {
     store.set('ludnica:name', profile.name);
     store.set('ludnica:avatar', profile.avatar);
     joining = true;
+    kicked = false;
     error = '';
     render();
     const startedAt = Date.now();
+    const notFound = () => L(`Soba ${code} nije pronađena. Da li je soba još otvorena?`, `Room ${code} not found. Is the room still open?`);
     const attempt = () => {
       if (joined) return clearInterval(retry);
-      net.send('join', profile);
+      // Posle 30 s odustajemo (soba ne postoji ili nema veze) — dugme „Uđi u igru“ pokušava ponovo.
+      if (Date.now() - startedAt > 30000) {
+        clearInterval(retry);
+        joining = false;
+        error ||= notFound();
+        render();
+        return;
+      }
+      net.send('join', { ...profile, v: PROTO, tok });
       if (Date.now() - startedAt > 3000 && !error) {
-        error = L(`Soba ${code} nije pronađena. Da li je soba još otvorena?`, `Room ${code} not found. Is the room still open?`);
+        error = notFound();
         render();
       }
     };
@@ -200,8 +255,12 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'penalties') { local.penaltiesOpen = !local.penaltiesOpen; render(); }
     if (action === 'share') share();
     if (action === 'resume') net.send('resume');
-    if (action === 'board') { boardAlways = !boardAlways; store.set('ludnica:board', boardAlways ? 'open' : 'auto'); render(); requestAnimationFrame(() => updateBoard(state.board)); }
+    if (action === 'board') { boardAlways = !boardAlways; store.set('ludnica:board', boardAlways ? 'open' : 'auto'); render(); requestAnimationFrame(() => { if (board != null) updateBoard(board); }); }
     if (action === 'share-card') shareCard(state, id).catch(() => {});
+    if (action === 'kick-ask') { local.kickAsk = target.dataset.id; render(); }
+    if (action === 'kick-no') { local.kickAsk = null; render(); }
+    if (action === 'kick') { net.send('kick', { id: local.kickAsk }); local.kickAsk = null; }
+    if (action === 'retry') location.reload();
     if (action === 'react') { net.send('react', { e: target.dataset.e }); target.classList.remove('sent'); void target.offsetWidth; target.classList.add('sent'); }
   });
 
@@ -234,6 +293,25 @@ export function startPlayer(app, code, { creator = false } = {}) {
   // --- prikaz ---------------------------------------------------------------
   function render() {
     document.body.className = 'player';
+    if (outdated) {
+      const app = isNative();
+      return show(`
+      <section class="center-card">
+        <div class="huge">🆕</div>
+        <h2>${L('Nova verzija igre', 'New version of the game')}</h2>
+        <p>${outdated > 0
+          ? (app ? L('Ažuriraj aplikaciju (App Store), pa uđi ponovo.', 'Update the app (App Store), then join again.') : L('Osveži stranicu da dobiješ najnoviju verziju.', 'Refresh the page to get the latest version.'))
+          : L('Onaj ko vodi igru ima stariju verziju — neka osveži svoju stranicu, pa uđi ponovo.', 'Whoever runs the game has an older version — ask them to refresh their page, then join again.')}</p>
+        ${outdated > 0 && app ? '' : `<button class="btn primary big" data-action="retry">${L('Osveži', 'Refresh')} 🔄</button>`}
+      </section>`);
+    }
+    if (netFail) return show(`
+      <section class="center-card">
+        <div class="huge">📡</div>
+        <h2>${L('Nema veze', 'No connection')}</h2>
+        <p>${L('Ne možemo da dođemo do servera igre. Proveri internet pa pokušaj ponovo.', "We can't reach the game server. Check your internet and try again.")}</p>
+        <button class="btn primary big" data-action="retry">${L('Pokušaj ponovo', 'Try again')}</button>
+      </section>`);
     if (hostGone) return show(`
       <section class="center-card">
         <div class="huge">📺💤</div>
@@ -257,6 +335,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (!joined) return show(renderJoin());
 
     const me = state.players.find((p) => p.id === id);
+    if (!me) return show(renderJoin()); // nismo (više) na spisku — upravo se vraćamo
     if (state.phase === 'lobby') return show(renderLobby(me));
     if (state.phase === 'resume') return show(renderResume());
     // Boja „eksplozije“ iza ikonice igre — samo dok se čitaju pravila.
@@ -282,6 +361,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
   // Nov element nastavlja animaciju tamo gde je stari stao; kad istekne — miruje.
   const fx = { key: null, at: 0, sub: null, subAt: 0 };
   function screenKey() {
+    if (outdated) return 'outdated';
+    if (netFail) return 'netfail';
     if (hostGone) return 'gone';
     if (hostAway) return 'away';
     if (!joined) return 'join';
@@ -346,7 +427,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         <input id="name" name="name" maxlength="14" value="${esc(profile.name)}" placeholder="${L('Ime', 'Name')}" ${joining ? 'disabled' : ''}>
         <p class="label">${L('Izaberi lika', 'Pick a character')}</p>
         <div class="avatar-grid">
-          ${AVATARS.map((a) => { const busy = taken.has(a); return `<button type="button" class="avatar-pick ${a === profile.avatar ? 'selected' : ''} ${busy ? 'taken' : ''}" data-action="avatar" data-value="${a}" ${busy ? 'disabled aria-label="zauzet"' : ''}>${a}</button>`; }).join('')}
+          ${AVATARS.map((a) => { const busy = taken.has(a); return `<button type="button" class="avatar-pick ${a === profile.avatar ? 'selected' : ''} ${busy ? 'taken' : ''}" data-action="avatar" data-value="${a}" ${busy ? `disabled aria-label="${L('zauzet', 'taken')}"` : ''}>${a}</button>`; }).join('')}
         </div>
         ${error ? `<p class="error">${esc(error)}</p>` : ''}
         <button class="btn primary big" type="submit" ${joining ? 'disabled' : ''}>${joining ? L('Ulazim…', 'Joining…') : L('Uđi u igru', 'Join the game')}</button>
@@ -374,6 +455,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         : `<p class="lobby-wait">${selected.length ? L(`Čekamo još bar jednog igrača${state.online ? ' — pozovi društvo ☝️' : ''}`, `Waiting for at least one more player${state.online ? ' — invite your friends ☝️' : ''}`) : L('Štikliraj bar jednu igru 👇', 'Tick at least one game 👇')}</p>`)
       : `<p class="lobby-wait">${L(`👑 ${esc(vip?.name ?? 'Prvi igrač')} bira igre i pokreće žurku`, `👑 ${esc(vip?.name ?? 'The first player')} picks the games and starts the party`)}</p>`;
 
+    const kickName = state.players.find((p) => p.id === local.kickAsk)?.name ?? '';
     const gamesOpen = isVip && local.gamesOpen;
     const games = `
       <div class="lobby-box">
@@ -407,6 +489,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${local.penaltiesOpen ? `
           <form id="penalty-form" class="penalty-form" autocomplete="off">
             <div class="row">
+              <label for="penalty" class="sr-only">${L('Nova kazna za točak', 'New forfeit for the wheel')}</label>
               <input id="penalty" name="penalty" maxlength="80" placeholder="${L('npr. Otpevaj himnu 🎤', 'e.g. Sing the national anthem 🎤')}" value="${esc(penaltyDraft)}">
               <button class="btn" type="submit">➕</button>
             </div>
@@ -423,8 +506,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${state.online ? renderInvite() : `<p class="lobby-tv">📺 ${L('Gledaj u glavni ekran', 'Watch the main screen')}</p>`}
         <div class="who-row">
           <span class="muted">${L('U sobi', 'In the room')} (${inRoom.length}):</span>
-          ${inRoom.map((p) => `<span class="who-chip ${p.id === id ? 'me' : ''} ${voice?.talking(p.id) ? 'talking' : ''}" style="--since:${sinceSeen(p.id)}ms">${p.avatar} ${esc(p.name)}${(state.voice ?? []).includes(p.id) ? ' 🎙️' : ''}</span>`).join('')}
+          ${inRoom.map((p) => `<span class="who-chip ${p.id === id ? 'me' : ''} ${voice?.talking(p.id) ? 'talking' : ''}" style="--since:${sinceSeen(p.id)}ms">${p.avatar} ${esc(p.name)}${(state.voice ?? []).includes(p.id) ? ' 🎙️' : ''}${isVip && p.id !== id ? `<button class="kick-btn" data-action="kick-ask" data-id="${esc(p.id)}" aria-label="${esc(L(`Izbaci: ${p.name}`, `Remove: ${p.name}`))}">✕</button>` : ''}</span>`).join('')}
         </div>
+        ${isVip && kickName ? `<div class="kick-confirm">${L(`Izbaciti <b>${esc(kickName)}</b> iz sobe?`, `Remove <b>${esc(kickName)}</b> from the room?`)} <button class="btn primary" data-action="kick">${L('Izbaci', 'Remove')}</button> <button class="btn" data-action="kick-no">${L('Ne', 'No')}</button></div>` : ''}
         ${state.online ? voiceBar() : ''}
         ${start}
         ${games}
@@ -467,6 +551,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
     // Kraj cele žurke.
     if (party.done) {
+      // Slika za „Podeli rezultat“ se crta odmah, da deljenje krene čim se dodirne dugme.
+      setTimeout(() => prepareCard(state, id), 0);
       return `
         <section class="center-card final-phone party-end ${totalPlace === 1 ? 'winner' : ''}">
           ${totalPlace === 1 ? confetti(26) : ''}
@@ -496,16 +582,6 @@ export function startPlayer(app, code, { creator = false } = {}) {
         ${isVip ? `<button class="btn primary big" data-action="next">${L('Dalje', 'Next')} ▶</button>` : `<p class="muted">${L('Kreće za par sekundi…', 'Starting in a few seconds…')}</p>`}
         ${state.online ? voiceBar() : ''}
       </section>`;
-  }
-
-  // --- online: zvuk sa glavnog ekrana pušta svaki telefon ------------------
-  let lastSfx = null;
-  function playSfx() {
-    const list = state.sfx ?? [];
-    const newest = list.length ? list[list.length - 1].seq : 0;
-    if (lastSfx == null) { lastSfx = newest; return; } // stari zvuci od pre ulaska — preskoči
-    for (const s of list) if (s.seq > lastSfx) play(s.kind, s.opts);
-    lastSfx = Math.max(lastSfx, newest);
   }
 
   // --- 🎙️ glas ---------------------------------------------------------------
@@ -617,7 +693,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
       }
       await navigator.clipboard.writeText(link);
       toast = L('Link kopiran ✅ — pošalji ga u grupu', 'Link copied ✅ — send it to the group');
-    } catch {
+    } catch (err) {
+      if (err?.name === 'AbortError') return; // zatvoren meni za deljenje — ništa
       toast = link;
     }
     render();
@@ -639,9 +716,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
     boardFrame.className = 'board';
     boardFrame.title = L('Tabla igre', 'Game board');
     boardFrame.setAttribute('aria-hidden', 'true');
+    // Tabla je samo HTML i CSS — bez skripti (allow-same-origin: da je telefon može da menja i da učita CSS).
+    boardFrame.setAttribute('sandbox', 'allow-same-origin');
     boardFrame.tabIndex = -1;
     const links = ['style', 'art', 'games-a', 'games-b1', 'games-b2', 'games-c'].map((f) => `<link rel="stylesheet" href="${new URL(`css/${f}.css`, location.href).href}">`).join('');
-    boardFrame.srcdoc = `<!doctype html><html lang="sr" class="${window.CSS?.registerProperty ? 'has-prop' : ''}"><head><meta charset="utf-8">${links}</head><body class="host board-body"><main id="app"></main></body></html>`;
+    boardFrame.srcdoc = `<!doctype html><html lang="${getLang()}" class="${window.CSS?.registerProperty ? 'has-prop' : ''}"><head><meta charset="utf-8">${links}</head><body class="host board-body"><main id="app"></main></body></html>`;
     boardFrame.addEventListener('load', () => {
       boardReady = true;
       if (boardPending != null) updateBoard(boardPending);
@@ -661,6 +740,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
   }
 
   let lastBoard = null;
+  let fitKey = null;
   let fitLater = null; // još jednom posle animacija ulaska
   function updateBoard(html) {
     ensureBoard();
@@ -668,7 +748,19 @@ export function startPlayer(app, code, { creator = false } = {}) {
     boardPending = null;
     const doc = boardFrame.contentDocument;
     const root = doc?.getElementById('app');
-    if (root && html != null && html !== lastBoard) { lastBoard = html; morph(root, html); fitBoard(root); clearTimeout(fitLater); fitLater = setTimeout(() => fitBoard(root), 500); }
+    if (doc && doc.documentElement.lang !== getLang()) doc.documentElement.lang = getLang();
+    if (root && html != null && html !== lastBoard) {
+      lastBoard = html;
+      morph(root, html);
+      // Merenje je skupo (svaki element) — samo kad se promeni ekran table (scena), ne pri svakom stanju.
+      const key = root.querySelector('.stage')?.dataset.key ?? '';
+      if (key !== fitKey) {
+        fitKey = key;
+        fitBoard(root);
+        clearTimeout(fitLater);
+        fitLater = setTimeout(() => fitBoard(root), 500);
+      }
+    }
   }
 
   // Tabla je krupna da bi se čitala na telefonu; ako neki ekran igre ne stane po visini,
@@ -719,11 +811,15 @@ export function startPlayer(app, code, { creator = false } = {}) {
   const soundHint = document.createElement('div');
   soundHint.className = 'sound-wake';
   soundHint.hidden = true;
-  soundHint.textContent = L('🔇 Zvuk je pauziran — tapni bilo gde', '🔇 Sound paused — tap anywhere');
   document.body.append(soundHint);
-  onSoundState(() => { soundHint.hidden = !needsTap(); });
+  onSoundState(() => {
+    // Tekst se piše tek kad se pokaže — do tada je stigao i jezik sobe.
+    soundHint.textContent = L('🔇 Zvuk je pauziran — tapni bilo gde', '🔇 Sound paused — tap anywhere');
+    soundHint.hidden = !needsTap();
+  });
 
-  window.__ludnicaVoice = () => (voice ? { ...voice.debug(), musicVolume: musicVolume() } : null);
+  // Za automatske probe (samo uz ?emu / ?local).
+  if (NET_MODE !== 'firebase') window.__ludnicaVoice = () => (voice ? { ...voice.debug(), musicVolume: musicVolume() } : null);
 
   // Ako se kartica osvežila usred igre, vrati se automatski.
   if ((store.get(`ludnica:joined:${code}`, 'session') || reclaimed) && profile.name) join();

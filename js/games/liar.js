@@ -451,7 +451,7 @@ const live = (ctx, ids) => ids.filter((id) => ctx.player(id)?.connected);
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  if (!g || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
 
   if (type === 'lie' && g.step === 'write') {
     const text = String(payload.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -482,7 +482,7 @@ export function onMessage(ctx, from, type, payload) {
     return;
   }
 
-  if (type === 'vote' && g.step === 'vote' && !(from in g._votes)) {
+  if (type === 'vote' && g.step === 'vote' && !(Object.hasOwn(g._votes, from))) {
     const option = g.options.find((o) => o.key === payload.key);
     if (!option) return;
     if ((g._authors[option.key] ?? []).includes(from)) {
@@ -498,7 +498,7 @@ export function onMessage(ctx, from, type, payload) {
   }
 
   // 😂 Najsmešnija laž (posle glasanja za istinu): bilo koji odgovor osim svog, ili „preskoči“.
-  if (type === 'funny' && g.step === 'vote' && g.tw === 'funny' && (from in g._votes) && !(from in g._funny)) {
+  if (type === 'funny' && g.step === 'vote' && g.tw === 'funny' && (Object.hasOwn(g._votes, from)) && !(Object.hasOwn(g._funny, from))) {
     const option = payload.key ? g.options.find((o) => o.key === payload.key) : null;
     if (payload.key && !option) return;
     if (option && (g._authors[option.key] ?? []).includes(from)) {
@@ -513,7 +513,7 @@ export function onMessage(ctx, from, type, payload) {
   }
 }
 
-const allVoted = (ctx, g) => live(ctx, g.ids).every((id) => id in g._votes && (g.tw !== 'funny' || id in g._funny));
+const allVoted = (ctx, g) => live(ctx, g.ids).every((id) => Object.hasOwn(g._votes, id) && (g.tw !== 'funny' || Object.hasOwn(g._funny, id)));
 
 const mineOf = (g, id) => Object.keys(g._authors).filter((k) => g._authors[k].includes(id));
 const randKey = (taken) => {

@@ -165,6 +165,35 @@ export function canMove(maze, [x, y], dir) {
   return !(maze.cells[y * maze.w + x] & bit);
 }
 
+// Najmanje koraka do svih ćelija, sa portalima (ulazak u 🟣 odmah izbaci na drugom) — donja granica
+// za proveru da niko ne „stigne“ brže nego što kuglica može da se kotrlja.
+function stepsFrom(maze, from) {
+  const { w, h, cells } = maze;
+  const idx = (c) => c[1] * w + c[0];
+  const warp = new Map();
+  if (maze.portals) { const [a, b] = maze.portals.map(idx); warp.set(a, b); warp.set(b, a); }
+  const dist = Array(w * h).fill(-1);
+  const start = idx(from);
+  dist[start] = 0;
+  const queue = [start];
+  while (queue.length) {
+    const i = queue.shift();
+    const x = i % w; const y = Math.floor(i / w);
+    for (const [bit, dx, dy] of DIRS) {
+      if (cells[i] & bit) continue;
+      const step = (y + dy) * w + (x + dx);
+      const j = warp.get(step) ?? step;
+      if (dist[j] < 0) { dist[j] = dist[i] + 1; queue.push(j); }
+    }
+  }
+  return dist;
+}
+function minSteps(maze) {
+  const at = (c) => c[1] * maze.w + c[0];
+  if (maze.key) return stepsFrom(maze, maze.start)[at(maze.key)] + stepsFrom(maze, maze.key)[at(maze.exit)];
+  return stepsFrom(maze, maze.start)[at(maze.exit)];
+}
+
 // Dužina najkraćeg puta (za vreme runde).
 function pathLength(maze) {
   const dS = distances(maze, maze.start);
@@ -194,7 +223,9 @@ function nextRound(ctx) {
   const maze = makeMaze(twist);
   const len = pathLength(maze) * (twist === 'ice' ? 0.6 : 1);
   g.ms = Math.round(Math.max(45000, Math.min(90000, 32000 + len * 900)) / 1000) * 1000;
-  Object.assign(g, { twist, maze, pos: {}, keys: {}, finish: [], times: {}, result: null });
+  Object.assign(g, { twist, maze, pos: {}, keys: {}, finish: [], times: {}, result: null, _done: {} });
+  // Najkraće moguće vreme do izlaza (prvi korak odmah, pa jedno polje na STEP_MS; malo popuštanja).
+  g._minMs = Math.max(0, minSteps(maze) - 1) * STEP_MS * 0.8;
   if (twist === 'classic') return go(ctx);
   // Preokret: kratka najava (lavirint se već vidi), pa kreće.
   g.step = 'ready';
@@ -218,28 +249,40 @@ function go(ctx) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || g.step !== 'run' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  if (!g || g.step !== 'run' || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
   if (type === 'pos') {
     const x = Math.max(0, Math.min(g.maze.w - 1, Math.floor(Number(payload.x) || 0)));
     const y = Math.max(0, Math.min(g.maze.h - 1, Math.floor(Number(payload.y) || 0)));
+    if (g.finish.includes(from)) return;
     g.pos[from] = [x, y];
-    if (payload.k && g.maze.key) g.keys[from] = true;
+    // Ključ se računa tek kad glavni ekran vidi kuglicu NA ključu (telefon to javlja odmah).
+    if (g.maze.key && same(g.pos[from], g.maze.key)) g.keys[from] = true;
+    if (Object.hasOwn(g._done, from) && arrive(ctx, from)) return;
     flush ??= setTimeout(() => { flush = null; ctx.broadcast(); }, 150);
     return;
   }
-  if (type === 'done' && !g.finish.includes(from)) {
-    // Vreme sa telefona (bez kašnjenja mreže), ali ne bolje od GRACE u odnosu na glavni ekran.
-    const hostMs = performance.now() - g.startedAt;
-    const phoneMs = Math.max(0, Math.round(Number(payload.ms) || 0));
-    g.times[from] = Math.round(Math.min(hostMs, Math.max(phoneMs, hostMs - GRACE)));
-    g.finish.push(from);
-    g.finish.sort((a, b) => g.times[a] - g.times[b]);
-    g.pos[from] = [...g.maze.exit];
-    ctx.sound('cash');
-    if (g.ids.every((id) => g.finish.includes(id) || !ctx.player(id)?.connected)) return endRound(ctx, g.round);
-    ctx.broadcast();
+  if (type === 'done' && !g.finish.includes(from) && !Object.hasOwn(g._done, from)) {
+    g._done[from] = Math.max(0, Math.round(Number(payload.ms) || 0));
+    arrive(ctx, from);
   }
-  return undefined;
+}
+
+// Stigao/la: samo ako je poslednji javljeni položaj izlaz, sa ključem (🔑) i ne brže nego što
+// kuglica može (najkraći put × STEP_MS). „done“ koji stigne pre poslednjeg „pos“ čeka na njega.
+function arrive(ctx, from) {
+  const g = ctx.state.game;
+  if (g.finish.includes(from) || !same(g.pos[from], g.maze.exit) || (g.maze.key && !g.keys[from])) return false;
+  const hostMs = performance.now() - g.startedAt;
+  if (hostMs < g._minMs) { delete g._done[from]; return false; }
+  // Vreme sa telefona (bez kašnjenja mreže), ali ne bolje od GRACE u odnosu na glavni ekran.
+  const phoneMs = g._done[from];
+  g.times[from] = Math.round(Math.max(g._minMs, Math.min(hostMs, Math.max(phoneMs, hostMs - GRACE))));
+  g.finish.push(from);
+  g.finish.sort((a, b) => g.times[a] - g.times[b]);
+  ctx.sound('cash');
+  if (g.ids.every((id) => g.finish.includes(id) || !ctx.player(id)?.connected)) endRound(ctx, g.round);
+  else ctx.broadcast();
+  return true;
 }
 
 function endRound(ctx, round) {
@@ -295,7 +338,7 @@ export function mazeSvg(maze, dots = [], cls = '', { dark = false, me = null, ha
     if (d.me) return `<polyline id="me-trail" class="mz-trail" points="${trailPts(trail ?? [[d.x, d.y]])}"/><g id="me-ball" class="mz-me" x="${(d.x + 0.5) * u}" y="${(d.y + 0.5) * u + 2.6}" style="${moveTo(d.x, d.y)}">${meBall()}</g>`;
     // Stigli se „rašire“ oko cilja (da se vide svi), sa medaljom.
     const fan = d.place >= 0 ? [Math.cos(d.place * 2.2 - 2.4) * Math.min(3.4, 1.2 + d.place), Math.sin(d.place * 2.2 - 2.4) * Math.min(3.4, 1.2 + d.place)] : [0, 0];
-    return `<g class="mz-p ${d.place >= 0 ? 'fin' : ''}" ${d.id ? `data-key="p-${d.id}"` : ''}>
+    return `<g class="mz-p ${d.place >= 0 ? 'fin' : ''}" ${d.id ? `data-key="p-${esc(d.id)}"` : ''}>
         ${d.id ? `<circle class="mz-tr t2" r="1.3" style="${moveTo(d.x, d.y)}"/><circle class="mz-tr t1" r="2" style="${moveTo(d.x, d.y)}"/>` : ''}
         <g class="mz-ball" style="${moveTo(d.x, d.y, fan[0], fan[1])}">${avatarBall(d.label, { medal: d.place ?? -1 })}</g></g>`;
   }).join('');
@@ -387,12 +430,15 @@ function move(pc, want) {
   // 🟣 Portal: izlaziš na drugom portalu.
   const portal = maze.portals?.findIndex((c) => same(c, local.at)) ?? -1;
   if (portal >= 0) { local.at = [...maze.portals[1 - portal]]; local.trail = [[...local.at]]; local.warp = performance.now(); local.slide = null; local.ice = null; navigator.vibrate?.(25); }
-  if (maze.key && !local.hasKey && same(local.at, maze.key)) { local.hasKey = true; navigator.vibrate?.([30, 30, 30]); pc.render(); }
+  const gotKey = maze.key && !local.hasKey && same(local.at, maze.key);
+  if (gotKey) { local.hasKey = true; navigator.vibrate?.([30, 30, 30]); pc.render(); }
   local.lastMove = performance.now();
   paintBall(pc);
   const now = performance.now();
   const send = () => pc.send('pos', { nonce: g.nonce, round: g.round, x: local.at[0], y: local.at[1], k: local.hasKey ? 1 : 0 });
-  if (now - (local.sentAt ?? 0) > 120) {
+  // Ključ i izlaz se javljaju odmah (glavni ekran ih proverava po položaju).
+  if (gotKey || same(local.at, maze.exit) || now - (local.sentAt ?? 0) > 120) {
+    clearTimeout(local.posTimer);
     local.sentAt = now;
     send();
   } else {

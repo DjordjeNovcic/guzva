@@ -311,6 +311,7 @@ function nextTask(ctx, round, n) {
   g.step = 'tasks';
   g.task = { n, total: cfg.tasks, seq: `${round}:${n}`, kind, kind2: prevKind, show: t.show, opts: t.opts, btn: t.btn, ms };
   g._answer = t.answer;
+  lastAnswer = { seq: g.task.seq, answer: t.answer };
   g._answered = {};
   // 🔦 Trag: na pola runde TV otkrije jednog sigurno nevinog.
   if (g._twist === 'clue' && n === Math.ceil(cfg.tasks / 2) && !g.clue) {
@@ -356,10 +357,13 @@ function startVote(ctx, round) {
 
 const allVoted = (ctx) => {
   const g = ctx.state.game;
-  return g.ids.every((id) => id in g._votes || !ctx.player(id)?.connected);
+  return g.ids.every((id) => Object.hasOwn(g._votes, id) || !ctx.player(id)?.connected);
 };
 
 let effectSeq = 0;
+// Samo za automatske probe (tests/sabotage.cjs) — čita se iz stranice glavnog ekrana, nikad ne ide telefonima.
+let lastAnswer = null;
+export const testAnswer = () => lastAnswer;
 function applyEffect(ctx, target, powerKey) {
   const g = ctx.state.game;
   effectSeq += 1;
@@ -378,14 +382,14 @@ function applyEffect(ctx, target, powerKey) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (!g || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  if (!g || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
   const sabs = sabsOf(g);
 
   if (type === 'need-role' && g.step !== 'intro') return sendRole(ctx, from);
 
   // Odgovor: svi mogu da tapnu (i saboter — da mu telefon izgleda isto), ali saboteru se ne broji.
   // Ko je odgovorio i da li tačno — zna samo taj telefon (TV to ne pokazuje).
-  if (type === 'ans' && g.step === 'tasks' && g.task && payload.seq === g.task.seq && !(from in g._answered)) {
+  if (type === 'ans' && g.step === 'tasks' && g.task && payload.seq === g.task.seq && !(Object.hasOwn(g._answered, from))) {
     const ok = String(payload.v) === String(g._answer);
     g._answered[from] = ok;
     if (ok && !sabs.includes(from)) g._right[from] = (g._right[from] ?? 0) + 1;
@@ -409,7 +413,7 @@ export function onMessage(ctx, from, type, payload) {
   }
 
   const validVote = payload.on === 'none' || (g.ids.includes(payload.on) && payload.on !== from);
-  if (type === 'vote' && g.step === 'vote' && validVote && !(from in g._votes)) {
+  if (type === 'vote' && g.step === 'vote' && validVote && !(Object.hasOwn(g._votes, from))) {
     // Za koga je ko glasao — tajna do otkrivanja (javno je samo da je glasao).
     g._votes[from] = payload.on;
     g.voted[from] = true;
@@ -523,7 +527,7 @@ export function renderHost(ctx) {
         ${label}
         ${twistLine(g)}
         <p class="sab-q"><span class="muted">${L(`Zadatak ${t.n}/${t.total}`, `Task ${t.n}/${t.total}`)} ·</span> ${KINDS[t.kind].q}</p>
-        <div class="sab-slot"><div class="sab-task kind-${t.kind}" data-seq="${t.seq}" data-kind="${t.kind}" data-answer="${esc(String(g._answer ?? ''))}">${taskView(t)}</div></div>
+        <div class="sab-slot"><div class="sab-task kind-${t.kind}" data-seq="${t.seq}" data-kind="${t.kind}">${taskView(t)}</div></div>
         <div class="sab-slot"><div class="sab-timer" style="animation-duration:${Math.round(t.ms * ctx.speed)}ms" data-seq="${t.seq}"></div></div>
         <div class="sab-alert-slot">${clue || alert}</div>
         <ul class="player-row">${chips}</ul>
@@ -777,7 +781,7 @@ export function renderPlayer(pc) {
         <h2>${g.twist === 'two' ? L('Glasaj za jednog sabotera 🕵️', 'Vote for one saboteur 🕵️') : L('Ko je saboter? 🕵️', 'Who\'s the saboteur? 🕵️')}</h2>
         <div class="throw-grid">
           ${g.ids.filter((pid) => pid !== id).map((pid) => `
-            <button class="throw-target" data-sab="vote" data-v="${pid}">
+            <button class="throw-target" data-sab="vote" data-v="${esc(pid)}">
               <span class="avatar">${P(pid)?.avatar ?? '❔'}</span><span class="name">${esc(P(pid)?.name ?? '?')}</span>
             </button>`).join('')}
           <button class="throw-target nobody" data-sab="vote" data-v="none">
@@ -833,11 +837,11 @@ function renderPanel(pc, sab) {
       <p class="muted">🕵️ ${L('Preostalo', 'Left')}: <b>${left}</b>${cooling ? L(' · ⏳ punjenje…', ' · ⏳ recharging…') : ''}</p>
       <div class="power-row">
         ${powers.map((key) => `
-          <button class="power ${local.power === key ? 'on' : ''}" data-sab="power" data-v="${key}">${POWERS[key].emoji}<span>${POWERS[key].name}</span></button>`).join('')}
+          <button class="power ${local.power === key ? 'on' : ''}" data-sab="power" data-v="${esc(key)}">${POWERS[key].emoji}<span>${POWERS[key].name}</span></button>`).join('')}
       </div>
       <div class="throw-grid">
         ${g.ids.filter((pid) => pid !== id && pid !== partner).map((pid) => `
-          <button class="throw-target ${cooling || left <= 0 ? 'dim' : ''}" data-sab="target" data-v="${pid}">
+          <button class="throw-target ${cooling || left <= 0 ? 'dim' : ''}" data-sab="target" data-v="${esc(pid)}">
             <span class="avatar">${P(pid)?.avatar ?? '❔'}</span><span class="name">${esc(P(pid)?.name ?? '?')}</span>
           </button>`).join('')}
       </div>

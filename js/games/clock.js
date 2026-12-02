@@ -142,12 +142,23 @@ function nextRound(ctx) {
   g.round += 1;
   const r = ROUND_LIST[g.round - 1];
   Object.assign(g, { twist: 'classic', shown: null, goals: null, beat: null, fakeTv: null }, r);
+  g._target = g.target;
   g.tol = tolerance(g);
   g.ids = ctx.activePlayers().map((p) => p.id);
   g._stops = {};
   g.result = null;
   g.step = 'ready';
   ctx.broadcast();
+  if (g.twist === 'memo') {
+    // „Zapamti“: cilj (i tolerancija, iz koje bi se izračunao) javni su samo dok bljesne — posle samo kod domaćina.
+    const round = g.round;
+    ctx.after((MEMO_MS + 800) / ctx.speed, () => {
+      if (g.round !== round || g.step === 'result') return;
+      g.target = null;
+      g.tol = null;
+      ctx.broadcast();
+    });
+  }
   // „Tihi start“: nasumično dugo čekanje, pa se ne zna kad kreće.
   ctx.after(r.readyMs ?? 3500, () => run(ctx, g.round));
 }
@@ -161,7 +172,8 @@ function run(ctx, round) {
   if (ctx.online && !['blind', 'rhythm'].includes(g.twist)) ctx.sound('go');
   ctx.broadcast();
   // Pravilo igre je stvarno vreme, pa ga ne skraćujemo ni u ubrzanom režimu.
-  ctx.after((g.target + GRACE) / ctx.speed, () => finishRound(ctx, round));
+  g._runAt = performance.now();
+  ctx.after((g._target + GRACE) / ctx.speed, () => finishRound(ctx, round));
 }
 
 const cleanStops = (ms, n) => (Array.isArray(ms) ? ms : [ms]).slice(0, n).map((x) => Math.max(0, Math.round(Number(x) || 0)));
@@ -176,7 +188,9 @@ export function onMessage(ctx, from, type, payload) {
     if (have.length) ctx.sendTo(from, 'stopped', { nonce: g.nonce, round: g.round, ms: have });
     return;
   }
-  const next = cleanStops(payload.ms, need(g));
+  // Vreme sa telefona ne može biti veće od stvarno proteklog (+1 s za mrežu).
+  const upTo = performance.now() - (g._runAt ?? performance.now()) + 1000;
+  const next = cleanStops(payload.ms, need(g)).map((ms) => Math.min(ms, Math.round(upTo)));
   if (next.length <= have.length) return;
   g._stops[from] = [...have, ...next.slice(have.length)];
   // Bez zvuka i bez oznake — niko ne sme da zna da je neko već stao.
@@ -187,6 +201,8 @@ function finishRound(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round || g.step !== 'run') return;
   ctx.clearTimers();
+  g.target = g._target;
+  g.tol = tolerance(g);
 
   const rows = g.ids.map((id) => {
     const stops = g._stops[id] ?? [];
@@ -221,7 +237,8 @@ function finishRound(ctx, round) {
 function cssClock(g) {
   const rate = g.fakeTv ?? 1;
   const down = g.twist === 'down';
-  const secs = down ? Math.ceil(g.target / 1000) : Math.ceil((g.target + GRACE) / 1000) + 2;
+  // „Zapamti“: cilj je tajna — brojač ide do najvećeg mogućeg cilja (da dužina ne oda cilj).
+  const secs = down ? Math.ceil(g.target / 1000) : Math.ceil(((g.target ?? 16000) + GRACE) / 1000) + 2;
   const vis = g.fakeTv ? 600000 : g.visible;
   const off = down ? Math.round(secs * 1000 - g.target) : 0;
   // Uz brojke ide štoperica: kazaljka se vrti istom brzinom kao sat (i nestaje kad i on — tada dobije povez preko očiju).
@@ -241,6 +258,7 @@ function goalHtml(g) {
   if (g.twist === 'down') return `<p class="clock-goal-label">${L('Odbrojava od', 'Counting down from')}</p><div class="${cls}">${fmt(g.target)} → 0</div>`;
   if (g.twist === 'two') return `<p class="clock-goal-label">${L('Prvo na, pa na', 'First at, then at')}</p><div class="${cls} two-goals">${fmt(g.goals[0])}<small>+</small>${fmt(g.goals[1])}</div>`;
   if (g.twist === 'rhythm') return `<p class="clock-goal-label">${L('Slušaj telefon', 'Listen to your phone')}</p><div class="${cls} beats-goal">🥁 1·2·3·4 · · · <b>8!</b></div>`;
+  if (g.twist === 'memo' && g.target == null) return `<p class="clock-goal-label">${L('Zapamti', 'Remember')}</p><div class="${cls}"><span class="muted">🤔 ??,??</span></div>`;
   if (g.twist === 'memo') return `<p class="clock-goal-label">${L('Zapamti', 'Remember')}</p><div class="${cls} memo-goal" style="--memo:${MEMO_MS}ms"><span>${fmt(g.target)}</span><span class="memo-q">🤔 ??,??</span></div>`;
   return `<p class="clock-goal-label">${L('Zaustavi na', 'Stop at')}</p><div class="${cls}">${fmt(g.target)}</div>`;
 }

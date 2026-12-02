@@ -32,6 +32,8 @@ export const meta = {
 const SIT_MS = 3500; // koliko se čeka na sedanje
 const WIN_BONUS = 3;
 const TV_LATE = 700; // isto kao u host.js: TV kasni sa znakom
+const GRACE = 700;   // vreme reakcije sa telefona sme da bude najviše toliko bolje od onoga što meri glavni ekran
+const MAX_EMPTY = 2; // posle toliko rundi zaredom u kojima niko nije seo — svi koji nisu seli ispadaju
 
 export const TWISTS = [
   { id: 'classic', weight: 2, emoji: '🪑', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
@@ -188,6 +190,7 @@ function sit(ctx, seq) {
   if (g.seq !== seq || !['music', 'freeze'].includes(g.step)) return;
   g.step = 'sit';
   g.seq += 1;
+  g._sitAt = performance.now();
   pending = {};
   ctx.sound('go', { tvLate: true });
   ctx.broadcast();
@@ -203,10 +206,13 @@ export function onMessage(ctx, from, type, payload) {
     knockOut(ctx, from, 'early');
     return;
   }
-  if (type === 'sit' && g.step === 'sit' && payload.seq === g.seq && !(from in pending)) {
-    pending[from] = Math.max(0, Math.min(10000, Number(payload.rt) || 10000));
+  if (type === 'sit' && g.step === 'sit' && payload.seq === g.seq && !Object.hasOwn(pending, from)) {
+    // Reakciju meri telefon (bez kašnjenja mreže), ali ne „bolje“ od GRACE u odnosu na glavni ekran.
+    const hostMs = performance.now() - g._sitAt;
+    const rt = Math.max(0, Math.min(10000, Number(payload.rt) || 10000));
+    pending[from] = Math.min(hostMs, Math.max(rt, hostMs - GRACE));
     ctx.sound('pass');
-    if (g.alive.every((id) => id in pending || !ctx.player(id)?.connected)) settle(ctx, g.seq);
+    if (g.alive.every((id) => Object.hasOwn(pending, id) || !ctx.player(id)?.connected)) settle(ctx, g.seq);
     else ctx.broadcast();
   }
 }
@@ -227,13 +233,15 @@ function settle(ctx, seq) {
   const g = ctx.state.game;
   if (g.seq !== seq || g.step !== 'sit') return;
   ctx.clearTimers();
-  const sat = g.alive.filter((id) => id in pending).sort((a, b) => pending[a] - pending[b]);
+  const sat = g.alive.filter((id) => Object.hasOwn(pending, id)).sort((a, b) => pending[a] - pending[b]);
   const chairs = sat.slice(0, g.chairs);
-  // Ako niko nije seo — niko ne ispada (svi su zaspali 😴), runda se ponavlja.
-  const losers = chairs.length ? g.alive.filter((id) => !chairs.includes(id)) : [];
+  // Ako niko nije seo — niko ne ispada (svi su zaspali 😴), runda se ponavlja; ali najviše MAX_EMPTY
+  // puta zaredom, pa ispadaju svi koji nisu seli (da se igra ne vrti zauvek).
+  g._empty = chairs.length ? 0 : (g._empty ?? 0) + 1;
+  const losers = chairs.length || g._empty >= MAX_EMPTY ? g.alive.filter((id) => !chairs.includes(id)) : [];
   for (const id of chairs) { const p = ctx.player(id); if (p) p.score += 1; }
   g.alive = g.alive.filter((id) => !losers.includes(id));
-  g.out = [...g.out, ...losers.map((id) => ({ id, why: id in pending ? 'slow' : 'asleep', round: g.round }))];
+  g.out = [...g.out, ...losers.map((id) => ({ id, why: Object.hasOwn(pending, id) ? 'slow' : 'asleep', round: g.round }))];
   g.result = { chairs, losers, times: Object.fromEntries(sat.map((id) => [id, Math.round(pending[id])])) };
   g.step = 'result';
   ctx.sound(losers.length ? 'out' : 'end');

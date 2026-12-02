@@ -1,10 +1,8 @@
 // 🤠 Rodeo
-// Telefon je bik! Tabla izvikuje komande — NAGNI LEVO, NAGNI DESNO, PROTRESI ×N, MIRUJ, NAOPAKO,
-// RAVNO (kao poslužavnik), LEVO PA DESNO… — i svaka sledeća daje manje vremena. Ko ne stigne
-// (ili se mrdne na MIRUJ), pada sa bika.
+// Telefon je bik! Tabla izvikuje komande — NAGNI LEVO, NAGNI DESNO, PROTRESI ×N, MIRUJ, NAOPAKO —
+// i svaka sledeća daje manje vremena. Ko ne stigne (ili se mrdne na MIRUJ), pada sa bika.
 // Raznolikost: koliko komandi ima runda, koliko traje MIRUJ i koliko puta treba protresti su
-// nasumični; runde imaju preokrete: ⚡ brzi bik, 🗣️ Simon kaže (lažne komande), 🪞 ogledalo
-// (levo↔desno), 🔗 samo kombinacije, 🏔️ maraton.
+// nasumični (preokreti su izbačeni — bilo je preteško).
 // Komande proverava sam telefon (senzori); bez senzora ima dugmad.
 // Telefon sudi sam, po SVOM roku (od trenutka kad je video komandu), i javi uspeh ili pad.
 // Glavni ekran čeka javke do roka + GRACE (spora mreža ne obara), a završi ranije kad svi jave.
@@ -29,19 +27,18 @@ export const meta = {
   },
 };
 
-const BASIC = ['left', 'right', 'shake', 'still', 'flip']; // „ravno“ i kombinacije izbačeni — preteško
+const BASIC = ['left', 'right', 'shake', 'still', 'flip'];
 const BUTTONS = ['left', 'right', 'shake', 'flip'];
 const HEATS = 3;       // koliko rundi (u svakoj svi ponovo jašu)
 const WIN_BONUS = 3;
 const GRACE = 1500;  // ms: koliko glavni ekran čeka javke posle roka
 const HOLD_MS = 300; // nagib/naopako treba zadržati ovoliko
 const CALM = 12;     // m/s²: jači trzaj od ovoga poništava „zadržavanje“ (telefon se trese)
-const MIRROR = { left: 'right', right: 'left' };
 const label = (k) => ({
   left: L('NAGNI LEVO', 'TILT LEFT'), right: L('NAGNI DESNO', 'TILT RIGHT'), shake: L('PROTRESI!', 'SHAKE!'),
-  still: L('MIRUJ!', 'FREEZE!'), flip: L('NAOPAKO!', 'FLIP IT!'), flat: L('RAVNO!', 'LAY IT FLAT!'),
+  still: L('MIRUJ!', 'FREEZE!'), flip: L('NAOPAKO!', 'FLIP IT!'),
 }[k]);
-const ICON = { left: '⬅️', right: '➡️', shake: '📳', still: '🧊', flip: '🙃', flat: '🍽️' };
+const ICON = { left: '⬅️', right: '➡️', shake: '📳', still: '🧊', flip: '🙃' };
 
 export const TWISTS = [
   { id: 'classic', weight: 2, emoji: '🤠', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
@@ -61,7 +58,7 @@ function startHeat(ctx) {
   g.heat += 1;
   g.n = 0;
   g.twist = g._twists[g.heat - 1] ?? 'classic';
-  g.max = g.twist === 'marathon' ? randStep(14, 16) : randStep(8, 12);
+  g.max = randStep(8, 12);
   g.ids = ctx.activePlayers().map((p) => p.id);
   g.alive = [...g.ids];
   g.out = [];
@@ -78,18 +75,10 @@ function startHeat(ctx) {
 }
 
 // Rok za n-tu komandu runde.
-function windowFor(g, n) {
-  const shrink = g.twist === 'marathon' ? 230 : 170;
-  const base = Math.max(g.twist === 'marathon' ? 1100 : 1300, 3300 - n * shrink);
-  return Math.round(base * (g.twist === 'fast' ? 0.67 : 1));
-}
+const windowFor = (n) => Math.max(1300, 3300 - n * 170);
 
-// Šta zaista treba uraditi (posle 🪞 ogledala): lista poza redom, ili [] = ništa (MIRUJ / lažna komanda).
-export function needed(cmd, twist) {
-  if (cmd.fake || cmd.kind === 'still') return [];
-  const flip = (k) => (twist === 'mirror' ? MIRROR[k] ?? k : k);
-  return (cmd.kind === 'combo' ? cmd.steps : [cmd.kind]).map(flip);
-}
+// Šta treba uraditi: lista poza, ili [] = ništa (MIRUJ).
+export const needed = (cmd) => (cmd.kind === 'still' ? [] : [cmd.kind]);
 
 function command(ctx) {
   const g = ctx.state.game;
@@ -97,22 +86,10 @@ function command(ctx) {
   if (g.alive.length <= 1 || g.n >= g.max) return end(ctx);
   g.round += 1; // redni broj komande u celoj igri (ključ za telefone)
   g.n += 1;     // redni broj komande u ovoj rundi
-  let kind;
-  if (g.twist === 'combo') kind = Math.random() < 0.2 ? 'still' : 'combo';
-  else {
-    const options = BASIC.filter((k) => k !== g.cmd?.kind && (k !== 'combo' || g.n > 2));
-    kind = randPick(options);
-  }
+  const kind = randPick(BASIC.filter((k) => k !== g.cmd?.kind));
   const cmd = { kind, seq: g.round };
-  if (kind === 'combo') {
-    const a = randPick(['left', 'right', 'flip', 'flat', 'shake']);
-    cmd.steps = [a, randPick(['left', 'right', 'flip', 'flat', 'shake'].filter((k) => k !== a))];
-  }
-  if (kind === 'shake' || cmd.steps?.includes('shake')) cmd.count = randStep(3, 6);
-  // 🗣️ Simon kaže: ~40 % komandi je lažno (sive) — njih NE radiš.
-  if (g.twist === 'simon' && kind !== 'still' && Math.random() < 0.4) cmd.fake = true;
-  cmd.ms = kind === 'still' ? randStep(1500, 3200, 100) : cmd.fake ? randStep(1600, 2400, 100) : windowFor(g, g.n) * (kind === 'combo' ? 1.7 : 1);
-  cmd.ms = Math.round(cmd.ms);
+  if (kind === 'shake') cmd.count = randStep(3, 6);
+  cmd.ms = kind === 'still' ? randStep(1500, 3200, 100) : windowFor(g.n);
   g.cmd = cmd;
   g.done = {};
   g.fell = null;
@@ -127,11 +104,11 @@ function command(ctx) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'rodeo' || !g || g.step !== 'cmd' || payload.nonce !== g.nonce || payload.seq !== g.cmd.seq || !g.alive.includes(from) || from in g.done) return;
+  if (type !== 'rodeo' || !g || g.step !== 'cmd' || payload?.nonce !== g.nonce || payload.seq !== g.cmd.seq || !g.alive.includes(from) || Object.hasOwn(g.done, from)) return;
   g.done[from] = !!payload.ok;
   ctx.sound(payload.ok ? 'pass' : 'out');
   // Svi su se izjasnili — ne čekamo istek.
-  if (g.alive.every((id) => id in g.done || !ctx.player(id)?.connected)) settle(ctx, g.cmd.seq);
+  if (g.alive.every((id) => Object.hasOwn(g.done, id) || !ctx.player(id)?.connected)) settle(ctx, g.cmd.seq);
   else ctx.broadcast();
 }
 
@@ -170,12 +147,8 @@ function end(ctx) {
 }
 
 // Tekst komande (TV i telefon).
-function cmdText(cmd) {
-  if (cmd.kind === 'combo') return cmd.steps.map((k) => `${label(k)}${k === 'shake' ? ` ×${cmd.count}` : ''}`).join(L(' PA ', ' THEN '));
-  return `${label(cmd.kind)}${cmd.kind === 'shake' ? ` ×${cmd.count}` : ''}`;
-}
-const cmdIcon = (cmd) => (cmd.kind === 'combo' ? cmd.steps.map((k) => ICON[k]).join('➜') : ICON[cmd.kind]);
-const simonTag = (g, cmd) => (g.twist !== 'simon' || cmd.kind === 'still' ? '' : cmd.fake ? `<small class="rodeo-simon fake">${L('(niko ništa nije rekao…)', '(nobody said anything…)')}</small>` : `<small class="rodeo-simon">🗣️ ${L('SIMON KAŽE:', 'SIMON SAYS:')}</small>`);
+const cmdText = (cmd) => `${label(cmd.kind)}${cmd.kind === 'shake' ? ` ×${cmd.count}` : ''}`;
+const cmdIcon = (cmd) => ICON[cmd.kind];
 
 export function renderHost(ctx) {
   const g = ctx.state.game;
@@ -211,12 +184,12 @@ export function renderHost(ctx) {
         ${row}
       </section>`;
   }
-  // Bik zauzme pozu komande tek kad i TV sme da je pokaže (--late); lažnu komandu (Simon) ne radi ni on.
+  // Bik zauzme pozu komande tek kad i TV sme da je pokaže (--late).
   return `
-    <section class="talk-live rodeo-live cmd ${g.cmd.fake ? 'fake' : ''}" data-twist="${g.twist}">${head}
-      <div class="rd-card tv-late ${g.cmd.kind === 'combo' ? 'combo' : ''}" data-seq="${g.cmd.seq}"><div class="rd-slam"><span class="rodeo-icon">${cmdIcon(g.cmd)}</span><h1 class="rodeo-cmd">${simonTag(g, g.cmd)}${cmdText(g.cmd)}</h1></div></div>
+    <section class="talk-live rodeo-live cmd" data-twist="${g.twist}">${head}
+      <div class="rd-card tv-late" data-seq="${g.cmd.seq}"><div class="rd-slam"><span class="rodeo-icon">${cmdIcon(g.cmd)}</span><h1 class="rodeo-cmd">${cmdText(g.cmd)}</h1></div></div>
       <div class="countdown tv-late" data-seq="${g.cmd.seq}"><div style="animation-duration:${g.cmd.ms * g.speed}ms"></div></div>
-      ${scene({ poses: g.cmd.fake ? [] : g.cmd.kind === 'combo' ? g.cmd.steps : [g.cmd.kind] })}
+      ${scene({ poses: [g.cmd.kind] })}
       ${row}
     </section>`;
 }
@@ -253,13 +226,11 @@ function inPose(k) {
     if (k === 'left') return motion.gx > 4.2;
     if (k === 'right') return motion.gx < -4.2;
     if (k === 'flip') return motion.gz < -6 || motion.gy < -6;
-    if (k === 'flat') return motion.gz > 8.6 && Math.abs(motion.gy) < 4;
     return false;
   }
   if (k === 'left') return motion.gamma < -28;
   if (k === 'right') return motion.gamma > 28;
   if (k === 'flip') return Math.abs(motion.beta) > 135;
-  if (k === 'flat') return Math.abs(motion.beta) < 25 && Math.abs(motion.gamma) < 25;
   return false;
 }
 
@@ -274,19 +245,13 @@ function startLoop() {
     const now = performance.now();
     const t = now - local.cmdAt;
     const ms = g.cmd.ms * (g.speed || 1);
-    const need = needed(g.cmd, g.twist);
+    const need = needed(g.cmd);
     // Najjači trzaj od prošlog čitanja (motion.peak) — da se ne propusti nijedan između dva čitanja.
     const peak = motion.peak;
     motion.peak = 0;
     if (g.cmd.kind === 'still') {
       // Prvih 450 ms je „kočenje“; posle toga svaki pokret = pad. Na kraju SVOG roka — uspeh.
       if (motion.ok && t > 450 && motion.lastMoveAt > local.cmdAt + 450) return answer(pc, false);
-      if (t >= ms) return answer(pc, true);
-      return undefined;
-    }
-    if (g.cmd.fake) {
-      // 🗣️ Lažna komanda: ko je ipak uradi — pada; ko izdrži do kraja — prolazi.
-      if (motion.ok && t > 300 && (inPose(poseOf(g, g.cmd)) || (g.cmd.kind === 'shake' && (local.shakes ?? 0) >= 2))) return answer(pc, false);
       if (t >= ms) return answer(pc, true);
       return undefined;
     }
@@ -304,17 +269,14 @@ function startLoop() {
     return undefined;
   }, 50);
 }
-// Poza koju lažna komanda „traži“ (da bi se videlo da ju je neko ipak uradio).
-const poseOf = (g, cmd) => (cmd.kind === 'combo' ? cmd.steps[0] : cmd.kind);
-
-// Jedan potez komande je urađen (kombinacija ima dva).
+// Komanda je urađena.
 function advance(pc) {
   const g = pc.state.game;
   const { local } = pc;
   local.stage = (local.stage ?? 0) + 1;
   local.holdAt = null;
   local.shakes = 0;
-  if (local.stage >= needed(g.cmd, g.twist).length) return answer(pc, true);
+  if (local.stage >= needed(g.cmd).length) return answer(pc, true);
   navigator.vibrate?.(25);
   pc.render();
   return undefined;
@@ -358,20 +320,17 @@ export function renderPlayer(pc) {
   if (local.sentSeq === g.cmd.seq) {
     return `<section class="tap-zone done ${local.sentOk ? 'ok' : 'out'}"><div class="huge rd-ph">${local.sentOk ? `${riderArt(mine)}<span class="rd-cup">✅</span>` : dizzyArt(mine)}</div><h2>${local.sentOk ? L('Bravo!', 'Nice!') : L('Uh!', 'Ouch!')}</h2></section>`;
   }
-  const need = needed(g.cmd, g.twist);
+  const need = needed(g.cmd);
   const buttons = motion.ok ? '' : `
     <div class="rodeo-buttons">
       ${BUTTONS.map((k) => `<button class="rodeo-btn" data-g="rodeo" data-v="${k}">${ICON[k]}</button>`).join('')}
     </div>`;
-  const stage = g.cmd.kind === 'combo' && !g.cmd.fake ? `<p class="rodeo-stage">${need.map((k, i) => `<span class="${i < (local.stage ?? 0) ? 'done' : i === (local.stage ?? 0) ? 'now' : ''}">${ICON[k]}</span>`).join('➜')}</p>` : '';
   return `
-    <section class="tap-zone rodeo-phone cmd-${g.cmd.kind} ${g.cmd.fake ? 'fake' : ''}" data-press="${need.slice(local.stage ?? 0).join(',')}">
+    <section class="tap-zone rodeo-phone cmd-${g.cmd.kind}" data-press="${need.slice(local.stage ?? 0).join(',')}">
       ${g.twist === 'classic' ? '' : `<p class="rodeo-tw">${tw.emoji} ${tw.name}</p>`}
       <div class="huge">${cmdIcon(g.cmd)}</div>
-      ${simonTag(g, g.cmd)}
       <div class="tap-word rodeo-word">${cmdText(g.cmd)}</div>
-      ${stage}
-      <div class="rd-mini">${rodeoScene({ poses: g.cmd.fake ? [] : g.cmd.kind === 'combo' ? g.cmd.steps : [g.cmd.kind], riders: [{ id, avatar: mine }] })}</div>
+      <div class="rd-mini">${rodeoScene({ poses: [g.cmd.kind], riders: [{ id, avatar: mine }] })}</div>
       ${buttons}
     </section>`;
 }
@@ -384,8 +343,8 @@ export function playerTap(pc, event) {
   cur = pc;
   const { local } = pc;
   if (local.sentSeq === g.cmd.seq) return;
-  const need = needed(g.cmd, g.twist);
-  if (!need.length) { if (g.cmd.kind === 'still') fakeShake(); answer(pc, false); return; } // dirnuo na MIRUJ ili na lažnu komandu
+  const need = needed(g.cmd);
+  if (!need.length) { fakeShake(); answer(pc, false); return; } // dirnuo na MIRUJ
   if (btn.dataset.v !== need[local.stage ?? 0]) { answer(pc, false); return; }
   advance(pc);
 }

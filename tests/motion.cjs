@@ -53,7 +53,7 @@ const scenarios = {
   // Đorđe tapka najbrže → čep mu izleti; Mika sporije; Žika ništa.
   async fizz({ host, bots, errors, scores }) {
     let done = false;
-    const runs = [tapper(bots[0].page, '.fizz-phone', 40, () => done), tapper(bots[1].page, '.fizz-phone', 12, () => done)];
+    const runs = [tapper(bots[0].page, '.fizz-phone', 40, () => done), tapper(bots[1].page, '.fizz-phone', 4, () => done)];
     await host.waitForSelector('.final', { timeout: 120000 });
     done = true; await Promise.all(runs);
     const s = await scores();

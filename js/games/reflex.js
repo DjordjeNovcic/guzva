@@ -182,6 +182,7 @@ export function start(ctx) {
     _twists: pickTwists('reflex', POOL, ROUNDS).map((t) => t.id),
     _taps: {},
     _out: {},
+    _sigs: {},
     result: [],
   };
   ctx.broadcast();
@@ -194,6 +195,8 @@ function setSignal(ctx, kind, look = {}) {
   const g = ctx.state.game;
   g.seq += 1;
   g.signal = { kind, seq: g.seq, ...look };
+  // Domaćin pamti svaki znak runde: tap se boduje po znaku koji je telefon VIDEO (seq), ne po trenutnom.
+  g._sigs[g.seq] = { kind, at: performance.now(), word: look.nth ? `${look.word} ${look.nth}.` : look.word };
   if (kind !== 'wait') g.last = g.signal;
   g.step = 'live';
   // Isti neutralni „blip“ za svaki znak (i lažni i pravi): zvuk ne sme da oda lažnjak.
@@ -204,12 +207,14 @@ function setSignal(ctx, kind, look = {}) {
 const CUE_FREQ = 880;
 const SHOW_GO_MS = 1100; // stvarno vreme koliko SAD! najmanje stoji (TV ga pokaže tek posle 0,7 s)
 const need = (g) => g.rule?.need ?? 1;
+const MIN_MS = 80; // brže od ovoga niko ne reaguje — manje vreme sa telefona se ne prihvata
 
 function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   g._taps = {};
   g._out = {};
+  g._sigs = {};
   g.result = [];
   g.last = null;
   g.twist = g._twists[g.round - 1] ?? 'classic';
@@ -235,8 +240,8 @@ function nextRound(ctx) {
 }
 
 // Šta je ovaj igrač već uradio u rundi (samo njemu — npr. posle osvežene stranice).
-const mineOf = (g, id) => (id in g._out ? { out: g._out[id] } : id in g._taps ? { hits: g._taps[id].map((h) => h.ms), seqs: g._taps[id].map((h) => h.seq) } : null);
-const finished = (g, id) => id in g._out || (g._taps[id]?.length ?? 0) >= need(g);
+const mineOf = (g, id) => (Object.hasOwn(g._out, id) ? { out: g._out[id] } : Object.hasOwn(g._taps, id) ? { hits: g._taps[id].map((h) => h.ms), seqs: g._taps[id].map((h) => h.seq) } : null);
+const finished = (g, id) => Object.hasOwn(g._out, id) || (g._taps[id]?.length ?? 0) >= need(g);
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
@@ -249,13 +254,20 @@ export function onMessage(ctx, from, type, payload) {
   }
 
   const kind = g.signal?.kind;
-  if (payload.saw === 'go' && kind === 'go') {
+  // Znak koji je telefon video (stari klijent bez seq → trenutni znak).
+  const seq = Object.hasOwn(g._sigs, payload.seq) ? Number(payload.seq) : g.signal?.seq;
+  const seen = g._sigs[seq];
+  if (payload.saw === 'go' && seen?.kind === 'go') {
     const hits = g._taps[from] ?? [];
-    if (hits.some((h) => h.seq === g.signal.seq)) return; // isti znak dvaput — ne računa se
-    g._taps[from] = [...hits, { seq: g.signal.seq, ms: Math.max(0, Math.round(Number(payload.ms) || 0)) }];
+    if (hits.some((h) => h.seq === seq)) return; // isti znak dvaput — ne računa se
+    // Provera vremena sa telefona: ne brže od ljudskog refleksa, ne duže nego što je znak stvarno stajao.
+    const upTo = performance.now() - seen.at + 1000;
+    const ms = Math.round(Math.min(upTo, Math.max(MIN_MS, Number(payload.ms) || 0)));
+    g._taps[from] = [...hits, { seq, ms }];
   } else {
     // Telefon je video lažnjak — ili je tapnuo baš kad se znak menjao: važi ono što je video.
-    const word = payload.saw === 'fake' ? String(payload.word || '').slice(0, 12) : '';
+    // Na TV ide samo reč koju je domaćin stvarno pokazao.
+    const word = payload.saw === 'fake' && seen?.kind === 'fake' ? String(seen.word || '').slice(0, 16) : '';
     g._out[from] = word || 'prerano';
     // Bez zvuka i bez oznake na tabli — to bi odalo da je neko pao.
   }
@@ -267,7 +279,7 @@ export function onMessage(ctx, from, type, payload) {
     const shown = kind === 'go' ? performance.now() - g._goAt : Infinity;
     if (shown >= SHOW_GO_MS) endRound(ctx, g.round);
     else ctx.after((SHOW_GO_MS - shown) / ctx.speed, () => endRound(ctx, g.round));
-  } else if (g.ids.every((id) => id in g._out)) {
+  } else if (g.ids.every((id) => Object.hasOwn(g._out, id))) {
     // Svi su pali pre SAD! — runda je gotova.
     ctx.clearTimers();
     ctx.after(900, () => endRound(ctx, g.round));
@@ -279,11 +291,11 @@ function endRound(ctx, round) {
   if (g.round !== round || g.step === 'result') return;
   ctx.clearTimers();
 
-  const full = Object.entries(g._taps).filter(([id, hits]) => hits.length >= need(g) && !(id in g._out))
+  const full = Object.entries(g._taps).filter(([id, hits]) => hits.length >= need(g) && !(Object.hasOwn(g._out, id)))
     .map(([id, hits]) => [id, hits.reduce((s, h) => s + h.ms, 0), hits.map((h) => h.ms)])
     .sort((a, b) => a[1] - b[1]);
   const result = full.map(([id, ms, parts], i) => ({ id, ms, parts: parts.length > 1 ? parts : undefined, pts: POINTS[i] ?? 0 }));
-  for (const id of g.ids) if (!result.some((r) => r.id === id) && !(id in g._out)) result.push({ id, miss: true, half: !!g._taps[id]?.length, pts: 0 });
+  for (const id of g.ids) if (!result.some((r) => r.id === id) && !(Object.hasOwn(g._out, id))) result.push({ id, miss: true, half: !!g._taps[id]?.length, pts: 0 });
   for (const [id, word] of Object.entries(g._out)) result.push({ id, out: word, pts: -1 });
 
   for (const r of result) {
@@ -518,7 +530,7 @@ export function playerTap(pc, event) {
   local.tapXY = event?.clientX != null ? [Math.round(event.clientX), Math.round(event.clientY)] : null;
 
   const saw = g.signal?.kind ?? 'wait';
-  const payload = { nonce: g.nonce, round: g.round, saw };
+  const payload = { nonce: g.nonce, round: g.round, saw, seq: g.signal?.seq };
   if (saw === 'go' && local.goSeq === g.signal.seq) {
     if (local.hitSeqs.includes(g.signal.seq)) return; // već tapnut ovaj znak („Duplo“: čekaj drugi)
     payload.ms = Math.round(performance.now() - local.goAt);

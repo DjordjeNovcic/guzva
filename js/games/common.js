@@ -1,6 +1,7 @@
 // Zajedničko za igre sa kucanjem, glasanjem i odbrojavanjem.
 import { esc } from '../ui.js';
 import { play } from '../sound.js';
+import { L } from '../i18n.js';
 
 // Uporedi odgovore bez obzira na velika slova, kvačice i razmake (č=c, đ=dj…).
 const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'dj', е: 'e', ж: 'z', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'c', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c', џ: 'dz', ш: 's' };
@@ -144,7 +145,7 @@ export function editDistance(a, b) {
 export function reactBar(label = '') {
   const list = ['👏', '😂', '😱', '🔥', '🐔', '💩'];
   return `
-    <div class="react-bar" aria-label="navijanje">
+    <div class="react-bar" aria-label="${L('navijanje', 'cheering')}">
       ${label ? `<span class="muted small">${label}</span>` : ''}
       <div>${list.map((e) => `<button type="button" class="react-btn" data-action="react" data-e="${e}">${e}</button>`).join('')}</div>
     </div>`;

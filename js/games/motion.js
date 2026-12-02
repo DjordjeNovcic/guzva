@@ -101,10 +101,11 @@ export const sensorNote = () => (needsPerm() ? ''
 // Pozvati iz playerRelease svake igre; vraća true ako je to bio dodir na dugme za dozvolu.
 export function handlePerm(pc, event) {
   if (!event?.target?.closest?.('[data-motion="perm"]')) return false;
-  const done = () => { motion.granted = true; pc.render(); };
+  // Dugme nestaje samo ako je dozvola stvarno data (odbijeno/zatvoreno — može ponovo).
+  const done = (res) => { motion.granted = Array.isArray(res) && res.includes('granted'); pc.render(); };
   Promise.all([
     window.DeviceMotionEvent?.requestPermission?.().catch(() => 'denied'),
     window.DeviceOrientationEvent?.requestPermission?.().catch(() => 'denied'),
-  ]).then(done, done);
+  ]).then(done, () => done(null));
   return true;
 }

@@ -82,7 +82,8 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
     inbox.delete(id);
     let data;
     try { data = JSON.parse(parts.join('')); } catch { return; }
-    handle(from, data);
+    // Veza koja se u međuvremenu zatvorila (npr. glas isključen) baca InvalidStateError — nije kvar igre.
+    handle(from, data).catch(() => {});
   }
 
   async function handle(from, data) {
@@ -144,13 +145,15 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
     return peer;
   }
 
-  async function call(id) {
+  function call(id) {
     const tries = (peers.get(id)?.tries ?? 0) + 1;
     const peer = makePeer(id);
     peer.tries = tries;
-    await peer.pc.setLocalDescription(await peer.pc.createOffer());
-    await iceDone(peer.pc);
-    signal(id, { kind: 'offer', sdp: peer.pc.localDescription.sdp });
+    (async () => {
+      await peer.pc.setLocalDescription(await peer.pc.createOffer());
+      await iceDone(peer.pc);
+      if (peers.get(id) === peer) signal(id, { kind: 'offer', sdp: peer.pc.localDescription.sdp });
+    })().catch(() => { /* veza zatvorena usput — čuvar veze će pozvati ponovo */ });
   }
 
   function closePeer(id) {
@@ -239,22 +242,33 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
     return s;
   }
 
-  async function enable() {
-    if (enabled) return true;
+  // Dupli dodir na „Glas“ ne sme da otvori mikrofon dvaput — drugi poziv čeka prvi.
+  let enabling = null;
+  function enable() {
+    if (enabled) return Promise.resolve(true);
+    enabling ??= start().finally(() => { enabling = null; });
+    return enabling;
+  }
+
+  async function start() {
     error = '';
+    let mic;
     try {
-      stream = await getMic();
+      mic = await getMic();
     } catch {
       error = L('Mikrofon nije dozvoljen — dozvoli ga u podešavanjima browsera.', 'Microphone not allowed — allow it in your browser settings.');
       onChange();
       return false;
     }
     await loadRelay();
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = mic;
     enabled = true;
     apply();
     try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch { /* */ }
     relay.start(stream);
     clearInterval(watchdog);
+    clearInterval(levelTimer);
     watchdog = setInterval(() => { checkPeers(); onChangeIfRelayChanged(); }, 2000);
     levelTimer = setInterval(() => {
       let changed = false;

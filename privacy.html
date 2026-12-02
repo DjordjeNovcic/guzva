@@ -19,15 +19,15 @@
 <body>
 <main data-lang="sr">
   <h1>Privatnost</h1>
-  <p class="muted">Ludnica! — igre za žurku · važi od 30. novembra 2026.</p>
+  <p class="muted">Ludnica! — igre za žurku · važi od 1. decembra 2026.</p>
 
-  <p>Ukratko: <b>nema naloga, nema reklama, nema praćenja.</b> Igra čuva samo ono što je potrebno da biste igrali zajedno, i to samo dok soba postoji.</p>
+  <p>Ukratko: <b>nema naloga, nema reklama, nema praćenja.</b> Igra čuva samo ono što je potrebno da biste igrali zajedno, i to samo kratko posle igre.</p>
 
   <h2>Šta upišeš</h2>
   <p>Ime (nadimak) i sličica koje izabereš čuvaju se samo na tvom telefonu, da ih ne bi kucao/la svaki put. Tokom igre ih vide ostali u istoj sobi.</p>
 
   <h2>Soba i poruke igre</h2>
-  <p>Dok igrate, stanje igre (ko je u sobi, poeni, odgovori u igrama, nacrtano, kazne koje upišete) prolazi kroz bazu <b>Firebase Realtime Database</b> (Google, serveri u Evropi). Soba se briše kad se ugasi ekran koji vodi igru. Poruke između telefona brišu se čim stignu.</p>
+  <p>Dok igrate, stanje igre (ko je u sobi, poeni, odgovori u igrama, nacrtano, kazne koje upišete) prolazi kroz bazu <b>Firebase Realtime Database</b> (Google, serveri u Evropi). Sobe se brišu automatski: kad isti uređaj napravi novu sobu, njegova prethodna soba se odmah briše, a sobe starije od 12 sati briše igra sama kad neko napravi novu sobu — obično najkasnije oko dan posle igre. Poruke između telefona brišu se čim stignu, a privatne poruke (npr. tajna uloga) može da pročita samo telefon kome su namenjene.</p>
 
   <p>Da bi baza znala da poruke šalje baš tvoj telefon, uređaj se pri ulasku tiho prijavi <b>anonimno</b> (Firebase Authentication): dobija nasumičan broj, bez imena, e-maila ili broja telefona.</p>
 
@@ -63,15 +63,15 @@
 
 <main data-lang="en" hidden>
   <h1>Privacy</h1>
-  <p class="muted">Ludnica! — party games · effective 30 November 2026.</p>
+  <p class="muted">Ludnica! — party games · effective 1 December 2026.</p>
 
-  <p>In short: <b>no accounts, no ads, no tracking.</b> The game only keeps what it needs so you can play together, and only while the room exists.</p>
+  <p>In short: <b>no accounts, no ads, no tracking.</b> The game only keeps what it needs so you can play together, and only for a short time after the game.</p>
 
   <h2>What you enter</h2>
   <p>The name (nickname) and character you pick are stored only on your phone so you don't have to type them every time. During a game, others in the same room can see them.</p>
 
   <h2>Rooms and game messages</h2>
-  <p>While you play, the game state (who is in the room, points, answers in games, drawings, forfeits you type) passes through <b>Firebase Realtime Database</b> (Google, servers in Europe). The room is deleted when the screen running the game is closed. Messages between phones are deleted as soon as they arrive.</p>
+  <p>While you play, the game state (who is in the room, points, answers in games, drawings, forfeits you type) passes through <b>Firebase Realtime Database</b> (Google, servers in Europe). Rooms are deleted automatically: when the same device creates a new room, its previous room is deleted right away, and rooms older than 12 hours are deleted by the game itself when someone creates a new room — usually within about a day after the game. Messages between phones are deleted as soon as they arrive, and private messages (e.g. a secret role) can only be read by the phone they are meant for.</p>
 
   <p>So the database knows that messages really come from your phone, your device quietly signs in <b>anonymously</b> (Firebase Authentication): it gets a random ID, with no name, email or phone number.</p>
 

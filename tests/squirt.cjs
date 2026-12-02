@@ -55,6 +55,7 @@ const TWIST = process.argv[3] || 'off';
 
   let done = false;
   let left = false;
+  let leftRound = 0;
   const play = async ({ name, page }) => {
     while (!done && !page.isClosed()) {
       try {
@@ -62,7 +63,7 @@ const TWIST = process.argv[3] || 'off';
         const pull = page.locator('[data-g=squirt][data-v=pull]');
         if (await pull.count()) {
           const round = Number((await page.locator('.round-label').innerText()).match(/(\d+)\//)[1]);
-          if (name === 'Žika' && round === 2 && !left) { left = true; await page.close({ runBeforeUnload: true }); return; }
+          if (name === 'Žika' && round >= 2 && !left) { left = true; leftRound = round; await page.close({ runBeforeUnload: true }); return; }
           if (name === 'Mika' && (await pass.count())) await pass.click();
           else await pull.click();
         }
@@ -97,7 +98,7 @@ const TWIST = process.argv[3] || 'off';
   const skip = events.find((e) => e.move === 'skip');
   if (!left) errors.push('Žika nije stigla da izađe');
   else if (!skip || name(skip.id) !== 'Žika') errors.push('Žika je izašla na svom potezu, a nije preskočena');
-  if (events.some((e) => name(e.id) === 'Žika' && e.round >= 2 && e.move !== 'skip')) errors.push('posle izlaska Žika je i dalje igrala');
+  if (events.some((e) => name(e.id) === 'Žika' && e.round >= (leftRound || 2) && e.move !== 'skip')) errors.push('posle izlaska Žika je i dalje igrala');
   const got = Object.fromEntries(players.map((p) => [p.name, p.score]));
   console.log('poeni:', JSON.stringify(got), 'iz događaja:', JSON.stringify(expected));
   for (const [n, v] of Object.entries(expected)) if (got[n] !== v) errors.push(`${n}: očekivano ${v}, dobijeno ${got[n]}`);

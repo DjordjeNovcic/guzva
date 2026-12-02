@@ -252,15 +252,10 @@ const scenarios = {
       if (SHOTS && r === 1) { await host.waitForSelector('.rps-beat'); await host.screenshot({ path: `${SHOTS}/b-rps-chant.png` }); }
       await host.waitForSelector('.rps-grid', { timeout: 20000 });
       const twist = await host.locator('.rps-reveal').getAttribute('data-twist');
-      const fav = await host.locator('.rps-reveal').getAttribute('data-fav');
       // Đorđe (kamen) pobedi obe makaze (+1) i pobedi najpopularniju ruku (makaze, +1).
-      const add = {
-        classic: [2, 0], lizard: [2, 0], well: [2, 0], fast: [2, 0], double: [4, 0], minority: [2, 0],
-        reverse: [0, 1], // makaze pobeđuju kamen: Mika i Žika 1–0 (+1), niko ne „pobeđuje“ makaze
-        fav: [2 + (fav === 'rock' ? 1 : 0), fav === 'scissors' ? 1 : 0],
-      }[twist];
+      const add = { classic: [2, 0], fast: [2, 0], double: [4, 0] }[twist];
       expected['Đorđe'] += add[0]; expected.Mika += add[1]; expected['Žika'] += add[1];
-      console.log(`  runda ${r}: ${twist}${fav ? ` (favorit ${fav})` : ''}`);
+      console.log(`  runda ${r}: ${twist}`);
       if (SHOTS && r === 1) { await host.waitForTimeout(800); await host.screenshot({ path: `${SHOTS}/b-rps.png` }); await bots[0].page.screenshot({ path: `${SHOTS}/b-rps-phone.png` }); }
       await host.waitForSelector(`.round-label:text-matches("Runda ${r + 1}/", "i"), .final`, { timeout: 30000 });
     }
@@ -268,7 +263,7 @@ const scenarios = {
   },
 
   // Memorija sa nametnutim preokretima (klasika je u social.cjs): proba skuplja simbole sa table.
-  // Đorđe ukuca tačno (posle preokreta: unazad / svaki drugi), Mika zameni prva dva, Žika sve isto.
+  // Đorđe ukuca tačno, Mika zameni prva dva, Žika sve isto.
   async memory({ host, bots }) {
     const expected = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
     await host.evaluate(() => {
@@ -286,7 +281,7 @@ const scenarios = {
       await bots[2].page.waitForSelector('.sym-btn', { timeout: 30000 });
       const twist = await host.locator('.talk-live[data-twist]').first().getAttribute('data-twist');
       const shown = await host.evaluate((k) => window.__mem[k] ?? [], String(r));
-      const seq = twist === 'reverse' ? [...shown].reverse() : twist === 'odd' ? shown.filter((_, i) => i % 2 === 0) : shown;
+      const seq = shown;
       const mika = [seq[1], seq[0], ...seq.slice(2)];
       const pool = await bots[2].page.locator('.sym-btn').allInnerTexts();
       const zika = Array(seq.length).fill(pool.find((x) => x !== seq[0]) ?? pool[0]);

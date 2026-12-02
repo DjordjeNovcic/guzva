@@ -150,7 +150,7 @@ export function onMessage(ctx, from, type, payload) {
   if (!['cash', 'ask'].includes(type) || !g || g.step !== 'live') return;
   if (payload?.nonce !== g.nonce || payload.round !== g.round) return;
   if (!g.ids.includes(from)) return;
-  if (from in g._cashed) {
+  if (Object.hasOwn(g._cashed, from)) {
     // Telefon (npr. posle osvežavanja) ne zna da je već izašao — kažemo samo njemu.
     ctx.sendTo(from, 'cashed', { nonce: g.nonce, round: g.round, value: g._cashed[from].value });
     return;
@@ -166,7 +166,7 @@ export function onMessage(ctx, from, type, payload) {
   // Bez zvuka i bez oznake na tabli — niko ne sme da zna da je neko izašao (inače svi odmah za njim).
 
   // Svi su izašli — nema svrhe čekati, otkrij gde bi puklo.
-  if (g.ids.every((id) => id in g._cashed)) return pop(ctx, g.round, true);
+  if (g.ids.every((id) => Object.hasOwn(g._cashed, id))) return pop(ctx, g.round, true);
   return undefined;
 }
 
@@ -183,7 +183,7 @@ function pop(ctx, round, allOut = false) {
     const bonus = id === lion ? (g.twist === 'lion' ? BIG_LION : LION_BONUS) : 0;
     return { id, value: c.value, bonus, pts: c.value + bonus };
   });
-  const caught = g.ids.filter((id) => !(id in g._cashed));
+  const caught = g.ids.filter((id) => !(Object.hasOwn(g._cashed, id)));
 
   for (const r of timeline) {
     const p = ctx.player(r.id);

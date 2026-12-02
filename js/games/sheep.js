@@ -252,7 +252,7 @@ function nextRound(ctx) {
 
 export function onMessage(ctx, from, type, payload) {
   const g = ctx.state.game;
-  if (type !== 'answer' || g.step !== 'write' || payload.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
+  if (type !== 'answer' || g.step !== 'write' || payload?.nonce !== g.nonce || payload.round !== g.round || !g.ids.includes(from)) return;
   if (g.answered.includes(from)) return;
   const text = String(payload.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
   // Emoji, samo znakovi ili pogrešno slovo: telefon dobija poruku (a ne lažno „poslato“).

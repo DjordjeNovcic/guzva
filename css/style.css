@@ -286,7 +286,8 @@ body.player.in-game { overscroll-behavior: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* Bez ukrasnih animacija — ali tajmeri (traka koja se prazni) i odbrojavanje 3-2-1 ostaju: to je informacija o vremenu. */
+  *:not(.word-timer > div):not(.countdown > div):not(.sab-timer):not(.count321 > span), *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 /* ---------- izbor igre ---------- */
@@ -1032,19 +1033,12 @@ body.board-body .skip-tv { display: none; }
 .arrow-pad { display: grid; grid-template-columns: repeat(3, 76px); grid-template-rows: repeat(3, 76px); gap: 6px; }
 .arrow-btn { font-size: 40px; border: 0; border-radius: 16px; background: var(--card); cursor: pointer; }
 .arrow-up { grid-area: 1 / 2; } .arrow-left { grid-area: 2 / 1; } .arrow-right { grid-area: 2 / 3; } .arrow-down { grid-area: 3 / 2; }
-.cool-btn { width: 180px; height: 180px; border-radius: 50%; border: 0; background: #bfe9ff; font-size: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
-.cool-bar { width: 110px; height: 10px; border-radius: 99px; background: #0003; overflow: hidden; }
-.cool-bar i { display: block; height: 100%; width: 0; background: #1e63e9; }
-.cool-btn.holding { transform: scale(.95); }
-.cool-btn.holding .cool-bar i { animation: cool-fill var(--cool) linear forwards; }
-@keyframes cool-fill { to { width: 100%; } }
 @media (max-height: 700px) {
   body.player.online .pump-gauge { height: 150px; }
   body.player.online .pump-btn { width: 110px; height: 110px; font-size: 48px; }
   body.player.online .odd-cell { font-size: 28px; padding: 6px 0; }
   body.player.online .key { padding: 8px 0; font-size: 24px; }
   body.player.online .arrow-pad { grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); }
-  body.player.online .cool-btn { width: 130px; height: 130px; font-size: 56px; }
 }
 
 /* Zvuk pauziran (npr. posle poziva) — dodir ga vraća */
@@ -2037,3 +2031,22 @@ body.player .twist-badge small { font-size: 13px; }
 /* 📺 Tabla na telefonu (online): sama se pojavi kad treba, a ovim dugmetom može uvek. */
 .board-toggle { position: fixed; left: 8px; top: calc(var(--board-top, 0px) + 8px); z-index: 6; font: 800 13px/1 system-ui, sans-serif; color: #111118; background: #fff; border: 3px solid #111118; border-radius: 999px; padding: 7px 11px; box-shadow: 3px 3px 0 #111118; cursor: pointer; }
 .board-toggle.on { background: #ffe600; }
+
+/* Efekti (krhotine, čekić, praskovi) smeju da izlete van ekrana — ali ekran nikad ne sme da „klizi“ u stranu. */
+html, body { overflow-x: hidden; }
+@supports (overflow: clip) { html, body { overflow-x: clip; } }
+
+/* ---------- pristupačnost i moderacija ---------- */
+/* Natpis samo za čitače ekrana (polja za šifru sobe i kaznu). */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* ✕ za izbacivanje igrača iz sobe (TV i telefon onoga ko vodi sobu). */
+.kick-btn { margin-left: 6px; border: 0; background: transparent; color: inherit; opacity: .55; font: 800 14px var(--font); cursor: pointer; padding: 2px 4px; }
+.kick-btn:hover, .kick-btn:focus-visible { opacity: 1; }
+.kick-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; font-weight: 700; }
+.player-chip .kick-confirm { margin: 0; gap: 4px; font-size: 14px; }
+.player-chip .kick-btn { margin-left: auto; }
+/* TV soba: ✕ za izbacivanje je mali kružić u ćošku pločice (ne krade mesto imenu), a potvrda prekrije pločicu. */
+body.host .player-grid .player-chip { position: relative; }
+body.host .player-grid .player-chip .kick-btn { position: absolute; top: -9px; right: -9px; margin: 0; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: #fff; color: #111118; border: 2px solid #111118; opacity: .85; font-size: 12px; line-height: 1; display: grid; place-items: center; }
+body.host .player-grid .player-chip .kick-confirm { position: absolute; inset: -3px; z-index: 3; justify-content: center; background: #ffe600; color: #111118; border-radius: inherit; border: 3px solid #111118; gap: 6px; font-size: 15px; }
+body.host .player-grid .player-chip .kick-confirm .chip-btn { padding: 3px 10px; }

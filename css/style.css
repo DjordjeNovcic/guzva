@@ -2045,3 +2045,8 @@ html, body { overflow-x: hidden; }
 .kick-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; font-weight: 700; }
 .player-chip .kick-confirm { margin: 0; gap: 4px; font-size: 14px; }
 .player-chip .kick-btn { margin-left: auto; }
+/* TV soba: ✕ za izbacivanje je mali kružić u ćošku pločice (ne krade mesto imenu), a potvrda prekrije pločicu. */
+body.host .player-grid .player-chip { position: relative; }
+body.host .player-grid .player-chip .kick-btn { position: absolute; top: -9px; right: -9px; margin: 0; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: #fff; color: #111118; border: 2px solid #111118; opacity: .85; font-size: 12px; line-height: 1; display: grid; place-items: center; }
+body.host .player-grid .player-chip .kick-confirm { position: absolute; inset: -3px; z-index: 3; justify-content: center; background: #ffe600; color: #111118; border-radius: inherit; border: 3px solid #111118; gap: 6px; font-size: 15px; }
+body.host .player-grid .player-chip .kick-confirm .chip-btn { padding: 3px 10px; }

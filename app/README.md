@@ -4,7 +4,27 @@ Aplikacija je ista igra kao na sajtu, upakovana za App Store (Capacitor). Dodaje
 prava vibracija, deljenje pozivnice kroz meni telefona, ekran koji se ne gasi tokom igre, ikona i uvodni ekran,
 a pozivnice uvek vode na sajt (da uđu i oni bez aplikacije). Kod igre je u `../js`, `../css`… — ovde je samo „ambalaža“.
 
-## Jednom na Mac-u
+## Bez Mac-a: GitHub pravi aplikaciju (preporučeno)
+
+GitHub ima Mac servere: aplikacija se pravi tamo i ide pravo na TestFlight. Treba ti samo browser (može i telefon).
+
+**Jednom (kad Apple Developer nalog proradi):**
+1. **App ID i aplikacija:** [App Store Connect](https://appstoreconnect.apple.com) → **Apps** → **+** → **New App** →
+   iOS · Name **Ludnica!** · Primary language · Bundle ID: izaberi **com.djordjenovcic.ludnica**
+   (ako ga nema u listi: [developer.apple.com → Identifiers → +](https://developer.apple.com/account/resources/identifiers/list) → App IDs → App →
+   Description `Ludnica`, Bundle ID *Explicit* `com.djordjenovcic.ludnica` → Continue → Register, pa nazad) · SKU `ludnica` → **Create**.
+2. **API ključ:** App Store Connect → **Users and Access** → kartica **Integrations** → **App Store Connect API** →
+   (prvi put: *Request Access*) → **Generate API Key** (+) → ime `GitHub`, Access **Admin** → **Generate**.
+   Zapiši **Issuer ID** (gore) i **Key ID**, pa **Download API Key** (`.p8` fajl — skida se samo jednom!).
+3. **Team ID:** [developer.apple.com/account](https://developer.apple.com/account) → **Membership details** → *Team ID* (10 znakova).
+4. **Tajne na GitHub-u:** repo → **Settings → Secrets and variables → Actions → New repository secret**, četiri puta:
+   `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (otvori .p8 u Notes/Files i nalepi ceo tekst).
+
+**Svaki put kad hoćeš novu verziju na TestFlight-u:**
+GitHub → **Actions** → **iPhone aplikacija → TestFlight** → **Run workflow** (verzija npr. `1.0`) → za ~15 min je gotovo,
+a za još 10–30 min se pojavi u App Store Connect → **TestFlight**. Na iPhone-u instaliraj aplikaciju **TestFlight** i probaj.
+
+## Jednom na Mac-u (ako ipak imaš svoj Mac)
 
 1. **Xcode** iz Mac App Store-a (otvori ga jednom da završi instalaciju).
 2. **Node.js** (LTS) sa nodejs.org.

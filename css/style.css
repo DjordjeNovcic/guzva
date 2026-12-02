@@ -2050,3 +2050,7 @@ body.host .player-grid .player-chip { position: relative; }
 body.host .player-grid .player-chip .kick-btn { position: absolute; top: -9px; right: -9px; margin: 0; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: #fff; color: #111118; border: 2px solid #111118; opacity: .85; font-size: 12px; line-height: 1; display: grid; place-items: center; }
 body.host .player-grid .player-chip .kick-confirm { position: absolute; inset: -3px; z-index: 3; justify-content: center; background: #ffe600; color: #111118; border-radius: inherit; border: 3px solid #111118; gap: 6px; font-size: 15px; }
 body.host .player-grid .player-chip .kick-confirm .chip-btn { padding: 3px 10px; }
+/* 🎙️ Ko trenutno priča: zelena ivica oko imena; moj mikrofon „pulsira“ kad me telefon čuje. */
+.voice-people span.talking { background: #9dffc8; box-shadow: 0 0 0 3px #19d38a; }
+.voice-bar .toggle .mic-live { display: inline-block; animation: mic-live .5s ease-in-out infinite alternate; }
+@keyframes mic-live { to { transform: scale(1.25); } }

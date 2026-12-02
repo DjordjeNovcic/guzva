@@ -607,13 +607,13 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const people = on && others.length ? `<div class="voice-people">${others.map((pid) => {
       const p = state.players.find((x) => x.id === pid);
       const st = voice.state(pid);
-      return `<span>${p?.avatar ?? ''} ${esc(p?.name ?? '')} ${LABEL[st] ?? '⏳'}</span>`;
+      return `<span class="${voice.talking(pid) ? 'talking' : ''}">${p?.avatar ?? ''} ${esc(p?.name ?? '')} ${LABEL[st] ?? '⏳'}</span>`;
     }).join('')}</div>` : '';
     if (on && others.some((pid) => voice.state(pid) === 'relay')) note += L(' · 📡 = preko servera (malo kasni)', ' · 📡 = via server (slight delay)');
     return `
       <div class="voice-bar ${compact ? 'compact' : ''}">
         <button class="toggle ${on ? 'on' : ''}" data-action="voice" aria-pressed="${on}">
-          <span>${on ? '🎙️' : '🔇'}</span> ${L('Glas', 'Voice')} <b>${on ? L('uključen', 'on') : L('isključen', 'off')}</b>
+          <span class="${on && voice.talking(id) ? 'mic-live' : ''}">${on ? '🎙️' : '🔇'}</span> ${L('Glas', 'Voice')} <b>${on ? L('uključen', 'on') : L('isključen', 'off')}</b>
         </button>
         <button class="toggle ${musicMuted() ? '' : 'on'}" data-action="music" aria-pressed="${!musicMuted()}">
           <span>${musicMuted() ? '🔇' : '🎵'}</span> ${L('Muzika', 'Music')} <b>${musicMuted() ? L('isključena', 'off') : L('uključena', 'on')}</b>

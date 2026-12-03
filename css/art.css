@@ -159,7 +159,7 @@ body.home .home-card .logo { white-space: nowrap; font-size: clamp(54px, 17vw, 8
 body.home .tagline { margin: 34px 0 6px; font-size: 21px; padding: 10px 22px; border-radius: 18px; transform: rotate(-2deg); }
 .home-sub { color: #fff; opacity: .92; font-size: 15px; line-height: 1.4; max-width: 30ch; margin: 12px 0 0; }
 body.home .home-actions { width: 100%; margin-top: auto; padding-top: 28px; display: grid; gap: 14px; }
-.chip-link { margin: 18px 0 0; background: rgba(255, 255, 255, .14); color: #fff; border: 2px solid rgba(255, 255, 255, .55); border-radius: 999px; padding: 8px 16px; font: 800 15px/1 inherit; cursor: pointer; }
+.chip-link { text-decoration: none; margin: 18px 0 0; background: rgba(255, 255, 255, .14); color: #fff; border: 2px solid rgba(255, 255, 255, .55); border-radius: 999px; padding: 8px 16px; font: 800 15px/1 inherit; cursor: pointer; }
 .chip-link:active { transform: translateY(2px); }
 body.home .install-btn, body.home .install-ios { margin-top: 12px; }
 .home-foot { margin-top: 18px; font-size: 12px; color: rgba(255, 255, 255, .7); }
@@ -169,3 +169,8 @@ body.home .view-start > :not(.logo):not(.home-hero) { position: relative; z-inde
 @media (max-height: 640px) { .home-hero { height: 80px; font-size: 70%; } body.home .home-card { padding-top: calc(env(safe-area-inset-top, 0px) + 56px); } }
 @media (prefers-reduced-motion: reduce) { .home-hero .hh { animation: none; } }
 .view-join .join-code { margin-top: 22px; width: 100%; }
+
+/* Aplikacija: uputstvo za tablu na TV-u */
+.tv-steps { text-align: left; margin: 4px 0 18px; padding: 16px 18px 16px 40px; background: #fff; color: #111118; border: 4px solid #111118; border-radius: 18px; box-shadow: 6px 6px 0 #111118; font-weight: 600; line-height: 1.4; }
+.tv-steps li + li { margin-top: 8px; }
+.view-tv .chip-link { display: inline-block; margin-top: 14px; }

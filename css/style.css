@@ -62,11 +62,11 @@ p { margin: 0 0 .8em; line-height: 1.45; }
   transition: transform .2s var(--spring), background .15s ease, opacity .15s, border-color .15s;
   touch-action: manipulation;
 }
-.btn:hover { background: #352a62; }
+@media (hover: hover) { .btn:hover { background: #352a62; } }
 .btn:not(:disabled):active { transform: scale(.94); transition-duration: .05s; }
 .btn:focus-visible, input:focus-visible, .avatar-pick:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.primary:hover { background: #ffd95f; }
+@media (hover: hover) { .btn.primary:hover { background: #ffd95f; } }
 .btn.big { padding: 18px 28px; font-size: 20px; width: 100%; }
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 .link { background: none; border: 0; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; padding: 0; text-decoration: underline; }
@@ -242,7 +242,7 @@ body.host #app { padding: clamp(16px, calc(3 * var(--vw1, 1vw)), 40px); }
 .actions { display: flex; gap: 14px; width: min(640px, 100%); margin-top: 16px; }
 
 /* ---------- telefon ---------- */
-body.player #app { padding: 16px; display: grid; place-items: center; }
+body.player #app { padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; place-items: center; }
 body.player.in-game #app { padding: 0; }
 body.player.in-game { overscroll-behavior: none; }
 
@@ -301,7 +301,7 @@ body.player.in-game { overscroll-behavior: none; }
   display: flex; flex-direction: column; gap: 4px;
   transition: border-color .15s, transform .1s;
 }
-.game-card:hover { border-color: var(--line); }
+@media (hover: hover) { .game-card:hover { border-color: var(--line); } }
 .game-card.selected { border-color: var(--accent); background: var(--card); }
 .game-card .game-rules { color: var(--muted); font-size: 15px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .game-pick { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 4px 0 8px; }
@@ -925,7 +925,7 @@ body.player.online.board-hidden #app { padding-top: 16px; }
 
 /* ---------- ⏭ preskoči igru ---------- */
 .skip-tv { position: fixed; right: 20px; bottom: 20px; padding: 8px 16px; font-size: 15px; opacity: .6; }
-.skip-tv:hover { opacity: 1; }
+@media (hover: hover) { .skip-tv:hover { opacity: 1; } }
 body.board-body .skip-tv { display: none; }
 .skip-btn {
   position: fixed; top: calc(var(--board-top, 0px) + 8px); right: 8px; z-index: 6;
@@ -1633,10 +1633,10 @@ body::after {
   background: #fff; color: var(--ink); box-shadow: 5px 5px 0 var(--drop);
   transition: transform .07s, box-shadow .07s, background .15s;
 }
-.btn:hover { background: #fff8c2; }
+@media (hover: hover) { .btn:hover { background: #fff8c2; } }
 .btn:not(:disabled):active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--drop); }
 .btn.primary { background: var(--hot); color: #fff; border-color: var(--edge); }
-.btn.primary:hover { background: #ff4b4b; }
+@media (hover: hover) { .btn.primary:hover { background: #ff4b4b; } }
 .btn.big { box-shadow: 7px 7px 0 var(--drop); }
 .btn.big:not(:disabled):active { transform: translate(6px, 6px); box-shadow: 1px 1px 0 var(--drop); }
 .link { color: #fff; text-decoration-color: var(--accent); text-decoration-thickness: 3px; }
@@ -2041,7 +2041,7 @@ html, body { overflow-x: hidden; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* ✕ za izbacivanje igrača iz sobe (TV i telefon onoga ko vodi sobu). */
 .kick-btn { margin-left: 6px; border: 0; background: transparent; color: inherit; opacity: .55; font: 800 14px var(--font); cursor: pointer; padding: 2px 4px; }
-.kick-btn:hover, .kick-btn:focus-visible { opacity: 1; }
+@media (hover: hover) { .kick-btn:hover, .kick-btn:focus-visible { opacity: 1; } }
 .kick-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; font-weight: 700; }
 .player-chip .kick-confirm { margin: 0; gap: 4px; font-size: 14px; }
 .player-chip .kick-btn { margin-left: auto; }
@@ -2054,3 +2054,15 @@ body.host .player-grid .player-chip .kick-confirm .chip-btn { padding: 3px 10px;
 .voice-people span.talking { background: #9dffc8; box-shadow: 0 0 0 3px #19d38a; }
 .voice-bar .toggle .mic-live { display: inline-block; animation: mic-live .5s ease-in-out infinite alternate; }
 @keyframes mic-live { to { transform: scale(1.25); } }
+
+/* ---------- 📱 aplikacija (iPhone/Android): bez stvari koje odaju da je ovo sajt ---------- */
+html.native-app { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+html.native-app input, html.native-app textarea { -webkit-user-select: text; user-select: text; }
+html.native-app, html.native-app body { overscroll-behavior: none; }
+html.native-app img { -webkit-user-drag: none; }
+/* „Nazad“ gore levo, kao u aplikacijama (umesto podvučenog linka dole) */
+html.native-app .home-card .back-btn { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 14px; z-index: 5;
+  display: inline-flex; align-items: center; gap: 4px; padding: 7px 14px 7px 10px; border: 3px solid #111118; border-radius: 999px;
+  background: #fff; color: #111118; font: 800 15px/1 var(--font); text-decoration: none; box-shadow: 3px 3px 0 #111118; }
+html.native-app .home-card .back-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #111118; }
+html.native-app .home-foot a { text-decoration: none; }

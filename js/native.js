@@ -34,6 +34,15 @@ export function setupNative() {
     };
   }
 
+  // Lagan „klik“ pod prstom na dugmićima, kao u pravim aplikacijama (igre imaju svoje vibracije).
+  if (haptics) {
+    document.addEventListener('pointerdown', (event) => {
+      const el = event.target?.closest?.('button, a, .btn, .mode-card, summary');
+      if (!el || el.disabled || el.closest('.tap-zone')) return;
+      haptics.impact?.({ style: 'LIGHT' })?.catch?.(() => {});
+    }, { capture: true, passive: true });
+  }
+
   // Deljenje (pozivnica, slika rezultata) kroz meni telefona, ako ga webview nema.
   const share = plugin('Share');
   if (share && !navigator.share) {

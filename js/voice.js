@@ -9,19 +9,33 @@ import { createRelay } from './voice-relay.js';
 
 // Za probe: ?relayonly — bez direktnih veza, sve preko baze.
 const FORCE_RELAY = new URLSearchParams(location.search).has('relayonly');
-const RELAY_AFTER = 5000; // ako direktna veza ne proradi za 5 s, pričamo preko baze
+// Ako direktna veza (ili veza preko TURN releja) ne proradi za ovoliko, pričamo rezervnim putem preko baze.
+// Sa relejem čekamo duže: veza preko releja skoro uvek uspe, a zvuči mnogo bolje od rezervnog puta.
+const RELAY_AFTER = 5000;
+const RELAY_AFTER_TURN = 12000;
 
 const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 let ICE = STUN;
 let relayReady = null;
 
-// Relej (TURN) — ako je podešen u turn-config.js. Pita se jednom, kad neko uključi glas.
+// Relej (TURN, Cloudflare) — kratkotrajne pristupne podatke daje naš Worker (turn-config.js).
+// Pita se kad neko uključi glas; podaci važe 24 h, pa ih posle 12 h tražimo ponovo.
+let relayAt = 0;
 function loadRelay() {
-  const { meteredApp, meteredKey } = turnConfig;
-  if (!meteredApp || !meteredKey) return Promise.resolve(false);
-  relayReady ??= fetch(`https://${meteredApp}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)}`)
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
-    .then((servers) => { if (Array.isArray(servers) && servers.length) ICE = [...STUN, ...servers]; return true; })
+  const { url } = turnConfig;
+  if (!url || new URLSearchParams(location.search).has('noturn')) return Promise.resolve(false);
+  if (relayReady && Date.now() - relayAt > 12 * 3600 * 1000) relayReady = null;
+  relayReady ??= Promise.race([
+    fetch(url, { method: 'POST' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000)),
+  ])
+    .then((data) => {
+      const list = (Array.isArray(data?.iceServers) ? data.iceServers : [data?.iceServers]).filter((s) => s?.urls);
+      if (!list.length) throw new Error('empty');
+      ICE = [...STUN, ...list];
+      relayAt = Date.now();
+      return true;
+    })
     .catch(() => { relayReady = null; return false; });
   return relayReady;
 }
@@ -39,11 +53,13 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
   let levelTimer = null;
   let msgSeq = 0;
   let watchdog = null;
+  let micAnalyser = null;
+  let meTalking = false;
   // Zvučnici drugih — u stranici (sakriveni), jer neki telefoni ne puštaju „lebdeći“ <audio>.
   const firstSeen = new Map(); // id → kad smo ga prvi put videli sa uključenim glasom
   const heardAt = new Map(); // id → kad je poslednji put stigao njegov glas preko baze
   const direct = (id) => peers.get(id)?.state === 'connected';
-  const viaRelay = (id) => !direct(id) && (FORCE_RELAY || Date.now() - (firstSeen.get(id) ?? Date.now()) > RELAY_AFTER);
+  const viaRelay = (id) => !direct(id) && (FORCE_RELAY || Date.now() - (firstSeen.get(id) ?? Date.now()) > (hasRelay() ? RELAY_AFTER_TURN : RELAY_AFTER));
   const relay = createRelay({
     getContext: () => actx,
     targets: () => wanted.filter((id) => id !== myId && viaRelay(id)),
@@ -237,7 +253,9 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
   }
 
   async function getMic() {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    // iPhone: bez ovoga, čim se uključi mikrofon, zvuk igre se utiša ili pređe na slušalicu za uho.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch { /* */ }
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
     s.getAudioTracks().forEach((t) => { t.onended = () => revive(); });
     return s;
   }
@@ -256,17 +274,20 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
     try {
       mic = await getMic();
     } catch {
-      error = L('Mikrofon nije dozvoljen — dozvoli ga u podešavanjima browsera.', 'Microphone not allowed — allow it in your browser settings.');
+      try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { /* */ }
+      error = L('Mikrofon nije dozvoljen — dozvoli ga u podešavanjima (browsera ili aplikacije).', 'Microphone not allowed — allow it in your browser or app settings.');
       onChange();
       return false;
     }
-    await loadRelay();
+    // Relej sačekamo najviše 1,5 s (dugme ne sme da „visi“); ako stigne kasnije, sledeće veze ga koriste.
+    await Promise.race([loadRelay(), new Promise((r) => setTimeout(r, 1500))]);
     stream?.getTracks().forEach((t) => t.stop());
     stream = mic;
     enabled = true;
     apply();
     try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch { /* */ }
     relay.start(stream);
+    try { micAnalyser = actx.createAnalyser(); micAnalyser.fftSize = 256; actx.createMediaStreamSource(stream).connect(micAnalyser); } catch { micAnalyser = null; }
     clearInterval(watchdog);
     clearInterval(levelTimer);
     watchdog = setInterval(() => { checkPeers(); onChangeIfRelayChanged(); }, 2000);
@@ -276,6 +297,12 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
       for (const [id, at] of heardAt) {
         const talking = Date.now() - at < 700;
         if (talking !== (relayTalking.get(id) ?? false)) { relayTalking.set(id, talking); changed = true; }
+      }
+      // Moj mikrofon: da i ja vidim da me telefon čuje.
+      if (micAnalyser) {
+        micAnalyser.getByteTimeDomainData(buf);
+        const meNow = Math.max(...buf.map((v) => Math.abs(v - 128))) > 12;
+        if (meNow !== meTalking) { meTalking = meNow; changed = true; }
       }
       peers.forEach((p) => {
         if (!p.analyser) return;
@@ -307,11 +334,14 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
     enabled = false;
     relay.stop();
     heardAt.clear();
+    micAnalyser = null;
+    meTalking = false;
     clearInterval(levelTimer);
     clearInterval(watchdog);
     for (const id of [...peers.keys()]) closePeer(id);
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { /* */ }
     onChange();
   }
 
@@ -328,7 +358,7 @@ export function createVoice({ myId, send, sendPeer, onChange }) {
     state: stateOf,
     get relay() { return hasRelay(); },
     get error() { return error; },
-    talking: (id) => !!peers.get(id)?.talking || !!relayTalking.get(id),
+    talking: (id) => (id === myId ? enabled && talkTime && meTalking : !!peers.get(id)?.talking || !!relayTalking.get(id)),
     connected: (id) => ['connected', 'relay'].includes(stateOf(id)),
     // Za automatske probe.
     debug: () => ({

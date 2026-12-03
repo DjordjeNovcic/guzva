@@ -97,8 +97,6 @@ const visibleAt = (schedule, t) => schedule
 
 let flush = null;
 
-// Online: telefon pokazuje tvoje mesto, zbir i poene — tabla se ne otvara sama.
-export const boardSteps = /^$/;
 
 export function start(ctx) {
   const twists = pickTwists('mole', TWISTS, ROUNDS).map((t) => t.id);

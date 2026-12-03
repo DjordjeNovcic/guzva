@@ -429,6 +429,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
   function show(html, mode = '') {
     document.body.className = `player ${mode} ${state?.online && joined ? 'online' : ''} ${boardHidden() ? 'board-hidden' : ''}`;
+    setBoardTall(!!state?.online && joined && !boardHidden() && (state.phase === 'final' || (state.phase === 'game' && TALL_STEPS.test(String(state.game?.step ?? '')))));
     const focused = document.activeElement?.name;
     stampFx(html);
     app.innerHTML = html;
@@ -769,6 +770,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
   // da tekst posle skaliranja na širinu telefona ostane čitljiv.
   const BOARD_W = 854;
   const BOARD_H = 480;
+  // Za objavu rezultata (i između igara) tabla je viša — više mesta za spisak i krupnije se čita.
+  const BOARD_H_TALL = 760;
+  const TALL_STEPS = /^(reveal|result|pop|boom|splash|winner)$/;
+  let boardH = BOARD_H;
+  let fitWrap = () => {};
   let boardFrame = null;
   let boardReady = false;
   let boardPending = null;
@@ -793,15 +799,32 @@ export function startPlayer(app, code, { creator = false } = {}) {
     wrap.append(boardFrame);
     document.body.prepend(wrap);
     const fit = () => {
-      const scale = Math.min(window.innerWidth, 720) / BOARD_W;
+      // Visoka tabla ne sme da pojede više od ~45 % ekrana (dole ostaje tvoj rezultat).
+      const scale = Math.min(Math.min(window.innerWidth, 720) / BOARD_W, (window.innerHeight * 0.45) / boardH);
       boardFrame.style.transform = `scale(${scale})`;
-      wrap.style.height = `${BOARD_H * scale}px`;
+      boardFrame.style.height = `${boardH}px`;
+      wrap.style.height = `${boardH * scale}px`;
       wrap.style.width = `${BOARD_W * scale}px`;
-      document.documentElement.style.setProperty('--board-h', `${BOARD_H * scale}px`);
+      document.documentElement.style.setProperty('--board-h', `${boardH * scale}px`);
     };
+    fitWrap = fit;
     fit();
     window.addEventListener('resize', fit);
     keepAwake();
+  }
+
+  function setBoardTall(tall) {
+    const h = tall ? BOARD_H_TALL : BOARD_H;
+    if (h === boardH) return;
+    boardH = h;
+    fitWrap();
+    const root = boardFrame?.contentDocument?.getElementById('app');
+    if (root) {
+      root.style.minHeight = `${boardH}px`;
+      fitBoard(root);
+      clearTimeout(fitLater);
+      fitLater = setTimeout(() => fitBoard(root), 500);
+    }
   }
 
   let lastBoard = null;
@@ -831,27 +854,39 @@ export function startPlayer(app, code, { creator = false } = {}) {
   // Tabla je krupna da bi se čitala na telefonu; ako neki ekran igre ne stane po visini,
   // samo taj ekran se malo umanji (umesto da bude odsečen).
   function fitBoard(root) {
-    // Meri se stvarni sadržaj (od najvišeg do najnižeg elementa), jer sadržaj centriran u
-    // ekranu ume da „viri“ i gore i dole. Posle umanjenja raspored se ponekad opet razvuče,
-    // pa se meri i umanjuje u nekoliko koraka dok ne stane.
+    // Meri se stvarni sadržaj (od najvišeg do najnižeg i od najlevljeg do najdešnjeg elementa),
+    // jer sadržaj centriran u ekranu ume da „viri“. Ekran koji ne staje se umanji, a ekran sa
+    // malo sadržaja (npr. spisak od 3 igrača) se UVEĆA da se na telefonu lepo čita.
+    // Posle promene raspored se ponekad opet razvuče, pa se meri u nekoliko koraka.
     const measure = () => {
-      let top = 0; let bottom = BOARD_H;
+      let top = Infinity; let bottom = -Infinity; let left = Infinity; let right = -Infinity;
+      let cTop = Infinity; let cBottom = -Infinity;
       const view = root.ownerDocument.defaultView;
       root.querySelectorAll('*').forEach((el) => {
         const r = el.getBoundingClientRect();
-        // Ukrasi i efekti (aria-hidden: čestice, praskovi, vatromet) ne smeju da smanje tablu.
+        // Ukrasi i efekti (aria-hidden: čestice, praskovi, vatromet) ne smeju da menjaju veličinu table.
         if (!r.width || !r.height || el.closest('[aria-hidden="true"]') || view.getComputedStyle(el).position === 'fixed') return;
-        if (r.top < top) top = r.top;
-        if (r.bottom > bottom) bottom = r.bottom;
+        top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom);
+        // Za uvećanje se gleda samo pravi sadržaj — pozadine i okviri preko cele table se ne računaju.
+        if (r.width >= BOARD_W * 0.9 || r.height >= boardH * 0.9) return;
+        cTop = Math.min(cTop, r.top); cBottom = Math.max(cBottom, r.bottom);
+        left = Math.min(left, r.left); right = Math.max(right, r.right);
       });
-      return bottom - top + 6;
+      if (top === Infinity || cTop === Infinity) return null;
+      return { h: Math.max(bottom, boardH) - Math.min(top, 0) + 6, ch: cBottom - cTop + 24, cw: right - left + 24 };
     };
     let zoom = 1;
     root.style.zoom = '';
+    const first = measure();
+    // Uvećanje: samo do 1,6× i samo koliko dozvole širina i visina sadržaja.
+    if (first && first.h <= boardH + 1) {
+      const up = Math.min(1.6, boardH / first.ch, BOARD_W / first.cw) * 0.96;
+      if (up > 1.08) { zoom = up; root.style.zoom = zoom.toFixed(3); }
+    }
     for (let i = 0; i < 5; i++) {
-      const need = measure();
-      if (need <= BOARD_H + 1) break;
-      zoom = Math.max(0.5, zoom * (BOARD_H / need) * 0.985);
+      const m = measure();
+      if (!m || m.h <= boardH + 1) break;
+      zoom = Math.max(0.5, zoom * (boardH / m.h) * 0.985);
       root.style.zoom = zoom.toFixed(3);
     }
   }

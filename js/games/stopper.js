@@ -103,8 +103,6 @@ function makeCfg(round, twist) {
   return cfg;
 }
 
-// Online: telefon pokazuje pogodak i poene — tabla se ne otvara sama.
-export const boardSteps = /^$/;
 
 export function start(ctx) {
   const twists = pickTwists('stopper', TWISTS, ROUNDS).map((t) => t.id);

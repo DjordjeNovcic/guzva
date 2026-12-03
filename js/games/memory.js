@@ -47,8 +47,8 @@ export const TWISTS = [
 ]
 const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 
-// Online: niz se pokazuje i na samom telefonu (krupnije nego na umanjenoj tabli), rezultat takođe — tabla ne treba.
-export const boardSteps = /^$/;
+// Online: niz se pokazuje i na samom telefonu (krupnije) — tabla tek za objavu rezultata.
+export const boardSteps = /^reveal$/;
 
 export function start(ctx) {
   const twists = pickTwists('memory', TWISTS, ROUNDS).map((t) => t.id);

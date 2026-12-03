@@ -2096,3 +2096,21 @@ html.native-app .home-foot a { text-decoration: none; }
 .voice-invite { grid-column: 1 / -1; margin: 0; padding: 8px 12px; border-radius: 12px; background: #ffe600; color: #111118; border: 3px solid #111118; font-weight: 700; font-size: 15px; animation: voice-invite-in .35s cubic-bezier(.3, 1.4, .5, 1); }
 @keyframes voice-invite-in { from { transform: scale(.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .voice-bar .toggle.nudge, .voice-invite { animation: none; } }
+
+/* 📊 Rezultat runde na telefonu kad je tabla sakrivena (online) */
+.round-table { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 20; max-height: 38dvh; overflow-y: auto;
+  background: #fff; color: #111118; border: 3px solid #111118; border-radius: 16px; box-shadow: 4px 4px 0 #111118; padding: 8px 10px; animation: rt-in .35s cubic-bezier(.3, 1.3, .5, 1) calc(var(--t, 0ms) + .6s) backwards; }
+@keyframes rt-in { from { transform: translateY(120%); } }
+.rt-title { margin: 0 0 4px; font-weight: 900; font-size: 14px; }
+.round-table ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.round-table li { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 10px; font-weight: 700; font-size: 15px; }
+.round-table li.me { background: #e8eeff; }
+.round-table li.up .rt-delta { animation: pts-pop .5s cubic-bezier(.2, 1.4, .4, 1) calc(var(--t, 0ms) + .9s) backwards; }
+.rt-place { width: 22px; color: #5a5f78; font-size: 13px; }
+.round-table .avatar { font-size: 20px; }
+.round-table .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-delta { font-size: 13px; padding: 1px 7px; border-radius: 999px; }
+.rt-delta.plus { background: #2bd47d; color: #0b3b22; }
+.rt-delta.minus { background: #ff8a8a; color: #4a0b0b; }
+.rt-score { min-width: 28px; text-align: right; font-size: 17px; }
+@media (prefers-reduced-motion: reduce) { .round-table { animation: none; } }

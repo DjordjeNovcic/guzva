@@ -1,4 +1,4 @@
-import { keepScreenOn, setupNative } from './native.js';
+import { isNative, keepScreenOn, setupNative } from './native.js';
 import { SAVE_MAX_AGE, startHost } from './host.js';
 import { startPlayer } from './player.js';
 import { enableTapFx, esc, makeCode, pruneStore } from './ui.js';
@@ -19,7 +19,7 @@ window.addEventListener('beforeinstallprompt', (event) => {
   installPrompt = event;
   document.querySelector('[data-home-install]')?.removeAttribute('hidden');
 });
-const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const standalone = () => isNative() || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 setupNative();

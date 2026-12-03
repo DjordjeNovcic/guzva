@@ -9,6 +9,7 @@
 //        ?emu    → Firebase emulator na ovom računaru (port 9000), za automatske probe
 //        inače   → Firebase ako je popunjen js/firebase-config.js, a ako nije — lokalno
 import { firebaseConfig } from './firebase-config.js';
+import { isNative } from './native.js';
 
 const params = new URLSearchParams(location.search);
 export const NET_MODE = params.has('local') ? 'local'
@@ -138,7 +139,13 @@ function loadSdk() {
     // Anonimna prijava (bez imena i lozinke) — da baza zna ko šta piše.
     // Bez interneta (ili kad je Google blokiran) prijava ne stiže — posle 12 s odustajemo.
     const authMod = await import('../vendor/firebase/firebase-auth.js');
-    const auth = authMod.getAuth(app);
+    // U iPhone aplikaciji getAuth() visi (čeka skriveni prozor za prijavu preko Google-a, koji tu
+    // ne radi) — nama treba samo anonimna prijava, pa auth pravimo bez tog dela.
+    let auth;
+    if (isNative()) {
+      try { auth = authMod.initializeAuth(app, { persistence: [authMod.indexedDBLocalPersistence, authMod.browserLocalPersistence] }); }
+      catch { auth = authMod.getAuth(app); } // već napravljen
+    } else auth = authMod.getAuth(app);
     const user = auth.currentUser ?? await withTimeout(new Promise((resolve) => {
       const off = authMod.onAuthStateChanged(auth, (u) => { if (u) { off(); resolve(u); } });
       authMod.signInAnonymously(auth).catch(() => {});

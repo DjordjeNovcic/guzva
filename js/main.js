@@ -1,4 +1,5 @@
 import { isNative, keepScreenOn, setupNative } from './native.js';
+import { APP_STORE_URL, appleLogo, offerApp } from './store.js';
 import { SAVE_MAX_AGE, startHost } from './host.js';
 import { startPlayer } from './player.js';
 import { enableTapFx, esc, makeCode, pruneStore } from './ui.js';
@@ -130,7 +131,8 @@ function renderHome(view = 'start', error = '') {
       </div>
       ${standalone() ? '' : `
         <button class="link install-btn" data-home-install ${installPrompt ? '' : 'hidden'}>📲 ${L('Instaliraj na telefon', 'Install on your phone')}</button>
-        ${isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
+        ${offerApp() ? `<a class="store-btn" href="${APP_STORE_URL}">${appleLogo} <span><small>${L('Preuzmi iz', 'Download on the')}</small>App Store</span></a>`
+          : isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
       <button class="chip-link about-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
       <footer class="home-foot"><a href="privacy.html">${L('Privatnost', 'Privacy')}</a> · <a href="mailto:ludnica.igra@gmail.com">${L('Kontakt', 'Contact')}</a>${isNative() ? '' : ' · © 2026 Ludnica!'}</footer>`,
     new: `

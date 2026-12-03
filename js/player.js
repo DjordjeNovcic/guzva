@@ -3,6 +3,7 @@ import { NET_MODE, PROTO, connect, netFlags } from './net.js';
 import { gamesWord, getLang, L, ordinal, setLang } from './i18n.js';
 import { AVATARS, PID_RE, confetti, esc, joinUrl, morph, qrSvg, store, uid } from './ui.js';
 import { isNative } from './native.js';
+import { APP_STORE_URL, appLive, offerApp } from './store.js';
 import { musicMuted, musicVolume, needsTap, onSoundState, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound, wake as wakeSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
 import { burstOf, count321 } from './games/common.js';
@@ -562,6 +563,12 @@ export function startPlayer(app, code, { creator = false } = {}) {
           <h2>${L(`${totalPlace}. mesto na žurci!`, `${ordinal(totalPlace)} place in the party!`)}</h2>
           <p>${L(`Ukupno: <b>${me?.total ?? 0}</b> bodova za žurku`, `Total: <b>${me?.total ?? 0}</b> party points`)}</p>
           <button class="btn share-card-btn" data-action="share-card">📸 ${L('Podeli rezultat', 'Share the result')}</button>
+          ${offerApp() ? `
+            <a class="store-card" href="${APP_STORE_URL}">
+              <img src="icons/icon-192.png" alt="" width="52" height="52">
+              <span><b>${L('Sledeći put ti vodi žurku!', 'Host the next party!')}</b><small>${L('Skini Ludnicu — besplatno', 'Get Ludnica — free')}</small></span>
+              <span class="store-get">${L('Preuzmi', 'Get')}</span>
+            </a>` : ''}
           ${isVip ? `
             <button class="btn primary big" data-action="spin">🎡 ${L('Točak kazne', 'Forfeit wheel')}</button>
             <button class="btn" data-action="lobby">${L('Nova žurka', 'New party')} 🎉</button>` : `<p class="muted">${L('Gledaj tablu — sledi Točak kazne? 😈', 'Watch the board — forfeit wheel next? 😈')}</p>`}
@@ -713,9 +720,11 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
   async function share() {
     const text = L(`🎉 Zovem te u Ludnicu! Soba ${code} — otvori link, upiši ime i uđi:`, `🎉 Join me in Ludnica! Room ${code} — open the link, type your name and you're in:`);
+    // Kad je aplikacija u prodavnici — link za nju ide na kraj poruke (ulazak i dalje preko sajta, bez instaliranja).
+    const appLine = appLive() ? `\n\n📲 ${L('Ludnica ima i aplikaciju:', 'Ludnica is also an app:')} ${APP_STORE_URL}` : '';
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Ludnica!', text, url: link });
+        await navigator.share(appLine ? { title: 'Ludnica!', text: `${text}\n${link}${appLine}` } : { title: 'Ludnica!', text, url: link });
         return;
       }
       await navigator.clipboard.writeText(link);

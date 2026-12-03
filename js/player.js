@@ -1,7 +1,7 @@
 // Telefon igrača. Prikazuje ono što mu glavni ekran pošalje i šalje nazad dodire.
 import { NET_MODE, PROTO, connect, netFlags } from './net.js';
 import { gamesWord, getLang, L, ordinal, setLang } from './i18n.js';
-import { AVATARS, PID_RE, confetti, esc, joinUrl, morph, store, uid } from './ui.js';
+import { AVATARS, PID_RE, confetti, esc, joinUrl, morph, qrSvg, store, uid } from './ui.js';
 import { isNative } from './native.js';
 import { musicMuted, musicVolume, needsTap, onSoundState, play, setMusicDucked, setMusicMuted, startMusic, stopMusic, unlock as unlockSound, wake as wakeSound } from './sound.js';
 import { GAMES, GAME_ORDER, metaOf } from './games/index.js';
@@ -254,6 +254,8 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (action === 'games') { local.gamesOpen = !local.gamesOpen; render(); }
     if (action === 'penalties') { local.penaltiesOpen = !local.penaltiesOpen; render(); }
     if (action === 'share') share();
+    if (action === 'copy') copyLink();
+    if (action === 'qr') { local.qrBig = !local.qrBig; render(); }
     if (action === 'resume') net.send('resume');
     if (action === 'board') { boardAlways = !boardAlways; store.set('ludnica:board', boardAlways ? 'open' : 'auto'); render(); requestAnimationFrame(() => { if (board != null) updateBoard(board); }); }
     if (action === 'share-card') shareCard(state, id).catch(() => {});
@@ -673,19 +675,44 @@ export function startPlayer(app, code, { creator = false } = {}) {
 
   // --- online: poziv drugih i tabla umesto TV-a -----------------------------
   function renderInvite() {
+    const qr = qrSvg(link);
     return `
       <div class="invite">
-        <div class="invite-row">
-          <div><p class="muted small">${L('Šifra sobe', 'Room code')}</p><div class="invite-code">${esc(code)}</div></div>
-          <button class="btn primary" data-action="share">📤 ${L('Pozovi', 'Invite')}</button>
+        <p class="invite-title">🎉 ${L('Pozovi društvo', 'Invite your friends')}</p>
+        <div class="invite-main">
+          ${qr ? `<button class="invite-qr" data-action="qr" aria-label="${L('Uvećaj QR kod', 'Enlarge QR code')}">${qr}</button>` : ''}
+          <div class="invite-info">
+            <p class="muted small">${L('Šifra sobe', 'Room code')}</p>
+            <div class="invite-code">${esc(code)}</div>
+            <p class="muted small">${qr ? L('Pored tebe? Neka skeniraju kod kamerom.', 'Next to you? Let them scan the code.') : ''}</p>
+          </div>
+        </div>
+        <div class="invite-btns">
+          <button class="btn primary" data-action="share">📤 ${L('Pošalji pozivnicu', 'Send invite')}</button>
+          <button class="btn invite-copy" data-action="copy" aria-label="${L('Kopiraj link', 'Copy link')}">📋</button>
         </div>
         ${toast ? `<p class="toast">${esc(toast)}</p>` : ''}
-        ${creator ? `<p class="muted small">📱 ${L('Tvoj telefon vodi igru — ne zaključavaj ga i ne izlazi iz browsera.', "Your phone runs the game — don't lock it or leave the browser.")}</p>` : ''}
-      </div>`;
+        ${creator ? `<p class="muted small invite-note">📱 ${isNative() ? L('Tvoj telefon vodi igru — ne zaključavaj ga i ne izlazi iz aplikacije.', "Your phone runs the game — don't lock it or leave the app.") : L('Tvoj telefon vodi igru — ne zaključavaj ga i ne izlazi iz browsera.', "Your phone runs the game — don't lock it or leave the browser.")}</p>` : ''}
+      </div>
+      ${local.qrBig && qr ? `
+        <div class="qr-big" data-action="qr" role="dialog" aria-label="QR">
+          <div class="qr-big-card">
+            <div class="qr-big-code">${qr}</div>
+            <div class="invite-code">${esc(code)}</div>
+            <p>${L('Skeniraj kamerom telefona', 'Scan with the phone camera')}</p>
+            <p class="muted small">${L('Dodirni bilo gde da zatvoriš', 'Tap anywhere to close')}</p>
+          </div>
+        </div>` : ''}`;
+  }
+
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(link); toast = L('Link kopiran ✅ — pošalji ga u grupu', 'Link copied ✅ — send it to the group'); }
+    catch { toast = link; }
+    render();
   }
 
   async function share() {
-    const text = L(`🎉 Ludnica! Zovem te na žurku — soba ${code}. Otvori link, upiši ime i uđi (ništa se ne instalira):`, `🎉 Ludnica! Join my party — room ${code}. Open the link, type your name and you're in (nothing to install):`);
+    const text = L(`🎉 Zovem te u Ludnicu! Soba ${code} — otvori link, upiši ime i uđi:`, `🎉 Join me in Ludnica! Room ${code} — open the link, type your name and you're in:`);
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Ludnica!', text, url: link });

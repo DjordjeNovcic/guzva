@@ -31,7 +31,7 @@ Sve što App Store Connect traži, spremno za kopiranje. Slike su u `screenshots
 Ludnica! je žurka u džepu: 27 brzih, ludih igara za društvo, od 2 do 10 igrača.
 
 Kako se igra:
-• Jedan telefon ili laptop napravi sobu, ostali uđu QR kodom ili šifrom od 4 slova — ništa ne mora da se instalira.
+• Jedan telefon ili laptop napravi sobu, ostali uđu QR kodom ili šifrom od 4 slova — drugari mogu da uđu i bez aplikacije, iz browsera.
 • Igrajte na TV-u (svi u istoj sobi) ili samo telefonima, i na daljinu uz glas.
 • Igre idu jedna za drugom, a na kraju poslednjeg čeka 🎡 Točak kazne.
 
@@ -58,7 +58,7 @@ Bez naloga, bez reklama, bez praćenja.
 Ludnica! is a party in your pocket: 27 quick, crazy games for 2 to 10 friends.
 
 How it works:
-• One phone or laptop creates a room, everyone else joins with a QR code or a 4-letter code — nothing to install.
+• One phone or laptop creates a room, everyone else joins with a QR code or a 4-letter code — friends can join without the app, right from the browser.
 • Play on a TV (all in one room) or phones only, even remotely with voice chat.
 • Games follow one after another, and the 🎡 Forfeit Wheel waits for whoever comes last.
 
@@ -92,13 +92,14 @@ No accounts, no ads, no tracking.
 Ludnica! is a local multiplayer party game. It needs at least 2 devices in the same room.
 
 How to test with ONE iPhone:
-1. Open the app → "New game" → "On a TV or laptop".
-   A room with a 4-letter code and a QR code appears (this screen is the game board).
+1. Open the app → "New game" → "Phones only".
+   A room with a 4-letter code and a QR code appears.
 2. On a Mac/PC browser open https://ludnica.app/ → "Join a game",
    type the 4-letter code and a name. (Or scan the QR code with a second phone.)
-3. Back on the iPhone tap "Start the party" and then "Ready" on both screens.
+3. Back on the iPhone tap "Start the party", then "Ready" on both screens.
 
-Alternatively, choose "Phones only" on the iPhone and join from the browser the same way.
+Alternatively: "New game" → "On a TV or laptop" → "Or use this phone as the board",
+and join from the browser the same way (the iPhone then shows the game board).
 
 No login is required. Microphone is used only if the player taps "Voice" in an online room.
 Motion sensors are used by some games (Duel, Statue, Rodeo, Champagne); they also have tap fallbacks.
@@ -111,4 +112,4 @@ Contact: ludnica.igra@gmail.com
 ## Slike
 
 `screenshots/sr-1…6.png` (srpski) i `screenshots/en-1…6.png` (engleski). U App Store Connect → verzija → **iPhone 6.9" Display** → prevuci svih 6.
-Prave ih `../../scripts/` + snimci iz igre (pravljeno Playwright-om iz prave igre).
+Pravljeno Playwright-om iz prave igre (27 igara, bez lavirinta).

@@ -166,6 +166,9 @@ function planRound(round, twist) {
 // Glavni ekran
 // ---------------------------------------------------------------------------
 
+// Online: telefon pokazuje tvoje vreme, mesto i poene — tabla se ne otvara sama.
+export const boardSteps = /^$/;
+
 export function start(ctx) {
   ctx.state.game = {
     id: 'reflex',

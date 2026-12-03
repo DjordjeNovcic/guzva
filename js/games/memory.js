@@ -49,6 +49,9 @@ export const TWISTS = [
 ];
 const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 
+// Online: tabla samo dok se simboli pale; rezultat (tačan niz i tvoj niz) je već na telefonu.
+export const boardSteps = /^show$/;
+
 export function start(ctx) {
   const twists = pickTwists('memory', TWISTS, ROUNDS).map((t) => t.id);
   ctx.state.game = { id: 'memory', nonce: Math.random().toString(36).slice(2, 7), round: 0, rounds: ROUNDS, step: 'intro', _twists: twists };

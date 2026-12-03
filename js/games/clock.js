@@ -121,6 +121,9 @@ const need = (g) => (g.goals ? 2 : 1);
 // Glavni ekran
 // ---------------------------------------------------------------------------
 
+// Online: telefon pokazuje tvoje vreme, cilj, grešku i poene — tabla se ne otvara sama.
+export const boardSteps = /^$/;
+
 export function start(ctx) {
   ROUND_LIST = makeRounds();
   ctx.state.game = {

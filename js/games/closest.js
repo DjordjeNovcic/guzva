@@ -637,6 +637,9 @@ export function parseNum(raw) {
   return Number.isFinite(n) ? n : NaN;
 }
 
+// Online: telefon pokazuje tačan odgovor, tvoju procenu, mesto i poene — tabla se ne otvara sama.
+export const boardSteps = /^$/;
+
 export function start(ctx) {
   const QUESTIONS = byLang({ sr: QUESTIONS_SR, en: QUESTIONS_EN });
   const rounds = randPick([4, 5, 5, 6]);

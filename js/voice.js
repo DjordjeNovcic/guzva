@@ -5,6 +5,7 @@
 // pravila (pre „Spreman“) i između igara; dok igra traje, sve je utišano.
 import { L } from './i18n.js';
 import { turnConfig } from './turn-config.js';
+import { authToken } from './net.js';
 import { createRelay } from './voice-relay.js';
 
 // Za probe: ?relayonly — bez direktnih veza, sve preko baze.
@@ -19,14 +20,16 @@ let ICE = STUN;
 let relayReady = null;
 
 // Relej (TURN, Cloudflare) — kratkotrajne pristupne podatke daje naš Worker (turn-config.js).
-// Pita se kad neko uključi glas; podaci važe 24 h, pa ih posle 12 h tražimo ponovo.
+// Pita se kad neko uključi glas; podaci važe 2 h, pa ih posle 1 h tražimo ponovo.
+// Worker daje podatke samo prijavljenom igraču (Firebase token u zaglavlju).
 let relayAt = 0;
 function loadRelay() {
   const { url } = turnConfig;
   if (!url || new URLSearchParams(location.search).has('noturn')) return Promise.resolve(false);
-  if (relayReady && Date.now() - relayAt > 12 * 3600 * 1000) relayReady = null;
+  if (relayReady && Date.now() - relayAt > 3600 * 1000) relayReady = null;
   relayReady ??= Promise.race([
-    fetch(url, { method: 'POST' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))),
+    authToken().then((token) => fetch(url, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {} }))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))),
     new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000)),
   ])
     .then((data) => {

@@ -150,11 +150,18 @@ function loadSdk() {
       const off = authMod.onAuthStateChanged(auth, (u) => { if (u) { off(); resolve(u); } });
       authMod.signInAnonymously(auth).catch(() => {});
     }), 12000);
-    return { db, database: db.getDatabase(app), uid: user.uid };
+    return { db, database: db.getDatabase(app), uid: user.uid, user };
   })();
   // Neuspeh se ne pamti — sledeći pokušaj („Pokušaj ponovo“) kreće ispočetka.
   sdk.catch(() => { sdk = null; });
   return sdk.catch(() => { throw new Error('netfail'); });
+}
+
+// Dokaz da je ovo pravi igrač (kratkotrajni Firebase token) — traži ga relej za glas.
+// null kad nema prijave (lokalne probe, bez interneta).
+export async function authToken() {
+  if (NET_MODE !== 'firebase' || !sdk) return null;
+  try { const { user } = await sdk; return user ? await user.getIdToken() : null; } catch { return null; }
 }
 
 // uidOf(igrač) → nalog igrača (glavni ekran ga zna iz poruke za ulazak); treba za sanduče.

@@ -1,8 +1,8 @@
-// Automatske probe za blic igre: Lavirint, Zaustavi u okviru, Kamen-papir-makaze.
+// Automatske probe za blic igre: Zaustavi u okviru, Kamen-papir-makaze.
 //   python3 -m http.server 4180 &
 //   node tests/blitz.cjs <igra>[@preokreti] [http://localhost:4180] [folder-za-slike]
-//   igra: maze | stopper | rps | mole | straws | memory | all
-//   Bez @ igra ide sa ?twist=off (klasika); npr. „maze@key,ice“ nameće preokrete redom po rundama.
+//   igra: stopper | rps | mole | straws | memory | all
+//   Bez @ igra ide sa ?twist=off (klasika); npr. „rps@fast,double“ nameće preokrete redom po rundama.
 //   „all“ pušta svaku igru klasično i još po jednu-dve runde sa preokretima (RUNS dole).
 const { chromium } = require('playwright');
 
@@ -305,7 +305,7 @@ const scenarios = {
 };
 
 // „all“: svaka igra klasično, pa još po jedan prolaz sa nametnutim preokretima.
-const RUNS = ['maze', 'maze@ice,key', 'maze@portals,invert', 'stopper', 'stopper@double,shrink,ghost,runaway,mini', 'rps', 'rps@fast,double', 'mole', 'mole@waves,twins', 'straws', 'straws@shortest,peek,joker', 'memory@double,fast'];
+const RUNS = ['stopper', 'stopper@double,shrink,ghost,runaway,mini', 'rps', 'rps@fast,double', 'mole', 'mole@waves,twins', 'straws', 'straws@shortest,peek,joker', 'memory@double,fast'];
 
 (async () => {
   const browser = await chromium.launch();

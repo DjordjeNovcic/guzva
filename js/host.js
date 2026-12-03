@@ -72,10 +72,17 @@ export function startHost(app, { speed = 1, online = false, only = false, autore
   }
   if (restore) {
     state.players = (restore.players ?? []).map((p) => ({ ...p, connected: false }));
-    state.selected = restore.selected ?? state.selected;
+    // Sačuvana soba može da pominje igru koje više nema (npr. izbačen Lavirint) — nju preskačemo.
+    state.selected = (restore.selected ?? state.selected).filter((g) => GAMES[g]);
     state.penalties = restore.penalties ?? [];
-    state.gameId = restore.gameId ?? state.gameId;
+    state.gameId = GAMES[restore.gameId] ? restore.gameId : state.gameId;
     state.party = restore.party ?? null;
+    if (state.party?.queue) {
+      const { queue, index = 0 } = state.party;
+      state.party.index = queue.slice(0, index).filter((g) => GAMES[g]).length;
+      state.party.queue = queue.filter((g) => GAMES[g]);
+      if (state.party.next && !GAMES[state.party.next]) delete state.party.next;
+    }
     if (restore.phase === 'game' || (restore.phase === 'final' && state.party && !state.party.done)) {
       // Igra koja je trajala kreće ispočetka (njene tajne i tajmeri su nestali sa starom stranicom).
       state.phase = 'resume';

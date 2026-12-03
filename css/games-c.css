@@ -1341,3 +1341,31 @@ body.player .huge.pk-ph { position: relative; filter: none; line-height: 1; font
   .ch-drop b { opacity: .4; } .ch-spot { opacity: 1; }
 }
 /* ===== /C1 ===== */
+
+/* ✊ Kamen-papir-makaze: rezultat na telefonu — presuda + ko je šta bacio */
+.player .tap-zone.rps-res { justify-content: flex-start; gap: 10px; overflow-y: auto; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: 24px; }
+.rps-verdict { margin: 0; font: 900 44px/1 var(--font); letter-spacing: -1px; -webkit-text-stroke: 2px #111118; paint-order: stroke fill; text-shadow: 4px 4px 0 #111118; transform: rotate(-3deg); animation: rps-verdict .45s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+.rps-verdict.win { color: #ffe600; }
+.rps-verdict.draw { color: #fff; }
+.rps-verdict.lose { color: #ff8a8a; }
+@keyframes rps-verdict { from { transform: scale(.3) rotate(-12deg); opacity: 0; } }
+.rps-me { display: flex; align-items: center; gap: 12px; width: min(380px, 100%); padding: 10px 14px; background: #fff; color: #111118; border: 3px solid #111118; border-radius: 16px; box-shadow: 4px 4px 0 #111118; text-align: left; font-weight: 800; }
+.rps-me > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
+.rps-me small { color: #5a5f78; font-weight: 700; }
+.rps-me-hand { font-size: 46px; line-height: 1; }
+.rps-me-hand .hand-art, .rps-list .hand .hand-art { font-size: 1em; }
+.rps-me .pts { font-size: 26px; }
+.rps-who { margin: 4px 0 0; font-weight: 700; }
+.rps-who b { color: #ffe600; }
+.rps-list { list-style: none; margin: 0; padding: 0; width: min(380px, 100%); display: flex; flex-direction: column; gap: 6px; }
+.rps-list li { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 12px; background: rgba(255, 255, 255, .12); border: 2px solid transparent; text-align: left; }
+.rps-list li.win { background: #ffe600; color: #111118; border-color: #111118; }
+.rps-list li.me { outline: 3px dashed rgba(255, 255, 255, .6); outline-offset: 2px; }
+.rps-list .avatar { font-size: 24px; }
+.rps-list .name { flex: 1; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rps-list .hand { font-size: 30px; line-height: 1; }
+.rps-list .pts { min-width: 58px; text-align: right; }
+/* Tabla: ko je pobedio, krupno */
+.rps-winners { margin: 6px 0 4px; font-size: clamp(26px, calc(3.4 * var(--vw1, 1vw)), 54px); color: #ffe600; -webkit-text-stroke: 2px #111118; paint-order: stroke fill; text-shadow: 4px 4px 0 #111118; position: relative; z-index: 2; }
+.rps-list li.win .pts { color: #111118; }
+.tap-zone.rps-res .round-label { position: static; margin: 0 0 4px; }

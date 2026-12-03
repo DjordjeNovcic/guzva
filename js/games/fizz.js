@@ -50,8 +50,6 @@ const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 
 let flush = null;
 
-// Online: telefon pokazuje tvoje mesto i poene — tabla se ne otvara sama.
-export const boardSteps = /^$/;
 
 export function start(ctx) {
   const twists = pickTwists('fizz', TWISTS, ROUNDS).map((t) => t.id);

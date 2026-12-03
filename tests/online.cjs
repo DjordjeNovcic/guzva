@@ -63,7 +63,7 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
   await creator.waitForSelector('.center-card [data-action=lobby]', { timeout: 30000 });
   const finalBoard = await boardText(players[1].page);
   if (!finalBoard.includes('Kraj žurke')) errors.push(`tabla ne pokazuje kraj igre: ${finalBoard.slice(0, 80)}`);
-  if (SHOTS) await players[1].page.screenshot({ path: `${SHOTS}/o4-kraj.png` });
+  if (SHOTS) { await players[1].page.waitForTimeout(3500); await players[1].page.screenshot({ path: `${SHOTS}/o4-kraj.png` }); }
 
   // --- Nazad u sobu, pa Bomba izabrana sa kreatorovog telefona ---
   await creator.click('[data-action=lobby]');

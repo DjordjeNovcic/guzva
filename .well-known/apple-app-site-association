@@ -1,0 +1,12 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.djordjenovcic.ludnica"],
+        "components": [
+          { "/": "/", "?": { "room": "?*" }, "comment": "pozivnica u sobu otvara aplikaciju" }
+        ]
+      }
+    ]
+  }
+}

@@ -2,7 +2,8 @@
 //   - prava vibracija na iPhone-u (navigator.vibrate u Safariju ne postoji),
 //   - deljenje pozivnice preko menija telefona,
 //   - ekran se ne gasi dok traje igra,
-//   - linkovi za ulazak u sobu vode na sajt (da ih otvore i oni bez aplikacije).
+//   - linkovi za ulazak u sobu vode na sajt (da ih otvore i oni bez aplikacije),
+//   - a kod onih koji imaju aplikaciju isti link otvara aplikaciju (Universal Links).
 // Na sajtu ovaj fajl ne radi ništa.
 
 export const SITE = 'https://ludnica.app/';
@@ -34,11 +35,34 @@ export function setupNative() {
     };
   }
 
+  // Lagan „klik“ pod prstom na dugmićima, kao u pravim aplikacijama (igre imaju svoje vibracije).
+  if (haptics) {
+    document.addEventListener('pointerdown', (event) => {
+      const el = event.target?.closest?.('button, a, .btn, .mode-card, summary');
+      if (!el || el.disabled || el.closest('.tap-zone')) return;
+      haptics.impact?.({ style: 'LIGHT' })?.catch?.(() => {});
+    }, { capture: true, passive: true });
+  }
+
   // Deljenje (pozivnica, slika rezultata) kroz meni telefona, ako ga webview nema.
   const share = plugin('Share');
   if (share && !navigator.share) {
     navigator.share = ({ title, text, url } = {}) => share.share({ title, text, url, dialogTitle: title });
   }
+
+  // Universal Links: dodir na pozivnicu (ludnica.app/?room=ABCD) otvara aplikaciju — pravo u tu sobu.
+  const appPlugin = plugin('App');
+  const openLink = (url) => {
+    try {
+      const room = new URL(url).searchParams.get('room');
+      if (!room || !/^[A-Za-z]{4}$/.test(room)) return;
+      const here = new URLSearchParams(location.search).get('room');
+      if (here?.toUpperCase() === room.toUpperCase()) return; // već smo u toj sobi
+      location.href = `${location.pathname}?room=${room.toUpperCase()}`;
+    } catch { /* nije naš link */ }
+  };
+  appPlugin?.addListener?.('appUrlOpen', ({ url }) => openLink(url));
+  appPlugin?.getLaunchUrl?.().then((r) => r?.url && openLink(r.url)).catch?.(() => {});
 
   // Na početnoj ekran sme normalno da se ugasi; dok je soba otvorena — ne (vidi keepScreenOn).
   plugin('KeepAwake')?.allowSleep?.().catch?.(() => {});

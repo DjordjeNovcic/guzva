@@ -1,4 +1,5 @@
-import { keepScreenOn, setupNative } from './native.js';
+import { isNative, keepScreenOn, setupNative } from './native.js';
+import { APP_STORE_URL, appleLogo, offerApp } from './store.js';
 import { SAVE_MAX_AGE, startHost } from './host.js';
 import { startPlayer } from './player.js';
 import { enableTapFx, esc, makeCode, pruneStore } from './ui.js';
@@ -19,7 +20,7 @@ window.addEventListener('beforeinstallprompt', (event) => {
   installPrompt = event;
   document.querySelector('[data-home-install]')?.removeAttribute('hidden');
 });
-const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const standalone = () => isNative() || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 setupNative();
@@ -130,16 +131,17 @@ function renderHome(view = 'start', error = '') {
       </div>
       ${standalone() ? '' : `
         <button class="link install-btn" data-home-install ${installPrompt ? '' : 'hidden'}>📲 ${L('Instaliraj na telefon', 'Install on your phone')}</button>
-        ${isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
+        ${offerApp() ? `<a class="store-btn" href="${APP_STORE_URL}">${appleLogo} <span><small>${L('Preuzmi iz', 'Download on the')}</small>App Store</span></a>`
+          : isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
       <button class="chip-link about-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
-      <footer class="home-foot"><a href="privacy.html">${L('Privatnost', 'Privacy')}</a> · <a href="mailto:ludnica.igra@gmail.com">${L('Kontakt', 'Contact')}</a> · © 2026 Ludnica!</footer>`,
+      <footer class="home-foot"><a href="privacy.html">${L('Privatnost', 'Privacy')}</a> · <a href="mailto:ludnica.igra@gmail.com">${L('Kontakt', 'Contact')}</a>${isNative() ? '' : ' · © 2026 Ludnica!'}</footer>`,
     new: `
       <p class="tagline">${L('Gde će biti tabla sa igrom?', 'Where will the game board be?')}</p>
       <div class="mode-cards">
-        <a class="mode-card ${touch ? '' : 'recommended'}" href="?host&fresh${flags}">
+        <a class="mode-card ${touch ? '' : 'recommended'}" ${isNative() ? 'href="#" data-home="tv"' : `href="?host&fresh${flags}"`}>
           <span class="mode-emoji">📺</span>
           <b>${L('Na TV-u ili laptopu', 'On a TV or laptop')}</b>
-          <span>${L('Svi ste zajedno. Ovaj ekran je tabla, a telefoni su kontroleri.', "You're all together. This screen is the board, phones are the controllers.")}</span>
+          <span>${isNative() ? L('Svi ste zajedno. Tabla je na TV-u, a telefoni su kontroleri.', "You're all together. The board is on the TV, phones are the controllers.") : L('Svi ste zajedno. Ovaj ekran je tabla, a telefoni su kontroleri.', "You're all together. This screen is the board, phones are the controllers.")}</span>
           ${touch ? '' : `<span class="badge">${L('preporuka', 'recommended')}</span>`}
         </a>
         <a class="mode-card ${touch ? 'recommended' : ''}" href="?online&fresh${flags}">
@@ -149,7 +151,18 @@ function renderHome(view = 'start', error = '') {
           ${touch ? `<span class="badge">${L('preporuka', 'recommended')}</span>` : ''}
         </a>
       </div>
-      <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
+      <button class="link back-btn" data-home="start">← ${L('Nazad', 'Back')}</button>`,
+    // U aplikaciji: tabla ide na veliki ekran (sajt), a ovaj telefon je kontroler.
+    tv: `
+      <p class="tagline">${L('Tabla na TV-u', 'Board on the TV')}</p>
+      <ol class="tv-steps">
+        <li>${L('Na TV-u ili laptopu otvori <b>ludnica.app</b>', 'On the TV or laptop open <b>ludnica.app</b>')}</li>
+        <li>${L('Klikni <b>Nova igra → Na TV-u ili laptopu</b>', 'Click <b>New game → On a TV or laptop</b>')}</li>
+        <li>${L('Ovde klikni <b>Pridruži se</b> i upiši šifru sa TV-a', 'Here, tap <b>Join</b> and enter the code from the TV')}</li>
+      </ol>
+      <button class="btn primary big" data-home="join">🚪 ${L('Pridruži se', 'Join')}</button>
+      <a class="chip-link" href="?host&fresh${flags}">${L('Ili neka ovaj telefon bude tabla', 'Or use this phone as the board')}</a>
+      <button class="link back-btn" data-home="new">← ${L('Nazad', 'Back')}</button>`,
     about: `
       <div class="about">
         <h2>${L('Kako se igra', 'How to play')}</h2>
@@ -173,7 +186,7 @@ function renderHome(view = 'start', error = '') {
           }).join('')}
         </div>
       </div>
-      <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
+      <button class="link back-btn" data-home="start">← ${L('Nazad', 'Back')}</button>`,
     join: `
       <p class="tagline">${L('Upiši šifru sobe', 'Enter the room code')}</p>
       <p class="home-sub">${L('4 slova — sa table ili iz poruke', '4 letters — from the board or the message')}</p>
@@ -183,7 +196,7 @@ function renderHome(view = 'start', error = '') {
         <button class="btn primary big" type="submit">${L('Uđi', 'Join')} 🚪</button>
         ${error ? `<p class="error">${esc(error)}</p>` : ''}
       </form>
-      <button class="link" data-home="start">← ${L('Nazad', 'Back')}</button>`,
+      <button class="link back-btn" data-home="start">← ${L('Nazad', 'Back')}</button>`,
   };
   app.innerHTML = `
     <div class="lang-pick top" role="group" aria-label="${L('Jezik', 'Language')}">${Object.entries(LANGS).map(([code, l]) => `<button class="lang-btn ${code === getLang() ? 'on' : ''}" data-lang="${code}" aria-label="${l.name}">${l.flag} ${code.toUpperCase()}</button>`).join('')}</div>
@@ -193,7 +206,7 @@ function renderHome(view = 'start', error = '') {
     </section>`;
   homeShown = true;
 
-  app.querySelectorAll('[data-home]').forEach((el) => el.addEventListener('click', () => renderHome(el.dataset.home)));
+  app.querySelectorAll('[data-home]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); renderHome(el.dataset.home); }));
   app.querySelectorAll('[data-lang]').forEach((el) => el.addEventListener('click', () => { setLang(el.dataset.lang); renderHome(view); }));
   app.querySelector('[data-home-install]')?.addEventListener('click', async () => {
     if (!installPrompt) return;

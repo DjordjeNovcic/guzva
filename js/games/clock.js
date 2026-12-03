@@ -121,6 +121,9 @@ const need = (g) => (g.goals ? 2 : 1);
 // Glavni ekran
 // ---------------------------------------------------------------------------
 
+// Online: telefon pokazuje tvoje vreme, cilj, grešku i poene — tabla se ne otvara sama.
+export const boardSteps = /^$/;
+
 export function start(ctx) {
   ROUND_LIST = makeRounds();
   ctx.state.game = {
@@ -499,7 +502,7 @@ export function renderPlayer(pc) {
       <section class="tap-zone done ok">
         <div class="huge clk-done">${stopwatchArt({ cls: 'pressed blind' })}<span class="clk-klik">${burst(L('KLIK!', 'CLICK!'), { cls: 'snap', points: 11 })}</span></div>
         <h2>${L('Stao/la si!', 'Stopped!')}</h2>
-        <p>${pc.state.online ? L('Koliko si blizu — videćeš gore na tabli 😏', 'How close were you? Check the board up top 😏') : L('Koliko si blizu — videćeš na TV-u 😏', 'How close were you? Watch the TV 😏')}</p>
+        <p>${pc.state.online ? L('Koliko si blizu — videćeš kad svi stanu 😏', 'How close were you? You\'ll see when everyone stops 😏') : L('Koliko si blizu — videćeš na TV-u 😏', 'How close were you? Watch the TV 😏')}</p>
       </section>`;
   }
   let flash = '';

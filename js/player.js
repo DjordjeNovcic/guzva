@@ -397,7 +397,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (state?.phase !== 'game') return false;
     if (state.game?.step === 'intro') return true;
     if (!state.online || boardAlways) return false;
-    return !BOARD_STEPS.test(String(state.game?.step ?? ''));
+    // Igra može sama da kaže kad joj treba tabla (boardSteps) — npr. kad telefon već pokazuje ceo rezultat.
+    const steps = GAMES[state.gameId]?.boardSteps ?? BOARD_STEPS;
+    return !steps.test(String(state.game?.step ?? ''));
   };
   // Dugme za tablu (samo online, u igri, kad nije uvodni ekran).
   const boardToggle = () => (state?.online && state.phase === 'game' && state.game?.step !== 'intro'
@@ -619,10 +621,15 @@ export function startPlayer(app, code, { creator = false } = {}) {
       return `<span class="${voice.talking(pid) ? 'talking' : ''}">${p?.avatar ?? ''} ${esc(p?.name ?? '')} ${LABEL[st] ?? '⏳'}</span>`;
     }).join('')}</div>` : '';
     if (on && others.some((pid) => voice.state(pid) === 'relay')) note += L(' · 📡 = preko servera (malo kasni)', ' · 📡 = via server (slight delay)');
+    // Glas isključen, a drugi su u glasu — jasan poziv da se priključi (dugme „diše“, imena ko priča).
+    const names = others.map((pid) => esc(state.players.find((x) => x.id === pid)?.name ?? '')).filter(Boolean);
+    const invite = !on && names.length
+      ? `<p class="voice-invite">🗣️ ${names.length === 1 ? L(`<b>${names[0]}</b> je u glasu — uključi i ti!`, `<b>${names[0]}</b> is on voice — join in!`) : L(`<b>${names.slice(0, 3).join(', ')}</b>${names.length > 3 ? ` +${names.length - 3}` : ''} su u glasu — uključi i ti!`, `<b>${names.slice(0, 3).join(', ')}</b>${names.length > 3 ? ` +${names.length - 3}` : ''} are on voice — join in!`)}</p>` : '';
     return `
       <div class="voice-bar ${compact ? 'compact' : ''}">
-        <button class="toggle ${on ? 'on' : ''}" data-action="voice" aria-pressed="${on}">
-          <span class="${on && voice.talking(id) ? 'mic-live' : ''}">${on ? '🎙️' : '🔇'}</span> ${L('Glas', 'Voice')} <b>${on ? L('uključen', 'on') : L('isključen', 'off')}</b>
+        ${invite}
+        <button class="toggle ${on ? 'on' : 'nudge'}" data-action="voice" aria-pressed="${on}">${!on && names.length ? `<i class="voice-count">${names.length}</i>` : ''}
+          <span class="${on && voice.talking(id) ? 'mic-live' : ''}">🎙️</span> ${on ? `${L('Glas', 'Voice')} <b>${L('uključen', 'on')}</b>` : `${L('Glas isključen', 'Voice off')} <b>${L('Uključi ▸', 'Turn on ▸')}</b>`}
         </button>
         <button class="toggle ${musicMuted() ? '' : 'on'}" data-action="music" aria-pressed="${!musicMuted()}">
           <span>${musicMuted() ? '🔇' : '🎵'}</span> ${L('Muzika', 'Music')} <b>${musicMuted() ? L('isključena', 'off') : L('uključena', 'on')}</b>

@@ -364,7 +364,6 @@ js/games/closest.js 🎯 Najbliži
 js/games/who.js     👀 Ko bi pre?
 js/games/imposter.js 🕵️‍♂️ Uljez
 js/games/memory.js  🧠 Memorija
-js/games/maze.js    🌀 Lavirint
 js/games/stopper.js 🎯 Zaustavi u okviru
 js/games/rps.js     ✊ Kamen, papir, makaze
 js/games/mole.js    🔨 Krtica

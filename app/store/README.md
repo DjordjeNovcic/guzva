@@ -25,10 +25,10 @@ Sve što App Store Connect traži, spremno za kopiranje. Slike su u `screenshots
 ## Opis (sr)
 
 **Promotional text**
-28 ludih igara za žurku! Telefon je dugme, TV je tabla — ili svako sa svog telefona, i na daljinu.
+27 ludih igara za žurku! Telefon je dugme, TV je tabla — ili svako sa svog telefona, i na daljinu.
 
 **Description**
-Ludnica! je žurka u džepu: 28 brzih, ludih igara za društvo, od 2 do 10 igrača.
+Ludnica! je žurka u džepu: 27 brzih, ludih igara za društvo, od 2 do 10 igrača.
 
 Kako se igra:
 • Jedan telefon ili laptop napravi sobu, ostali uđu QR kodom ili šifrom od 4 slova — ništa ne mora da se instalira.
@@ -52,10 +52,10 @@ Bez naloga, bez reklama, bez praćenja.
 ## Description (en)
 
 **Promotional text**
-28 crazy party games! Your phone is the button, the TV is the board — or everyone on their own phone, even far apart.
+27 crazy party games! Your phone is the button, the TV is the board — or everyone on their own phone, even far apart.
 
 **Description**
-Ludnica! is a party in your pocket: 28 quick, crazy games for 2 to 10 friends.
+Ludnica! is a party in your pocket: 27 quick, crazy games for 2 to 10 friends.
 
 How it works:
 • One phone or laptop creates a room, everyone else joins with a QR code or a 4-letter code — nothing to install.

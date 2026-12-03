@@ -50,6 +50,9 @@ export const sidesFor = (twist) => (twist === 'six' ? SIX : twist === 'nomid' ? 
 const PAYS = { six: [2, 3], wide: [3, 1] };
 export const paysFor = (twist) => PAYS[twist] ?? [2, 2];
 
+// Online: tabla se otvara i za zalet (telefon tada kaže „gledaj tablu“), ne samo za ishod.
+export const boardSteps = /^(runup|reveal)$/;
+
 export function start(ctx) {
   const order = shuffle(ctx.activePlayers().map((p) => p.id));
   const n = order.length;

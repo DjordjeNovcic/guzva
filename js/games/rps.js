@@ -47,6 +47,9 @@ const handName = (k) => ({ rock: L('Kamen', 'Rock'), paper: L('Papir', 'Paper'),
 // Pravila: ko koga pobeđuje.
 const RULES = { rock: ['scissors'], paper: ['rock'], scissors: ['paper'] };
 
+// Online: telefon sam pokazuje ko je šta bacio i ko je pobedio — tabla se ne otvara sama.
+export const boardSteps = /^$/;
+
 export const TWISTS = [
   { id: 'classic', weight: 2, emoji: '✊', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
   { id: 'double', emoji: '✖️', get name() { return L('Dupli poeni', 'Double points'); }, get hint() { return L('Ova runda nosi duplo', 'This round counts double'); } },
@@ -192,6 +195,7 @@ export function renderHost(ctx) {
   return `
     <section class="talk-live rps-reveal ${clash ? 'clash' : ''}" data-twist="${g.twist}">${label}
       ${clashHtml}
+      <h2 class="rps-winners">${(() => { const w = g.ids.filter((pid) => res.gained[pid] > 0); return w.length ? `👑 ${w.map((pid) => `${P(players, pid)?.avatar ?? ''} ${esc(P(players, pid)?.name ?? '')}`).join(' · ')}` : L('🤝 Niko nije pobedio', '🤝 Nobody won'); })()}</h2>
       ${count}
       <div class="rps-grid">${rows.map((id, i) => `
         <div class="rps-card ${res.gained[id] ? 'win' : ''}" style="--i:${i}">
@@ -236,14 +240,34 @@ export function renderPlayer(pc) {
     return `<section class="tap-zone rps-chant-phone"><div class="huge rps-huge rps-pump" style="--since:${beatAt}">${HANDS.rock}</div><h2 class="rps-beat" style="--since:${beatAt}">${CHANT()[g.beat]}</h2>${mineHand ? `<p class="rps-mine">${L('Tvoj izbor', 'Your pick')}: ${mineHand}</p>` : ''}</section>`;
   }
   const mine = g.hands?.[id];
-  const pts = g.result?.gained?.[id] ?? 0;
-  const rec = g.result?.record?.[id];
+  const res = g.result;
+  const pts = res?.gained?.[id] ?? 0;
+  const rec = res?.record?.[id];
+  const players = pc.state.players;
+  // Presuda za mene — krupno, da se odmah vidi.
+  const verdict = !mine ? '' : pts > 0 ? `<p class="rps-verdict win">🏆 ${L('POBEDA!', 'YOU WIN!')}</p>`
+    : rec.wins === rec.losses ? `<p class="rps-verdict draw">🤝 ${L('NEREŠENO', 'DRAW')}</p>`
+      : `<p class="rps-verdict lose">😵 ${L('PORAZ', 'YOU LOSE')}</p>`;
+  // Svi igrači: ko je šta bacio i ko je pobedio (i kad tabla nije pred očima).
+  const rows = [...g.ids].sort((a, b) => (res.gained[b] - res.gained[a]) || (a === id ? -1 : b === id ? 1 : 0));
+  const winners = g.ids.filter((pid) => res.gained[pid] > 0);
   return `
     <section class="tap-zone result rps-res ${pts > 0 ? 'win' : ''}">
-      <div class="huge rps-huge">${mine ? `${pts > 0 ? `${comicBurst('', { cls: 'stay back' })}<span class="rps-crown">${crownArt()}</span>` : ''}${HANDS[mine.hand]}` : '🍿'}</div>
-      <h2>${mine ? `${handName(mine.hand)}${mine.random ? ' (🎲)' : ''} — ${L(`${rec.wins} pobeda, ${rec.losses} poraza`, `${rec.wins} wins, ${rec.losses} losses`)}` : L('Gledao/la si', 'You watched')}</h2>
-      ${mine && g.result.bonus[id] ? `<p>🧠 ${L('Pobedio/la si najpopularniju ruku! +1', 'You beat the most popular hand! +1')}</p>` : ''}
-      <p class="pts-big">+${pts}</p>
+      <div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>
+      ${verdict}
+      <div class="rps-me">
+        <span class="rps-me-hand">${mine ? HANDS[mine.hand] : '🍿'}</span>
+        <span>${mine ? `${handName(mine.hand)}${mine.random ? ' 🎲' : ''}<small>${L(`${rec.wins} pob. · ${rec.losses} por.`, `${rec.wins} W · ${rec.losses} L`)}${res.bonus[id] ? ' · 🧠 +1' : ''}</small>` : L('Gledao/la si', 'You watched')}</span>
+        <b class="pts ${pts > 0 ? 'plus' : ''}">+${pts}</b>
+      </div>
+      <p class="rps-who">${winners.length ? `👑 ${L(winners.length > 1 ? 'Pobedili' : 'Pobedio/la', winners.length > 1 ? 'Winners' : 'Winner')}: <b>${winners.map((pid) => esc(P(players, pid)?.name ?? '')).join(', ')}</b>` : L('Ovu rundu niko nije pobedio', 'Nobody won this round')}</p>
+      <ul class="rps-list">${rows.map((pid) => `
+        <li class="${res.gained[pid] > 0 ? 'win' : ''} ${pid === id ? 'me' : ''}">
+          <span class="avatar">${P(players, pid)?.avatar ?? ''}</span>
+          <span class="name">${esc(P(players, pid)?.name ?? '')}</span>
+          <span class="hand">${HANDS[g.hands[pid].hand]}</span>
+          <b class="pts ${res.gained[pid] > 0 ? 'plus' : ''}">${res.gained[pid] > 0 ? `👑 +${res.gained[pid]}` : '+0'}</b>
+        </li>`).join('')}</ul>
       ${mine ? '' : reactBar(L('Navijaj:', 'Cheer:'))}
     </section>`;
 }

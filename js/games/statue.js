@@ -150,6 +150,9 @@ const DANCE_GRACE = 1000; // ms posle prestanka muzike dok se ne računa (da svi
 // Glavni ekran
 // ---------------------------------------------------------------------------
 
+// Online: telefon pokazuje da li si izdržao/la, mesto i poene — tabla se ne otvara sama.
+export const boardSteps = /^$/;
+
 export function start(ctx) {
   ctx.state.game = {
     id: 'statue',

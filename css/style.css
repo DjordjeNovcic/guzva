@@ -2087,3 +2087,12 @@ html.native-app .home-foot a { text-decoration: none; }
 .qr-big-card p { margin: 4px 0 0; font-weight: 700; }
 @keyframes qr-in { from { opacity: 0; transform: scale(.96); } }
 .qr-big-card .muted { color: #6b6f85; }
+
+/* 🎙️ Poziv u glas: dugme „diše“ dok je glas isključen, a kad su drugi u glasu — ko i koliko */
+.voice-bar .toggle { position: relative; }
+.voice-bar .toggle.nudge { opacity: 1; border-color: #111118; background: #fff; animation: voice-nudge 1.8s ease-in-out infinite; }
+@keyframes voice-nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 45, 45, .55); } 50% { box-shadow: 0 0 0 8px rgba(255, 45, 45, 0); } }
+.voice-count { position: absolute; top: -8px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #ff2d2d; color: #fff; border: 2px solid #111118; font: 900 13px/18px var(--font); font-style: normal; }
+.voice-invite { grid-column: 1 / -1; margin: 0; padding: 8px 12px; border-radius: 12px; background: #ffe600; color: #111118; border: 3px solid #111118; font-weight: 700; font-size: 15px; animation: voice-invite-in .35s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes voice-invite-in { from { transform: scale(.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .voice-bar .toggle.nudge, .voice-invite { animation: none; } }

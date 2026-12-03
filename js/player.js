@@ -352,7 +352,7 @@ export function startPlayer(app, code, { creator = false } = {}) {
       }
       // Igre koje se igraju pričanjem (Uljez): u online sobi dugmad za glas ostaju i tokom igre.
       const talk = state.online && GAMES[state.gameId]?.meta?.voice && !(state.gate && !state.gate.open) ? `<div class="game-voice">${voiceBar(true)}</div>` : '';
-      return show(html + readyBar() + phoneCount() + talk + skipButton() + boardToggle(), 'in-game');
+      return show(html + readyBar() + phoneCount() + talk + roundTable() + skipButton() + boardToggle(), 'in-game');
     }
     return show(renderFinal(me));
   }
@@ -401,6 +401,28 @@ export function startPlayer(app, code, { creator = false } = {}) {
     const steps = GAMES[state.gameId]?.boardSteps ?? BOARD_STEPS;
     return !steps.test(String(state.game?.step ?? ''));
   };
+  // Rezultat runde na telefonu kad je tabla sakrivena: svi igrači, koliko su dobili ove runde i ukupno u igri.
+  // Pojavljuje se u trenutku kad bi se inače otvorila tabla (otkrivanje rezultata).
+  function roundTable() {
+    if (!state.online || state.phase !== 'game' || !boardHidden() || GAMES[state.gameId]?.ownTable) return '';
+    const step = String(state.game?.step ?? '');
+    const nonce = state.game?.nonce ?? state.gameId;
+    const scores = Object.fromEntries(state.players.map((p) => [p.id, p.score ?? 0]));
+    if (!BOARD_STEPS.test(step)) { local.scoreBase = { nonce, scores }; return ''; }
+    const base = local.scoreBase?.nonce === nonce ? local.scoreBase.scores : {};
+    const rows = state.players.filter((p) => p.connected || p.score).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    if (rows.length < 2) return '';
+    return `
+      <style>body.player.online.in-game #app .tap-zone { padding-bottom: ${Math.min(rows.length * 30 + 60, 330)}px; }</style>
+      <div class="round-table" role="status">
+        <p class="rt-title">📊 ${L('Posle ove runde', 'After this round')}</p>
+        <ol>${rows.map((p, i) => {
+          const d = (p.score ?? 0) - (base[p.id] ?? p.score ?? 0);
+          return `<li class="${p.id === id ? 'me' : ''} ${d > 0 ? 'up' : ''}"><span class="rt-place">${i + 1}.</span><span class="avatar">${p.avatar}</span><span class="name">${esc(p.name)}</span>${d ? `<b class="rt-delta ${d > 0 ? 'plus' : 'minus'}">${d > 0 ? '+' : ''}${d}</b>` : ''}<b class="rt-score">${p.score ?? 0}</b></li>`;
+        }).join('')}</ol>
+      </div>`;
+  }
+
   // Dugme za tablu (samo online, u igri, kad nije uvodni ekran).
   const boardToggle = () => (state?.online && state.phase === 'game' && state.game?.step !== 'intro'
     ? `<button class="board-toggle ${boardAlways ? 'on' : ''}" data-action="board" aria-pressed="${boardAlways}">📺 ${boardAlways ? L('Sakrij tablu', 'Hide board') : L('Tabla', 'Board')}</button>` : '');

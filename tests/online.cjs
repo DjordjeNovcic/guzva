@@ -56,7 +56,7 @@ const FLAG = `&${process.env.LUDNICA_NET || 'local'}`;
       await page.click('.tap-zone');
       if (SHOTS && round === 2 && i === 1) await page.screenshot({ path: `${SHOTS}/o2-refleks.png` });
       await page.waitForSelector('.tap-zone.result', { timeout: 30000 });
-      if (SHOTS && round === 2 && i === 0) await page.screenshot({ path: `${SHOTS}/o3-rezultat-runde.png` });
+      if (SHOTS && round === 2 && i === 0) { await page.waitForTimeout(1100); await page.screenshot({ path: `${SHOTS}/o3-rezultat-runde.png` }); }
     }
   };
   await Promise.all(players.map(reflex));

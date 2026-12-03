@@ -49,6 +49,7 @@ const RULES = { rock: ['scissors'], paper: ['rock'], scissors: ['paper'] };
 
 // Online: telefon sam pokazuje ko je šta bacio i ko je pobedio — tabla se ne otvara sama.
 export const boardSteps = /^$/;
+export const ownTable = true; // rezultat runde (svi igrači) već crta sama
 
 export const TWISTS = [
   { id: 'classic', weight: 2, emoji: '✊', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },

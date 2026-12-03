@@ -271,7 +271,8 @@ const scenarios = {
       const grab = () => {
         const r = document.querySelector('.round-label')?.textContent.match(/(\d+)\//)?.[1];
         if (!r) return;
-        for (const on of document.querySelectorAll('.mem-flash .sym.on')) (window.__mem[r] ??= [])[Number(on.dataset.i)] = on.textContent.trim();
+        const row = document.querySelectorAll('.mem-show .sym');
+        if (row.length) window.__mem[r] = [...row].map((x) => x.textContent.trim());
       };
       new MutationObserver(grab).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
     });
@@ -305,7 +306,7 @@ const scenarios = {
 };
 
 // „all“: svaka igra klasično, pa još po jedan prolaz sa nametnutim preokretima.
-const RUNS = ['stopper', 'stopper@double,shrink,ghost,runaway,mini', 'rps', 'rps@fast,double', 'mole', 'mole@waves,twins', 'straws', 'straws@shortest,peek,joker', 'memory@double,fast'];
+const RUNS = ['stopper', 'stopper@double,shrink,ghost,runaway,mini', 'rps', 'rps@fast,double', 'mole', 'mole@waves,twins', 'straws', 'straws@shortest,peek,joker', 'memory', 'memory@fast'];
 
 (async () => {
   const browser = await chromium.launch();

@@ -16,8 +16,8 @@ export const meta = {
   blitz: true,
   get rules() {
     return L(
-      'Simboli se pale na tabli <b>jedan po jedan</b>, svaki sa svojim tonom. Zapamti redosled i ponovi ga na telefonu. Ceo niz tačno <b>+2</b>, skoro tačno (najviše 2 simbola van reda) <b>+1</b>.',
-      'Symbols light up on the board <b>one by one</b>, each with its own tone. Memorise the order and repeat it on your phone. Whole sequence right <b>+2</b>, nearly right (at most 2 symbols out of order) <b>+1</b>.',
+      'Na tabli se na par sekundi pokaže <b>niz simbola</b>. Zapamti ga i ponovi na telefonu. Ceo niz tačno <b>+2</b>, skoro tačno (najviše 2 simbola van reda) <b>+1</b>.',
+      'A <b>row of symbols</b> shows on the board for a few seconds. Memorise it and repeat it on your phone. Whole sequence right <b>+2</b>, nearly right (at most 2 symbols out of order) <b>+1</b>.',
     );
   },
 };
@@ -39,18 +39,16 @@ const THEMES = {
   hands: ['👍', '👎', '👌', '✌️', '🤞', '🤘', '👋', '✊', '🤙'],
   squares: ['🟥', '🟧', '🟨', '🟩', '🟦', '🟪', '🟫', '⬛', '⬜'],
 };
-const TONES = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319]; // svaki simbol table ima svoj ton (kao Simon)
 
 // 🌀 Preokreti (prvi je klasika). Tekst preko gettera — L() ne sme na vrhu modula.
 export const TWISTS = [
   { id: 'classic', weight: 3, emoji: '🧠', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
-  { id: 'fast', emoji: '⚡', get name() { return L('Munjevito', 'Lightning'); }, get hint() { return L('Simboli trepću duplo brže', 'The symbols flash twice as fast'); } },
-  { id: 'double', emoji: '🔁', get name() { return L('Dva puta', 'Twice'); }, get hint() { return L('Duži niz, ali se prikaže dvaput (drugi put brže)', 'A longer sequence, shown twice (faster the second time)'); } },
-];
+  { id: 'fast', emoji: '⚡', get name() { return L('Brzo gledanje', 'Quick look'); }, get hint() { return L('Niz se vidi kraće nego inače', 'The row shows for less time than usual'); } },
+]
 const twistOf = (g) => TWISTS.find((t) => t.id === g.twist) ?? TWISTS[0];
 
-// Online: tabla samo dok se simboli pale; rezultat (tačan niz i tvoj niz) je već na telefonu.
-export const boardSteps = /^show$/;
+// Online: niz se pokazuje i na samom telefonu (krupnije nego na umanjenoj tabli), rezultat takođe — tabla ne treba.
+export const boardSteps = /^$/;
 
 export function start(ctx) {
   const twists = pickTwists('memory', TWISTS, ROUNDS).map((t) => t.id);
@@ -59,65 +57,39 @@ export function start(ctx) {
   ctx.after(6000, () => nextRound(ctx));
 }
 
-// Parametri runde: tema, broj simbola na tabli, dužina niza i brzina paljenja — sve nasumično.
-function roundPlan(round, twist) {
+// Parametri runde: tema, simboli na tabli i dužina niza (3–4 u prvoj rundi, do 6 u poslednjoj).
+function roundPlan(round) {
   const [theme] = pickFresh('memory:themes', Object.keys(THEMES), 1);
-  let len = Math.round(randStep(2.6 + round * 0.6, 3.4 + round * 0.6, 0.1)); // 3–4 u prvoj rundi, do 6–7 u poslednjoj
-  if (twist === 'double') len += 1;
-  len = Math.max(3, Math.min(7, len));
+  const len = Math.max(3, Math.min(6, Math.round(randStep(2.6 + round * 0.55, 3.4 + round * 0.55, 0.1))));
   const poolSize = Math.min(THEMES[theme].length, 6);
-  const on = twist === 'fast' ? randStep(280, 360, 10) : randStep(460, 780, 10);
-  const off = twist === 'fast' ? randStep(90, 130, 10) : randStep(140, 300, 10);
-  return { theme, pool: shuffle(THEMES[theme]).slice(0, poolSize), len, on, off };
+  return { theme, pool: shuffle(THEMES[theme]).slice(0, poolSize), len };
 }
 
 function nextRound(ctx) {
   const g = ctx.state.game;
   g.round += 1;
   const twist = g._twists[g.round - 1] ?? 'classic';
-  const plan = roundPlan(g.round, twist);
+  const plan = roundPlan(g.round);
   const secret = Array.from({ length: plan.len }, () => randPick(plan.pool));
-  // _want i _answers su tajni (ne idu telefonima); tabla pali jedan po jedan simbol (g.flash).
+  // Ceo niz stoji na tabli par sekundi (g.show), pa se sakrije; _want i _answers su tajni.
   Object.assign(g, {
     twist, theme: plan.theme, pool: shuffle(plan.pool), _want: secret, _answers: {}, sent: [],
-    length: secret.length, need: secret.length, flash: null, want: null, result: null, step: 'show', pass: 1,
+    length: secret.length, need: secret.length, show: secret, want: null, result: null, step: 'show',
   });
   g.ids = ctx.activePlayers().map((p) => p.id);
   stopTimer(g);
+  ctx.sound('go');
   ctx.broadcast();
+  const lead = twist === 'classic' ? 0 : 1500; // preokret: malo vremena da se pročita natpis
+  const look = secret.length * (twist === 'fast' ? 550 : 950) + 1000;
   const round = g.round;
-  const tone = (sym) => TONES[plan.pool.indexOf(sym)] ?? 660;
-  const lead = twist === 'classic' ? 700 : 2200; // preokret: malo vremena da se pročita natpis
-  let t = lead;
-  const passes = twist === 'double' ? [[plan.on, plan.off], [Math.round(plan.on * 0.6), Math.round(plan.off * 0.7)]] : [[plan.on, plan.off]];
-  passes.forEach(([on, off], p) => {
-    if (p > 0) {
-      t += 700;
-      ctx.after(t - 500, () => { if (g.round === round && g.step === 'show') { g.pass = p + 1; g.flash = null; ctx.broadcast(); } });
-    }
-    secret.forEach((sym, i) => {
-      const at = t + i * (on + off);
-      ctx.after(at, () => {
-        if (g.round !== round || g.step !== 'show') return;
-        g.flash = { i, sym };
-        ctx.sound('blip', { freq: tone(sym) });
-        ctx.broadcast();
-      });
-      ctx.after(at + on, () => {
-        if (g.round !== round || g.step !== 'show') return;
-        g.flash = { i: -1, done: i + 1 };
-        ctx.broadcast();
-      });
-    });
-    t += secret.length * (on + off);
-  });
-  ctx.after(t + 300, () => askRound(ctx, round));
+  ctx.after(lead + look, () => askRound(ctx, round));
 }
 
 function askRound(ctx, round) {
   const g = ctx.state.game;
   if (g.round !== round) return;
-  g.flash = null;
+  g.show = null; // niz se više ne vidi — sad se pamti
   g.step = 'answer';
   startTimer(ctx, g, ANSWER_MS);
   ctx.sound('count'); // neutralan znak (ne zujalica za grešku)
@@ -185,25 +157,16 @@ function reveal(ctx, round) {
 
 const strip = (seq, cls = '') => `<div class="sym-row ${cls}">${seq.map((s, k) => `<span class="sym" style="--k:${k}">${esc(s)}</span>`).join('')}</div>`;
 
-// Tabla dok se niz pali: prazna mesta, upaljeno samo trenutno (prošli se gase — sve je u glavi).
-// Svako mesto je ISTI element kroz celu rundu (bez data-key): menja mu se samo klasa, pa se okrene samo ta karta.
-function flashRow(g) {
-  const f = g.flash ?? { i: -1 };
-  return `<div class="sym-row big mem-flash ${g.length > 7 ? 'long' : ''}">${Array.from({ length: g.length }, (_, k) => (k === f.i
-    ? `<span class="sym on" data-i="${k}">${esc(f.sym)}</span>`
-    : `<span class="sym off ${k < (f.done ?? f.i) ? 'was' : ''}">${k + 1}</span>`)).join('')}</div>`;
-}
-
 const labelOf = (g) => `<div class="round-label">${L(`Runda ${g.round}/${g.rounds}`, `Round ${g.round}/${g.rounds}`)}</div>`;
 
 export function renderHost(ctx) {
   const g = ctx.state.game;
   const players = ctx.state.players;
-  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · svaka runda druga tema, dužina i brzina · i poneki preokret 🌀`, `${g.rounds} rounds · a new theme, length and speed every round · plus the odd twist 🌀`));
+  if (g.step === 'intro') return intro(meta, L(`${g.rounds} runde · svaka runda druga tema i malo duži niz`, `${g.rounds} rounds · a new theme and a slightly longer row each time`));
   const tw = twistOf(g);
-  const head = `${labelOf(g)}${twistBadge(tw, g.step === 'show' && !g.flash)}`;
+  const head = `${labelOf(g)}${twistBadge(tw, g.step === 'show')}`;
   if (g.step === 'show') {
-    return `<section class="talk-live" data-twist="${g.twist}">${head}<h1>${g.pass > 1 ? L('Još jednom — brže!', 'Once more — faster!') : L('Zapamti!', 'Remember!')}</h1>${flashRow(g)}</section>`;
+    return `<section class="talk-live" data-twist="${g.twist}">${head}<h1>${L('Zapamti!', 'Remember!')}</h1>${strip(g.show ?? [], 'big mem-show')}</section>`;
   }
   if (g.step === 'answer') {
     return `
@@ -231,7 +194,7 @@ export function renderHost(ctx) {
 export function renderPlayer(pc) {
   const g = pc.state.game;
   const { local, id } = pc;
-  if (g.step === 'intro') return introPhone(meta, L('Gledaj tablu dok se simboli pale!', 'Watch the board while the symbols light up!'));
+  if (g.step === 'intro') return introPhone(meta, pc.state.online ? L('Niz se pokaže na par sekundi — zapamti ga!', 'The row shows for a few seconds — remember it!') : L('Gledaj tablu dok se niz pokazuje!', 'Watch the board while the row shows!'));
   const tw = twistOf(g);
   const key = `${g.nonce}:${g.round}`;
   if (local.key !== key) { local.key = key; local.seq = []; local.sent = false; local.pad = null; local.hitSym = null; }
@@ -239,9 +202,10 @@ export function renderPlayer(pc) {
     return `<section class="tap-zone intro"><div class="huge">🍿</div><h2>${L('Igraš od sledeće runde', 'You’re in from the next round')}</h2>${reactBar(L('Navijaj:', 'Cheer:'))}</section>`;
   }
   if (g.step === 'show') {
-    const n = g.flash ? (g.flash.i >= 0 ? g.flash.i + 1 : g.flash.done ?? 0) : 0;
-    return `<section class="tap-zone intro"><div class="huge">👀</div>${twistBadge(tw, true)}<h2>${L('Gledaj tablu i pamti!', 'Watch the board and remember!')}</h2>
-      <p class="mem-count">${n}/${g.length}</p></section>`;
+    // Online: niz krupno na telefonu. Uz TV: gledaj tablu (zato je i ima).
+    return pc.state.online && g.show
+      ? `<section class="tap-zone intro mem-show-phone">${twistBadge(tw, true)}<h2>${L('Zapamti!', 'Remember!')}</h2>${strip(g.show, 'big mem-show')}</section>`
+      : `<section class="tap-zone intro"><div class="huge">👀</div>${twistBadge(tw, true)}<h2>${L('Gledaj tablu i pamti!', 'Watch the board and remember!')}</h2></section>`;
   }
   if (g.step === 'answer') {
     if (g.sent?.includes(id) || local.sent) {

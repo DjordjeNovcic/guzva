@@ -1,5 +1,5 @@
 // 🤠 Rodeo
-// Telefon je bik! Tabla izvikuje komande — NAGNI LEVO, NAGNI DESNO, PROTRESI ×N, MIRUJ, NAOPAKO —
+// Telefon je bik! Tabla izvikuje komande — NAGNI LEVO, NAGNI DESNO, PROTRESI ×N, MIRUJ —
 // i svaka sledeća daje manje vremena. Ko ne stigne (ili se mrdne na MIRUJ), pada sa bika.
 // Raznolikost: koliko komandi ima runda, koliko traje MIRUJ i koliko puta treba protresti su
 // nasumični (preokreti su izbačeni — bilo je preteško).
@@ -21,14 +21,15 @@ export const meta = {
   get name() { return L('Rodeo', 'Rodeo'); },
   get rules() {
     return L(
-      'Telefon je bik! Radi šta tabla kaže: <b>nagni levo/desno</b>, <b>protresi</b>, <b>okreni naopako</b> ili <b>MIRUJ</b>. Vremena je sve manje. Ko ne stigne — <b>pada</b>. U svakoj rundi: poslednji na biku <b>+3</b>, ko je pao pre njega <b>+2</b>, pa <b>+1</b>.',
-      'Your phone is the bull! Do what the board says: <b>tilt left/right</b>, <b>shake</b>, <b>flip it over</b> or <b>FREEZE</b>. You get less and less time. Too slow — you <b>fall off</b>. Each round: last rider <b>+3</b>, the one who fell before them <b>+2</b>, then <b>+1</b>.',
+      'Telefon je bik! Radi šta tabla kaže: <b>nagni levo/desno</b>, <b>protresi</b> ili <b>MIRUJ</b>. Vremena je sve manje. Ko ne stigne — <b>pada</b>. U svakoj rundi: poslednji na biku <b>+3</b>, ko je pao pre njega <b>+2</b>, pa <b>+1</b>.',
+      'Your phone is the bull! Do what the board says: <b>tilt left/right</b>, <b>shake</b> or <b>FREEZE</b>. You get less and less time. Too slow — you <b>fall off</b>. Each round: last rider <b>+3</b>, the one who fell before them <b>+2</b>, then <b>+1</b>.',
     );
   },
 };
 
-const BASIC = ['left', 'right', 'shake', 'still', 'flip'];
-const BUTTONS = ['left', 'right', 'shake', 'flip'];
+// „Naopako“ izbačeno — ljudi nisu znali na koju stranu da okrenu telefon.
+const BASIC = ['left', 'right', 'shake', 'still'];
+const BUTTONS = ['left', 'right', 'shake'];
 const HEATS = 3;       // koliko rundi (u svakoj svi ponovo jašu)
 const WIN_BONUS = 3;
 const GRACE = 1500;  // ms: koliko glavni ekran čeka javke posle roka

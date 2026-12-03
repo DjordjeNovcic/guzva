@@ -1,4 +1,4 @@
-// Automatska proba Unutrašnjeg sata (klasičan raspored, bez preokreta): Đorđe staje tačno, Mika kasni 0,55 s,
+// Automatska proba Unutrašnjeg sata (klasičan raspored, bez preokreta): Đorđe staje tačno, Mika kasni 0,8 s,
 // Žika u 1. rundi zaboravi da stane, posle žuri 1,5 s. (Preokreti: tests/twists-a.cjs clock)
 //   python3 -m http.server 4180 &
 //   node tests/clock.cjs [http://localhost:4180] [folder-za-slike]
@@ -24,7 +24,7 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
 
   const bots = [
     { name: 'Đorđe', off: () => 0 },
-    { name: 'Mika', off: () => 550 },
+    { name: 'Mika', off: () => 800 },
     { name: 'Žika', off: (round) => (round === 1 ? null : -1500) },
   ];
   for (const [i, bot] of bots.entries()) {
@@ -94,8 +94,8 @@ const TARGETS = [5000, 10000, 7500, 12000, 10000];
   const podium = await host.locator('.podium-spot').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
   console.log('postolje:', podium.join(' | '));
   const score = (name) => Number(podium.find((t) => t.includes(name))?.match(/(-?\d+) p/)?.[1]);
-  // Tolerancija raste sa ciljem (5 s: ±0,25/±0,65 … 12 s: ±0,39/±1,0).
-  // Đorđe (tačno): 5 × (2 + 1) = 15 ; Mika (0,55 s): 5 × 1 = 5 ; Žika (1,5 s): 0
+  // Tolerancija raste sa ciljem (5 s: ±0,40/±0,95 … 12 s: ±0,61/±1,44).
+  // Đorđe (tačno): 5 × (2 + 1) = 15 ; Mika (0,8 s): 5 × 1 = 5 ; Žika (1,5 s): 0
   if (!(score('Đorđe') >= 14 && score('Đorđe') <= 15)) errors.push(`Đorđe je trebalo da ima ~15, ima ${score('Đorđe')}`);
   if (!(score('Mika') >= 4 && score('Mika') <= 5)) errors.push(`Mika je trebalo da ima ~5, ima ${score('Mika')}`);
   if (!(score('Žika') <= 1)) errors.push(`Žika je trebalo da ima 0, ima ${score('Žika')}`);

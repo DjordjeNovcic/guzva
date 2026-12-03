@@ -588,7 +588,7 @@ export function renderPlayer(pc) {
     return `
       <section class="tap-zone duel-phone standoff signal-${s.kind} color-${s.kind === 'go' ? 'red' : s.kind === 'fake' ? s.color : 'none'}" data-duel-signal="${s.kind}">
         <div class="tap-word">${s.kind === 'wait' ? '🤫' : esc(s.word)}</div>
-        <p class="muted">${g.twist === 'high' ? L('Na PUC! — telefon VISOKO, ka plafonu ☝️', 'On BANG! — phone HIGH, to the ceiling ☝️') : L('Podigni telefon na PUC!', 'Raise your phone on BANG!')}</p>
+        ${s.kind === 'go' ? '' : `<p class="muted">${g.twist === 'high' ? L('Kad pukne — telefon VISOKO, ka plafonu ☝️', 'When it fires — phone HIGH, to the ceiling ☝️') : L('Podigni telefon kad pukne 🔫', 'Raise your phone when it fires 🔫')}</p>`}
       </section>`;
   }
 
@@ -601,7 +601,7 @@ export function renderPlayer(pc) {
       <p class="muted">${L('Protiv', 'Versus')}: ${foes.map((f) => `${f?.avatar ?? ''} <b>${esc(f?.name ?? '?')}</b>`).join(L(' i ', ' & '))}</p>
       <div class="huge ${ready ? 'gun-huge holstered' : ''}">${ready ? revolverArt() : '👇'}</div>
       <h2>${ready ? L('Telefon je u futroli. Ne mrdaj…', 'Phone holstered. Don’t move…') : L('Spusti telefon niz telo, ekranom ka nozi, vrh ka podu 👇', 'Hold your phone down at your side, screen to your leg, top to the floor 👇')}</h2>
-      ${ready ? `<p class="muted">${g.twist === 'high' ? L('Slušaj svoj telefon 👂 — na PUC! podigni ga VISOKO, vrh ka plafonu ☝️', 'Listen to your phone 👂 — on BANG! raise it HIGH, top to the ceiling ☝️') : L('Slušaj svoj telefon 👂 — na PUC! podigni ga do vodoravno', 'Listen to your phone 👂 — on BANG! raise it to level')}</p>` : sensorOk() ? '' : noSensorText()}
+      ${ready ? `<p class="muted">${g.twist === 'high' ? L('Slušaj svoj telefon 👂 — kad pukne, podigni ga VISOKO, vrh ka plafonu ☝️', 'Listen to your phone 👂 — when it fires, raise it HIGH, top to the ceiling ☝️') : L('Slušaj svoj telefon 👂 — kad pukne, podigni ga do vodoravno', 'Listen to your phone 👂 — when it fires, raise it to level')}</p>` : sensorOk() ? '' : noSensorText()}
     </section>`;
 }
 

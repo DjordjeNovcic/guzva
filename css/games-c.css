@@ -166,7 +166,7 @@ body.player .mole-legend { font-size: 17px; }
 .fizz-phone .twist-badge { margin: 0 auto; }
 
 /* 🤠 Rodeo: Simon kaže, kombinacije */
-.rodeo-buttons { grid-template-columns: repeat(5, 1fr); }
+.rodeo-buttons { grid-template-columns: repeat(3, 1fr); }
 .rodeo-btn { font-size: 30px; }
 .rodeo-tw { margin: 0; font-weight: 900; color: #ffe600; }
 .rodeo-live .rodeo-cmd { line-height: 1.05; }

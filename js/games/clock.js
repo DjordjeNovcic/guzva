@@ -1,7 +1,7 @@
 // ⏱️ Unutrašnji sat
 // Svi istovremeno pokreću štopericu i pokušavaju da je zaustave TAČNO na zadatom vremenu.
-// Ciljevi su nasumični (2,5–16 s, na 0,05 s), sat se vidi samo na početku (nasumično dugo, sve kraće),
-// a skoro svaka runda ima „preokret“ (pola od X, unazad, lažni sat, tihi start, dva cilja, ritam, zapamti).
+// Ciljevi su nasumični (2,5–10 s, na 0,05 s), sat se vidi samo na početku (nasumično dugo, sve kraće),
+// a poneka runda ima „preokret“ (unazad, tihi start, zapamti).
 // Poeni: „vrlo blizu“ +2, „blizu“ +1 — tolerancija raste sa dužinom cilja (duže je teže). Najbliži u rundi +1.
 // Ko je već stao je tajna do kraja runde (bez zvuka i bez oznake na TV-u). Vreme meri SAM telefon.
 // Sat na TV-u (i na tabli online sobe) je čist CSS — broji sam, bez JS petlje.
@@ -27,13 +27,9 @@ export const meta = {
 
 // 🌀 Preokreti (prvi je klasika). Tekst preko gettera — L() ne sme na vrhu modula.
 const POOL = [
-  { id: 'classic', weight: 2, emoji: '⏱️', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
-  { id: 'half', emoji: '➗', get name() { return L('Pola od X', 'Half of X'); }, get hint() { return L('Zaustavi na POLA prikazanog vremena', 'Stop at HALF of the time shown'); } },
+  { id: 'classic', weight: 3, emoji: '⏱️', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
   { id: 'down', emoji: '⏳', get name() { return L('Unazad', 'Countdown'); }, get hint() { return L('Sat odbrojava ka nuli — stani tačno na 0', 'The clock counts down — stop exactly at zero'); } },
-  { id: 'fake', emoji: '🤥', get name() { return L('Lažni sat', 'Lying clock'); }, get hint() { return L('Sat na TV-u ide pogrešnom brzinom — veruj sebi', 'The TV clock runs at the wrong speed — trust yourself'); } },
   { id: 'blind', emoji: '🔇', get name() { return L('Tihi start', 'Silent start'); }, get hint() { return L('Bez zvuka — sat kreće kad ti telefon blesne', 'No sound — the clock starts when your phone flashes'); } },
-  { id: 'two', emoji: '✌️', get name() { return L('Dva cilja', 'Two targets'); }, get hint() { return L('Tapni dvaput: na prvom i na drugom vremenu', 'Tap twice: on the first and on the second time'); } },
-  { id: 'rhythm', emoji: '🥁', get name() { return L('Ritam', 'Rhythm'); }, get hint() { return L('Telefon kucne 4 puta, pa tišina — tapni na 8. otkucaj', 'Your phone beats 4 times, then silence — tap on beat 8'); } },
   { id: 'memo', emoji: '🧠', get name() { return L('Zapamti', 'Memorize'); }, get hint() { return L('Cilj se vidi samo na tren — zapamti ga!', 'The target only flashes for a moment — remember it!'); } },
 ];
 const twistOf = (g) => POOL.find((t) => t.id === g.twist) ?? POOL[0];
@@ -48,7 +44,7 @@ const CLASSIC = [
 ];
 const ROUNDS = 5;
 // Koliko se sat vidi, po rundi (od lakog ka teškom) — svaki put nasumično u tom opsegu.
-const VISIBLE = [[1500, 3000], [1000, 2500], [500, 2000], [0, 1500], [0, 1250]];
+const VISIBLE = [[2500, 4000], [2000, 3500], [1500, 3000], [1500, 2500], [1000, 2500]];
 const MEMO_MS = 1600; // „Zapamti“: koliko se cilj vidi na ekranu „spremi se“
 
 // Nov cilj koji nije preblizu već izabranim (da partija nema „iste“ runde).
@@ -70,7 +66,6 @@ function makeRounds() {
   return twists.map((tw, i) => {
     const [vMin, vMax] = VISIBLE[i];
     let visible = randStep(vMin, vMax, 250);
-    if (i >= 2 && Math.random() < 0.25) visible = 0;
     const r = { twist: tw.id, readyMs: randStep(3000, 4200, 100) };
     if (tw.id === 'half') {
       r.shown = freshTarget(used.map((u) => u * 2), 5000, 16000, 100);
@@ -89,13 +84,13 @@ function makeRounds() {
       r.fakeTv = Math.random() < 0.5 ? randStep(0.72, 0.9, 0.01) : randStep(1.12, 1.32, 0.01);
       visible = 0;
     } else {
-      r.target = freshTarget(used, 2500, 16000);
+      r.target = freshTarget(used, 2500, 10000);
     }
     if (tw.id === 'blind') r.readyMs = randStep(3000, 6500, 100); // ne zna se kad kreće
     if (tw.id === 'memo') r.readyMs = randStep(3500, 5000, 100);
     if (tw.id === 'down') visible = Math.max(visible, randStep(1000, 2500, 250)); // odbrojavanje mora malo da se vidi
     used.push(r.target);
-    r.visible = Math.max(0, Math.min(visible, Math.round((r.target * 0.45) / 250) * 250));
+    r.visible = Math.max(0, Math.min(visible, Math.round((r.target * 0.5) / 250) * 250));
     return r;
   });
 }
@@ -105,10 +100,10 @@ const GRACE = 4000; // koliko posle cilja čekamo one koji nisu stali
 
 const dec = (s) => s.replace('.', L(',', '.')); // decimalni zarez / tačka po jeziku
 export const fmt = (ms) => `${dec((ms / 1000).toFixed(2))} s`;
-// Tolerancija raste sa ciljem (2,5 s: 0,20/0,53 · 10 s: 0,35/0,90 · 16 s: 0,47/1,20); „dva cilja“ prašta malo više.
+// Tolerancija raste sa ciljem (2,5 s: 0,33/0,78 · 10 s: 0,55/1,30); „dva cilja“ prašta malo više.
 function tolerance(g) {
   const k = g.goals ? 1.4 : 1;
-  return { two: Math.round((150 + 0.02 * g.target) * k / 10) * 10, one: Math.round((400 + 0.05 * g.target) * k / 10) * 10 };
+  return { two: Math.round((250 + 0.03 * g.target) * k / 10) * 10, one: Math.round((600 + 0.07 * g.target) * k / 10) * 10 };
 }
 const pointsFor = (g, diff) => (diff <= g.tol.two ? 2 : diff <= g.tol.one ? 1 : 0);
 // „sat na TV-u je išao 15% sporije / 20% brže“

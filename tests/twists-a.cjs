@@ -78,8 +78,8 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); console.log(`${ok ? '  ✓
 // ---------------------------------------------------------------------------
 // ⏱️ Sat: pola od X, dva cilja, ritam, zapamti, unazad. Đorđe staje tačno (cilj čita iz stanja), Mika nikad.
 async function clock(browser) {
-  console.log('⏱️ clock: half,two,rhythm,memo,down');
-  const r = await room(browser, 'clock', { n: 2, speed: 0.4, twist: 'half,two,rhythm,memo,down' });
+  console.log('⏱️ clock: memo,down,blind,memo,down');
+  const r = await room(browser, 'clock', { n: 2, speed: 0.4, twist: 'memo,down,blind,memo,down' });
   const [dj] = r.bots;
   for (let round = 1; round <= 5; round++) {
     await dj.page.waitForSelector(`.clock-phone.ready .round-label:has-text("Runda ${round}/")`, { timeout: 60000 });
@@ -115,7 +115,7 @@ async function clock(browser) {
   console.log('  poeni:', JSON.stringify(s), '| natpisi:', [...r.hostBadges].join(', '));
   check(s['Đorđe'] >= 13, `Đorđe staje tačno na svaki cilj → ~15 poena (ima ${s['Đorđe']})`);
   check(s.Mika === 0, `Mika ne staje → 0 (ima ${s.Mika})`);
-  check(['Pola od X', 'Dva cilja', 'Ritam', 'Zapamti', 'Unazad'].every((t) => [...r.hostBadges].some((b) => b.includes(t))), 'svih pet natpisa preokreta se videlo na TV-u');
+  check(['Zapamti', 'Unazad', 'Tihi start'].every((t) => [...r.hostBadges].some((b) => b.includes(t))), 'sva tri natpisa preokreta su se videla na TV-u');
   check(!r.errors.length, `bez grešaka na stranicama ${r.errors.join('; ')}`);
   await r.done();
 }

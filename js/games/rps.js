@@ -47,6 +47,9 @@ const handName = (k) => ({ rock: L('Kamen', 'Rock'), paper: L('Papir', 'Paper'),
 // Pravila: ko koga pobeđuje.
 const RULES = { rock: ['scissors'], paper: ['rock'], scissors: ['paper'] };
 
+// Online: telefon sam pokazuje ko je šta bacio i ko je pobedio — tabla se ne otvara sama.
+export const boardSteps = /^$/;
+
 export const TWISTS = [
   { id: 'classic', weight: 2, emoji: '✊', get name() { return L('Klasika', 'Classic'); }, get hint() { return ''; } },
   { id: 'double', emoji: '✖️', get name() { return L('Dupli poeni', 'Double points'); }, get hint() { return L('Ova runda nosi duplo', 'This round counts double'); } },

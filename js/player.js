@@ -397,7 +397,9 @@ export function startPlayer(app, code, { creator = false } = {}) {
     if (state?.phase !== 'game') return false;
     if (state.game?.step === 'intro') return true;
     if (!state.online || boardAlways) return false;
-    return !BOARD_STEPS.test(String(state.game?.step ?? ''));
+    // Igra može sama da kaže kad joj treba tabla (boardSteps) — npr. kad telefon već pokazuje ceo rezultat.
+    const steps = GAMES[state.gameId]?.boardSteps ?? BOARD_STEPS;
+    return !steps.test(String(state.game?.step ?? ''));
   };
   // Dugme za tablu (samo online, u igri, kad nije uvodni ekran).
   const boardToggle = () => (state?.online && state.phase === 'game' && state.game?.step !== 'intro'

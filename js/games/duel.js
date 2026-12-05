@@ -618,3 +618,10 @@ export function playerRelease(pc, event) {
   }
   return undefined;
 }
+
+// 🏅 Lični rekord (stats.js): najbrže potezanje posle pravog „PUC!“.
+export function record(g, id) {
+  if (g?.step !== 'result') return null;
+  const ms = g.draws?.[id]?.ms;
+  return ms > 0 ? { id: 'duel', v: ms, low: true } : null;
+}

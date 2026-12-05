@@ -2114,3 +2114,61 @@ html.native-app .home-foot a { text-decoration: none; }
 .rt-delta.minus { background: #ff8a8a; color: #4a0b0b; }
 .rt-score { min-width: 28px; text-align: right; font-size: 17px; }
 @media (prefers-reduced-motion: reduce) { .round-table { animation: none; } }
+
+/* ---------- žurka: „Igra 3/8“, završi ranije, još jedna runda ---------- */
+.party-pos { display: inline-block; background: #111118; color: #fff; border: 2px solid #fff; border-radius: 999px; padding: 2px 12px; font-weight: 800; font-size: 14px; letter-spacing: .3px; }
+/* TV: „Igra 3/8“ je značka na ivici trake „Spreman“ (ne zauzima mesto u redu sa tekstom) */
+.ready-strip .party-pos { position: absolute; top: -17px; left: 30px; font-size: 15px; box-shadow: 3px 3px 0 #111118; }
+.party-pos-top { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; transform: translateX(-50%); z-index: 5; margin: 0; box-shadow: 3px 3px 0 #111118; pointer-events: none; }
+.next-phone .party-pos { margin-right: 6px; vertical-align: 2px; }
+.end-link { display: block; margin: 10px auto 0; font-size: 14px; opacity: .85; }
+.end-ask { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-weight: 800; }
+.end-ask .btn { padding: 8px 14px; }
+.next-up .end-btn { font-size: 15px; padding: 8px 14px; opacity: .75; }
+.next-up .end-ask { margin-top: 0; font-size: 18px; }
+.skip-confirm .skip-end { flex-basis: 100%; font-size: 14px; }
+.end-btns { display: flex; gap: 8px; width: 100%; }
+.end-btns .btn { flex: 1; padding-left: 8px; padding-right: 8px; }
+.end-btns .btn small, .wheel-phone [data-action=more] small { display: block; font-size: 12px; }
+.end-btns .btn { font-size: 16px; line-height: 1.15; }
+.end-btns .btn, .wheel-phone [data-action=more] { flex-direction: column; gap: 2px; }
+/* TV: tri dugmeta na kraju žurke (točak, još jedna runda, nova žurka) — u jednom redu, bez lomljenja teksta */
+.host .final.party-end .actions, .host .wheel-actions { width: min(1100px, 100%); justify-content: center; }
+.host .final.party-end .actions .btn, .host .wheel-actions .btn { width: auto; flex: 0 1 auto; white-space: nowrap; }
+
+/* ---------- 🏅 medalje i rekordi ---------- */
+.home-links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.home-links .chip-link { margin: 0; }
+.medals-view { text-align: center; }
+.medals-view h2 { text-align: left; }
+.medals-view > .muted.small { margin-top: 14px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+.stat-tiles div { background: #fff; color: #111118; border: 3px solid #111118; border-radius: 16px; padding: 10px 4px; box-shadow: 4px 4px 0 #111118; }
+.stat-tiles b { display: block; font-size: 30px; font-weight: 900; line-height: 1; }
+.stat-tiles small { font-weight: 700; font-size: 13px; }
+.medal-total { font-size: 30px; display: flex; gap: 18px; justify-content: center; margin: 6px 0 4px; }
+.medal-total b { font-size: 22px; margin-left: 2px; }
+.medal-total .none, .medal-mini .none { opacity: .35; }
+.stat-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.stat-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fff; color: #111118; border: 2px solid #111118; border-radius: 12px; padding: 8px 12px; font-weight: 700; text-align: left; }
+.stat-list li > b { white-space: nowrap; }
+.medal-mini { display: flex; gap: 8px; white-space: nowrap; font-size: 15px; }
+.medal-mini b { margin-left: 1px; }
+.tonight-medals { font-size: 18px; }
+.tonight-medals b { margin-left: 6px; }
+.record-toast {
+  position: fixed; left: 50%; top: calc(var(--board-top, 0px) + 12px); transform: translateX(-50%) rotate(-2deg); z-index: 5; margin: 0; font-size: 14px; pointer-events: none;
+  background: #ffe600; color: #111118; border: 3px solid #111118; border-radius: 14px; padding: 4px 10px; font-weight: 800; white-space: nowrap; box-shadow: 3px 3px 0 #111118;
+  animation: record-pop .5s var(--spring, ease-out) backwards; animation-delay: var(--since, 0ms);
+}
+@keyframes record-pop { from { transform: translateX(-50%) scale(.4) rotate(-8deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .record-toast { animation: none; } }
+
+/* ---------- 🤖 „Probaj sam“ ---------- */
+.home-actions .solo-btn { font-size: 17px; padding: 12px 18px; text-decoration: none; background: rgba(255, 255, 255, .16); color: #fff; border-color: rgba(255, 255, 255, .7); box-shadow: none; }
+.solo-btn small { font-size: 13px; opacity: .85; margin-left: 4px; text-transform: none; }
+.solo-end .btn, .solo-lobby .btn { text-decoration: none; }
+.solo-end .link, .solo-lobby .link { display: block; margin-top: 12px; }
+
+/* Tabla na telefonu (online): dugmad sa TV-a tu ne rade — vođa ih ima na svom telefonu. */
+body.board-body .final .actions, body.board-body .wheel-actions, body.board-body .next-up .btn, body.board-body .next-up .end-ask { display: none; }

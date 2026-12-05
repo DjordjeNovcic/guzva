@@ -280,3 +280,11 @@ export function playerTap(pc, event) {
   pc.send('hand', { nonce: g.nonce, round: g.round, hand: btn.dataset.v });
   pc.render();
 }
+
+// 🤖 Robot („Probaj sam“): bira nasumično, posle sekund-dve.
+export function bot(ctx, id, act) {
+  const g = ctx.state.game;
+  if (g?.step !== 'pick' || !g.ids.includes(id) || g.picked[id]) return;
+  const round = g.round;
+  act(`r${round}`, (1200 + Math.random() * 2500) * ctx.speed, () => onMessage(ctx, id, 'hand', { nonce: g.nonce, round, hand: randPick(g.keys) }));
+}

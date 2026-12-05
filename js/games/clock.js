@@ -548,3 +548,21 @@ export function onPrivate(pc, type, payload) {
     pc.render();
   }
 }
+
+// 🏅 Lični rekord (stats.js): koliko si promašio/la zadato vreme (samo jedno stajanje).
+export function record(g, id) {
+  if (g?.step !== 'result' || g.goals) return null;
+  const r = g.result?.find((x) => x.id === id);
+  return r && !r.miss && r.diff != null ? { id: 'clock', v: Math.round(r.diff), low: true } : null;
+}
+
+// 🤖 Robot („Probaj sam“): staje sa greškom do oko jedne sekunde (nekad baš blizu).
+export function bot(ctx, id, act) {
+  const g = ctx.state.game;
+  if (g?.step !== 'run' || !g.ids.includes(id) || (g._stops[id]?.length ?? 0) >= need(g)) return;
+  const off = () => (Math.random() - 0.5) * (Math.random() < 0.3 ? 400 : 2200);
+  const goals = g.goals ?? [g._target];
+  const ms = goals.map((t) => Math.max(400, Math.round(t + off())));
+  const round = g.round;
+  act(`r${round}`, ms[ms.length - 1], () => onMessage(ctx, id, 'stop', { nonce: g.nonce, round, ms: g.goals ? ms : ms[0] }));
+}

@@ -457,3 +457,11 @@ export function playerTap(pc) {
     }
   }, 2500);
 }
+
+// 🤖 Robot („Probaj sam“): izlazi posle 2–9 sekundi — nekad kukavica, nekad pukne.
+export function bot(ctx, id, act) {
+  const g = ctx.state.game;
+  if (g?.step !== 'live' || !g.ids.includes(id) || Object.hasOwn(g._cashed, id)) return;
+  const round = g.round;
+  act(`r${round}`, (2000 + Math.random() * 7000) * ctx.speed, () => onMessage(ctx, id, 'cash', { nonce: g.nonce, round }));
+}

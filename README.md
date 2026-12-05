@@ -67,8 +67,14 @@ U folderu `app/` je ista igra upakovana kao aplikacija (Capacitor): prava vibrac
 
 **Spreman ✋**: pre svake igre, dok se čitaju pravila, svako stisne „Spreman“ na telefonu. Igra kreće tek kad su svi spremni, a na TV-u se vidi ko još čeka. Prvi igrač može da je pokrene i ranije („Kreni bez čekanja“). (`?autoready` preskače čekanje; koristi se u probama.)
 
-**Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **✅ Sve** / **🎲 Nasumično 5** (po jedna iz svake vrste + jedna) / **⏱️ Žurka 20 min** / **⚡ Samo blic** (kratke igre), a igre idu jedna za drugom **nasumičnim redom, ali tako da se vrste smenjuju** (pokret, brzina, rizik i blef, društvo i reči — da ne padnu tri igre kucanja zaredom; vrste su u `js/games/index.js`). **Poslednja igra žurke (od bar 3 igre) je 🏆 finale i nosi duple bodove**, da ima preokreta do kraja. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i bodovi za žurku. **Bodovi za žurku idu po mestu u igri**, a ne po poenima, jer igre imaju vrlo različite poene: 1. mesto 10, 2. mesto 7, 3. mesto 5, 4. mesto 4, pa 3, 2, 1. Nerešeno znači isto mesto i iste bodove, a ako su svi isti, niko ne dobija ništa. a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
+**Žurka**: u sobi prvi igrač (ili glavni ekran) **štiklira koje igre se igraju**, ili bira **⏱️ 10 / 20 / 40 min** (nasumične igre za toliko vremena, bar po jedna iz svake vrste) / **✅ Sve** / **⚡ Samo blic** (kratke igre). **Nova soba podrazumevano ima žurku od oko 20 minuta** (sve igre traju preko sat vremena, pa društvo ne bi stiglo do postolja i točka); dok vođa ne dira izbor, igre se pri startu prilagode broju igrača. Uz izbor piše i procena trajanja („8 igara · ~19 min“). Igre idu jedna za drugom **nasumičnim redom, ali tako da se vrste smenjuju** (pokret, brzina, rizik i blef, društvo i reči — da ne padnu tri igre kucanja zaredom; vrste su u `js/games/index.js`). **Poslednja igra žurke (od bar 3 igre) je 🏆 finale i nosi duple bodove**, da ima preokreta do kraja. (`?order=reflex,bomb` daje tačan redosled za probe.) Posle svake igre se vide poeni u toj igri i bodovi za žurku. **Bodovi za žurku idu po mestu u igri**, a ne po poenima, jer igre imaju vrlo različite poene: 1. mesto 10, 2. mesto 7, 3. mesto 5, 4. mesto 4, pa 3, 2, 1. Nerešeno znači isto mesto i iste bodove, a ako su svi isti, niko ne dobija ništa. a sledeća igra kreće sama posle 12 s. Prvi igrač može ranije da je pokrene dugmetom **Dalje ▶**. Igre koje traže više igrača nego što ih ima preskaču se. Tokom žurke se vidi **dokle se stiglo („Igra 3/8“)** — na TV-u uz „Spreman“, na telefonu iznad pravila i između igara. Vođa može između igara (ili preko ⏭ usred igre) da stisne **🏁 Završi žurku**: igra koja traje se ne računa i ide se pravo na postolje (ako nijedna igra nije odigrana do kraja — nazad u sobu). Na kraju je **ukupni pobednik**, Točak kazne za onoga sa najmanje ukupnih poena, **▶ Još jedna runda** (još ~10 minuta igara koje nisu igrane, bodovi se nastavljaju) i **Nova žurka**. (`?only` u adresi igra samo izabranu igru; koristi se u probama.)
 
+
+**🤖 Probaj sam**: dugme na početnoj pokreće kratku žurku (~8 min) protiv dva robota (Robi i Bipa) — bez sobe, imena, servera i interneta (`?online&local&solo`). Igraju se samo igre koje roboti umeju (export `bot` u igri: Refleks, Zaustavi u okviru, Unutrašnji sat, Memorija, Kamen-papir-makaze, Kukavica). Na kraju je poziv „Pozovi društvo“. Proba se ne upisuje u medalje.
+
+**🏅 Medalje i lični rekordi**: telefon pamti (samo kod sebe, `localStorage`, ništa ne ide na server) koliko je žurki odigrao i dobio, medalje po igrama (🥇🥈🥉 za mesto 1–3 u igri, ako je neko ispod tebe) i lične rekorde (najbrži refleks, najbrže potezanje, najtačniji sat, najduži niz u Memoriji). Novi rekord se odmah vidi kao traka na telefonu, na kraju žurke piše „Tvoje medalje večeras“, a sve zajedno je na početnoj pod **Moje medalje**. Kod: `js/stats.js`, a igra prijavljuje rekord kroz export `record`.
+
+**⭐ Ocena u App Store-u**: u aplikaciji se par sekundi posle kraja prave žurke (bar 3 odigrane igre) pojavi Apple-ovo pitanje za ocenu — ne dok se točak vrti, ne onome ko je poslednji, i najviše jednom u 60 dana (`askReview` u `js/native.js`; `?review` ga uključuje u probama).
 
 - **Soba**: glavni ekran otvori sobu sa šifrom od 4 slova i QR kodom. Mogu da uđu najviše 10 igrača, svaki sa imenom i likom.
 - **Prvi igrač** (👑) može sa telefona da izabere igru, da je pokrene i da je pokrene ponovo. Igra može da se izabere i na glavnom ekranu.
@@ -316,6 +322,9 @@ node tests/resilience.cjs http://localhost:4180                  # Isti lik, pre
 node tests/online-reload.cjs http://localhost:4180               # Kreator online sobe osveži stranicu usred žurke → ista soba, „Nastavi“
 node tests/moderation.cjs http://localhost:4180                 # Ružne reči → ***, izbacivanje igrača, loš id/link, nova verzija, smanjeno kretanje
 node tests/twists-a.cjs http://localhost:4180 all                # Preokreti u Refleksu, Bombi, Kukavici, Satu, Dvoboju, Statui i Konopcu
+node tests/party.cjs http://localhost:4180 [folder-za-slike]     # Žurka: ~20 min podrazumevano, „Igra n/N“, završi ranije, još jedna runda, pitanje za ocenu
+node tests/medals.cjs http://localhost:4180 [folder-za-slike] [0|1|2] # Medalje i lični rekordi (treći broj = čiji telefon upisuje)
+node tests/solo.cjs http://localhost:4180 [folder-za-slike] [igre] # „Probaj sam“: jedan igrač protiv dva robota
 ```
 
 `?host&speed=0.5` ubrzava sve tajmere upola (korisno za probe).
@@ -339,6 +348,7 @@ LUDNICA_NET=emu node tests/play.cjs http://localhost:4180
 index.html          jedna stranica, sama prepozna da li je glavni ekran ili telefon
 js/main.js          početna stranica i usmeravanje (?host / ?online / ?room=ABCD), nastavak sačuvane sobe
 js/share.js         📸 slika rezultata žurke za deljenje
+js/stats.js         🏅 medalje i lični rekordi (samo na telefonu)
 js/sound.js         zvučni efekti i muzika
 js/voice.js         🎙️ glas u online sobi (WebRTC)
 js/voice-relay.js   📡 glas preko servera kad direktna veza ne uspe

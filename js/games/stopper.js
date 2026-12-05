@@ -345,3 +345,14 @@ export function playerTap(pc) {
   if (!g.cfg.brake) pc.render();
   else startPhoneLoop(pc);
 }
+
+// 🤖 Robot („Probaj sam“): bira trenutak — u 6 od 10 slučajeva takav da pogodi polje.
+export function bot(ctx, id, act) {
+  const g = ctx.state.game;
+  if (g?.step !== 'run' || !g.ids.includes(id) || Object.hasOwn(g.stops, id)) return;
+  const tries = Array.from({ length: 40 }, () => (0.2 + Math.random() * 0.7) * g.cfg.ms);
+  const good = tries.filter((t) => scoreFor(g.cfg, t) > 0);
+  const t = Math.random() < 0.6 && good.length ? good[Math.floor(Math.random() * good.length)] : tries[0];
+  const round = g.round;
+  act(`r${round}`, t * ctx.speed, () => onMessage(ctx, id, 'stop', { nonce: g.nonce, round, t }));
+}

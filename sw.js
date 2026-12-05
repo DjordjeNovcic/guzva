@@ -14,6 +14,14 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   // Stranica se čuva pod jednim ključem ('./'), a ne po jedna za svaki link sobe (?room=ABCD).
   const navigate = request.mode === 'navigate';
+  // Spakovani fajlovi sajta (app-<otisak>.js/.css) se nikad ne menjaju — iz keša, bez čekanja mreže.
+  if (/\/app-[0-9a-f]{10}\.(js|css)$/.test(new URL(request.url).pathname)) {
+    event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then((response) => {
+      if (response.ok) { const copy = response.clone(); event.waitUntil(caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {})); }
+      return response;
+    })));
+    return;
+  }
   const key = navigate ? pageKey(request.url) : request;
   event.respondWith(
     fetch(request, { cache: 'no-cache' })

@@ -79,7 +79,7 @@ function loadDict(lang = gameLang) {
   // Bez odgovora 10 s — odustajemo (inače bi igra zauvek čekala „Učitavam…“).
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), DICT_TIMEOUT_MS) : null;
-  dicts[lang] = fetch(new URL(`../../vendor/words-${lang}.txt`, import.meta.url), ctrl ? { signal: ctrl.signal } : undefined)
+  dicts[lang] = fetch(new URL(`vendor/words-${lang}.txt`, document.baseURI), ctrl ? { signal: ctrl.signal } : undefined)
     .then((r) => {
       if (!r.ok) throw new Error(`words-${lang}.txt: ${r.status}`);
       return r.text();

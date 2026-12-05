@@ -23,13 +23,15 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Skupi samo fajlove sajta
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Spakuj sajt (2 sažeta fajla + zaštitni sloj, vidi scripts/build-web.cjs)
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          mkdir _site
-          cp -r index.html privacy.html manifest.webmanifest sw.js icons css js vendor .well-known _site/
+          node scripts/build-web.cjs _site "${GITHUB_SHA::12}"
           # Universal Links: Team ID (javan podatak, piše u svakoj aplikaciji) se upisuje iz tajne APPLE_TEAM_ID.
           if [ -n "$TEAM" ]; then sed -i "s/TEAMID/$TEAM/" _site/.well-known/apple-app-site-association; fi
       - uses: actions/configure-pages@v5

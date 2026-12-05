@@ -21,3 +21,12 @@ Cloudflare: **prvih 1.000 GB mesečno besplatno** (hiljade sati pričanja), posl
 Igra adresu čita iz `js/turn-config.js`. Ako relej ne radi ili nije podešen, glas i dalje radi — direktno ili preko baze.
 
 Probe: `?noturn` u adresi isključuje relej, `?relayonly` tera rezervni put preko baze.
+
+### Ažuriranje Worker-a (kad se promeni `infra/turn-worker.js`)
+
+Worker → **Edit code** → obriši sve → nalepi novi `infra/turn-worker.js` → **Deploy**. Tajne ostaju iste.
+
+Od decembra 2026 Worker daje relej samo **prijavljenom igraču** (Firebase token u zaglavlju `Authorization`),
+pa ga niko van igre ne može koristiti. Starije verzije aplikacije token ne šalju — kod njih glas i dalje
+radi (direktno ili preko baze), samo bez releja. Zato novi Worker nalepi tek kad je u App Store-u verzija
+aplikacije sa ovom promenom.

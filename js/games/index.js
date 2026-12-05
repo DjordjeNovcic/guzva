@@ -47,3 +47,7 @@ export const MINUTES = {
 };
 
 export const metaOf = (id) => GAMES[id]?.meta ?? { id, name: id, emoji: '🎲', rules: '' };
+
+// Procena trajanja žurke u minutima: igra + čitanje pravila i pauza između igara.
+export const GAME_GAP = 0.7;
+export const estMinutes = (ids) => Math.round(ids.reduce((sum, g) => sum + (MINUTES[g] ?? 1.5) + GAME_GAP, 0));

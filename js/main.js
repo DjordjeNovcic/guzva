@@ -7,6 +7,7 @@ import { freeRoomCode } from './net.js';
 import { GAME_ORDER, metaOf } from './games/index.js';
 import { L, LANGS, gamesWord, getLang, setLang } from './i18n.js';
 import { balloonArt } from './art.js';
+import { RECORDS, getStats, medalTotals } from './stats.js';
 import { bombArt } from './art/bomb.js';
 import { handArt } from './art/rps.js';
 
@@ -65,7 +66,10 @@ async function boot() {
     app.innerHTML = `<section class="home-card"><h1 class="logo">Ludnica<span>!</span></h1><p class="tagline">${L('Pravim sobu…', 'Creating a room…')}</p></section>`;
     document.body.className = 'home';
     const online = !params.has('host');
-    const restore = savedRoom(online);
+    // 🤖 „Probaj sam“: online soba samo na ovom telefonu (bez servera), sa robotima.
+    const solo = online && params.has('solo') && params.has('local');
+    if (solo) app.querySelector('.tagline').textContent = L('Roboti se zagrevaju… 🤖', 'Robots warming up… 🤖');
+    const restore = savedRoom(online, solo);
     // „fresh“ (nova soba sa početne) važi samo jednom — osvežavanje posle toga treba da vrati istu sobu.
     if (params.has('fresh')) { params.delete('fresh'); history.replaceState(null, '', `?${params.toString().replace(/=(?=&|$)/g, '')}`); }
     let code = restore?.code;
@@ -83,8 +87,8 @@ async function boot() {
     } else {
       // Online soba bez TV-a: glavni ekran radi nevidljivo na ovom telefonu,
       // a ovaj telefon je ujedno i prvi igrač.
-      startHost(document.createElement('div'), { speed, online: true, only, autoready, order, code, restore });
-      startPlayer(app, code, { creator: true });
+      startHost(document.createElement('div'), { speed, online: true, only, autoready, order, code, restore, solo });
+      startPlayer(app, code, { creator: true, solo });
     }
   } else if (params.has('room')) {
     // Šifra iz linka: tačno 4 slova (inače bi neobični znakovi srušili vezu sa bazom).
@@ -93,22 +97,54 @@ async function boot() {
     keepScreenOn();
     startPlayer(app, room);
   } else {
-    renderHome(params.has('join') ? 'join' : 'start');
+    renderHome(params.has('join') ? 'join' : params.has('new') ? 'new' : 'start');
   }
 }
 
 // Osvežena stranica glavnog ekrana (ili iPhone koji je izbacio karticu iz memorije) nastavlja istu sobu.
 // Samo pri osvežavanju / povratku, ili ako je soba sačuvana pre manje od 2 minuta.
-function savedRoom(online) {
+function savedRoom(online, solo = false) {
   if (params.has('fresh')) return null;
   try {
-    const saved = JSON.parse(localStorage.getItem(`ludnica:host:${online ? 'online' : 'tv'}`) ?? 'null');
+    const saved = JSON.parse(localStorage.getItem(`ludnica:host:${solo ? 'solo' : online ? 'online' : 'tv'}`) ?? 'null');
     if (!saved?.code || !/^[A-Z]{4}$/.test(saved.code)) return null;
     const age = Date.now() - (saved.savedAt ?? 0);
     const nav = performance.getEntriesByType?.('navigation')?.[0]?.type;
     if (age < 2 * 60 * 1000 || ((nav === 'reload' || nav === 'back_forward') && age < SAVE_MAX_AGE)) return saved;
   } catch { /* nema sačuvane sobe */ }
   return null;
+}
+
+// Množina u srpskom: 1 žurka, 3 žurke, 5 žurki. (Obična funkcija, ne const — boot() gore crta početnu pre nego što se stigne dovde.)
+function srForm(n, one, few, many) {
+  return n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+}
+
+// 🏅 Moje medalje: sve što je ovaj telefon osvojio (stats.js) — žurke, medalje po igrama, lični rekordi.
+function medalsView() {
+  const s = getStats();
+  const total = medalTotals(s);
+  const recs = Object.entries(RECORDS).filter(([key]) => s.records[key]);
+  const games = GAME_ORDER.filter((gid) => s.medals[gid]?.some(Boolean));
+  const medals = (m) => ['🥇', '🥈', '🥉'].map((e, i) => `<span class="${m[i] ? '' : 'none'}">${e}<b>${m[i] ?? 0}</b></span>`).join('');
+  const body = !s.games && !recs.length
+    ? `<div class="huge">🏅</div><p class="home-sub">${L('Još nema medalja — odigraj žurku pa svrati! Ovde se skupljaju tvoje medalje i lični rekordi.', 'No medals yet — play a party and come back! Your medals and personal bests are collected here.')}</p>`
+    : `
+      <div class="stat-tiles">
+        <div><b>${s.parties}</b><small>${L(srForm(s.parties, 'žurka', 'žurke', 'žurki'), s.parties === 1 ? 'party' : 'parties')}</small></div>
+        <div><b>${s.wins}</b><small>${L(srForm(s.wins, 'pobeda', 'pobede', 'pobeda'), s.wins === 1 ? 'win' : 'wins')}</small></div>
+        <div><b>${s.games}</b><small>${gamesWord(s.games)}</small></div>
+      </div>
+      <p class="medal-total">${medals(total)}</p>
+      ${recs.length ? `<h2>${L('Lični rekordi', 'Personal bests')}</h2><ul class="stat-list">${recs.map(([key, def]) => `<li><span>${def.emoji} ${def.name()}</span><b>${def.show(s.records[key].v)}</b></li>`).join('')}</ul>` : ''}
+      ${games.length ? `<h2>${L('Medalje po igrama', 'Medals by game')}</h2><ul class="stat-list">${games.map((gid) => { const m = metaOf(gid); return `<li><span>${m.emoji} ${esc(m.name)}</span><span class="medal-mini">${medals(s.medals[gid])}</span></li>`; }).join('')}</ul>` : ''}`;
+  return `
+      <div class="about medals-view">
+        <p class="tagline">🏅 ${L('Moje medalje', 'My medals')}</p>
+        ${body}
+        <p class="muted small">${L('Čuva se samo na ovom telefonu.', 'Stored only on this phone.')}</p>
+      </div>
+      <button class="link back-btn" data-home="start">← ${L('Nazad', 'Back')}</button>`;
 }
 
 // Početna: dva velika dugmeta — „Nova igra“ i „Pridruži se“.
@@ -128,12 +164,16 @@ function renderHome(view = 'start', error = '') {
       <div class="home-actions">
         <button class="btn primary big home-btn" data-home="new">🎉 ${L('Nova igra', 'New game')}</button>
         <button class="btn big home-btn" data-home="join">🚪 ${L('Pridruži se igri', 'Join a game')}</button>
+        <a class="btn home-btn solo-btn" href="?online&local&solo&fresh">🤖 ${L('Probaj sam <small>protiv robota</small>', 'Try it solo <small>vs. robots</small>')}</a>
       </div>
       ${standalone() ? '' : `
         <button class="link install-btn" data-home-install ${installPrompt ? '' : 'hidden'}>📲 ${L('Instaliraj na telefon', 'Install on your phone')}</button>
         ${offerApp() ? `<a class="store-btn" href="${APP_STORE_URL}">${appleLogo} <span><small>${L('Preuzmi iz', 'Download on the')}</small>App Store</span></a>`
           : isIos ? `<p class="muted small install-ios">${L('📲 Da bude kao aplikacija: <b>Podeli</b> → <b>Dodaj na početni ekran</b>', '📲 To get it as an app: <b>Share</b> → <b>Add to Home Screen</b>')}</p>` : ''}`}
-      <button class="chip-link about-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
+      <div class="home-links">
+        <button class="chip-link" data-home="about">📖 ${L('Kako se igra', 'How to play')}</button>
+        <button class="chip-link" data-home="medals">🏅 ${L('Moje medalje', 'My medals')}</button>
+      </div>
       <footer class="home-foot"><a href="privacy.html">${L('Privatnost', 'Privacy')}</a> · <a href="mailto:ludnica.igra@gmail.com">${L('Kontakt', 'Contact')}</a>${isNative() ? '' : ' · © 2026 Ludnica!'}</footer>`,
     new: `
       <p class="tagline">${L('Gde će biti tabla sa igrom?', 'Where will the game board be?')}</p>
@@ -187,6 +227,7 @@ function renderHome(view = 'start', error = '') {
         </div>
       </div>
       <button class="link back-btn" data-home="start">← ${L('Nazad', 'Back')}</button>`,
+    medals: medalsView(),
     join: `
       <p class="tagline">${L('Upiši šifru sobe', 'Enter the room code')}</p>
       <p class="home-sub">${L('4 slova — sa table ili iz poruke', '4 letters — from the board or the message')}</p>

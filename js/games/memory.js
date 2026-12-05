@@ -254,3 +254,19 @@ export function playerTap(pc, event) {
   }
   pc.render();
 }
+
+// 🏅 Lični rekord (stats.js): najduži niz ponovljen bez greške.
+export function record(g, id) {
+  if (g?.step !== 'reveal') return null;
+  const r = g.result?.find((x) => x.id === id);
+  return r?.perfect && g.want?.length ? { id: 'memory', v: g.want.length, low: false } : null;
+}
+
+// 🤖 Robot („Probaj sam“): pamti niz, ali svaki simbol pogreši u oko 15% slučajeva.
+export function bot(ctx, id, act) {
+  const g = ctx.state.game;
+  if (g?.step !== 'answer' || !g.ids.includes(id) || Object.hasOwn(g._answers, id)) return;
+  const seq = g._want.map((s) => (Math.random() < 0.15 ? randPick(g.pool) : s));
+  const round = g.round;
+  act(`r${round}`, (2500 + Math.random() * 4000) * ctx.speed, () => onMessage(ctx, id, 'seq', { nonce: g.nonce, round, seq }));
+}

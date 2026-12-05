@@ -75,3 +75,21 @@ export function setupNative() {
 export function keepScreenOn() {
   if (isNative()) plugin('KeepAwake')?.keepAwake?.().catch?.(() => {});
 }
+
+// ⭐ Ocena u App Store-u: Apple-ov prozor „Oceni aplikaciju“. Pitamo posle završene žurke (kad je raspoloženje
+// najbolje), najviše jednom u 60 dana po telefonu; Apple ionako sam odlučuje da li će prozor stvarno
+// prikazati (najviše 3 puta godišnje) i nikad ga ne ponavlja onome ko je već ocenio.
+// ?review u adresi (probe) broji poziv i bez aplikacije.
+const REVIEW_KEY = 'ludnica:review';
+const REVIEW_EVERY = 60 * 86400 * 1000;
+export function askReview() {
+  const test = new URLSearchParams(location.search).has('review');
+  if (!isNative() && !test) return false;
+  try {
+    if (Date.now() - Number(localStorage.getItem(REVIEW_KEY) ?? 0) < REVIEW_EVERY) return false;
+    localStorage.setItem(REVIEW_KEY, String(Date.now()));
+  } catch { return false; }
+  if (test) window.__ludnicaReview = (window.__ludnicaReview ?? 0) + 1;
+  plugin('InAppReview')?.requestReview?.().catch?.(() => {});
+  return true;
+}

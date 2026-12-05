@@ -106,6 +106,13 @@ Motion sensors are used by some games (Duel, Statue, Rodeo, Champagne); they als
 Contact: ludnica.igra@gmail.com
 ```
 
+**Od verzije koja ima „Probaj sam“ (sledeća posle 1.0)** dodaj na sam vrh napomene i ovo — ispitivaču tada ne treba drugi uređaj:
+
+```
+Quickest way to see the game: on the home screen tap "Try it solo".
+You play a short party against two robots — no second device, no login, no network needed.
+```
+
 - Sign-in required: **No**
 - Contact: Dorde Novcic · ludnica.igra@gmail.com · tvoj telefon
 

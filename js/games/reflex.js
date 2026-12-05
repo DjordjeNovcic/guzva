@@ -549,3 +549,26 @@ export function playerTap(pc, event) {
   pc.send('tap', payload);
   pc.render();
 }
+
+// 🏅 Lični rekord (stats.js): najbrža pojedinačna reakcija u ovoj rundi.
+export function record(g, id) {
+  if (g?.step !== 'result') return null;
+  const r = g.result?.find((x) => x.id === id);
+  if (r?.ms == null) return null;
+  return { id: 'reflex', v: Math.min(...(r.parts ?? [r.ms])), low: true };
+}
+
+// 🤖 Robot („Probaj sam“): na pravi znak tapne za 260–620 ms; retko nasedne na lažnjak.
+export function bot(ctx, id, act) {
+  const g = ctx.state.game;
+  if (g?.step !== 'live' || !g.ids.includes(id) || !g.signal) return;
+  const { kind, seq } = g.signal;
+  const round = g.round;
+  const tap = (saw, ms) => onMessage(ctx, id, 'tap', { nonce: g.nonce, round, seq, saw, ms });
+  if (kind === 'go') {
+    const ms = Math.round(260 + Math.random() * 360);
+    act(`r${round}:s${seq}`, ms, () => tap('go', ms));
+  } else if (kind === 'fake' && Math.random() < 0.08) {
+    act(`r${round}:s${seq}`, 350, () => tap('fake', 350));
+  }
+}

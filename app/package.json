@@ -9,6 +9,7 @@
     "ios": "node copy-web.cjs && npx cap sync ios && npx cap open ios"
   },
   "dependencies": {
+    "@capacitor-community/in-app-review": "8.0.0",
     "@capacitor-community/keep-awake": "8.0.1",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.3.7",

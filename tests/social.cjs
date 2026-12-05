@@ -369,30 +369,35 @@ const scenarios = {
     return expected;
   },
 
-  // Simboli se pale jedan po jedan (ili svi odjednom): proba ih skuplja sa table dok svetle.
+  // Ceo niz se par sekundi vidi na tabli pa nestane: proba ga čita sa table dok stoji.
   // Preokret runde (data-twist) se samo ispisuje — niz koji se kuca je uvek isti kao prikazani.
   // Đorđe ponovi savršeno, Mika zameni prva dva (+1, skoro tačno), Žika ukuca sve isti simbol.
   async memory({ host, bots }) {
     const expected = { 'Đorđe': 0, Mika: 0, 'Žika': 0 };
     await host.evaluate(() => {
       window.__mem = {};
-      // MutationObserver (a ne tajmer): tabla u pozadinskoj kartici ne sme da propusti nijedan simbol.
+      // Ceo niz stoji na tabli odjednom (.mem-show) pa nestane — pamtimo ga po rundi dok se vidi.
+      // MutationObserver (a ne tajmer): tabla u pozadinskoj kartici ne sme da propusti niz.
       const grab = () => {
         const r = document.querySelector('.round-label')?.textContent.match(/(\d+)\//)?.[1];
         if (!r) return;
-        for (const on of document.querySelectorAll('.mem-flash .sym.on')) (window.__mem[r] ??= [])[Number(on.dataset.i)] = on.textContent.trim();
+        const row = document.querySelectorAll('.mem-show .sym');
+        if (row.length) window.__mem[r] = [...row].map((x) => x.textContent.trim());
       };
       new MutationObserver(grab).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+      grab(); // ako je niz već na tabli
     });
     const lcs = (a, b) => { const t = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0)); for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]); return t[0][0]; };
     const twists = [];
     for (let r = 1; r <= 5; r++) {
       await host.waitForSelector(`.talk-live .round-label:text-matches("Runda ${r}/", "i")`, { timeout: 30000 });
-      if (SHOTS && r === 2) { await host.waitForSelector('.mem-flash .sym.on'); await host.screenshot({ path: `${SHOTS}/s-memory-flash.png` }); }
+      if (SHOTS && r === 2) { await host.waitForSelector('.mem-show .sym'); await host.screenshot({ path: `${SHOTS}/s-memory-flash.png` }); }
       await bots[2].page.waitForSelector('.sym-btn', { timeout: 30000 });
       const twist = await host.locator('.talk-live[data-twist]').first().getAttribute('data-twist');
       twists.push(twist);
       const shown = await host.evaluate((k) => window.__mem[k] ?? [], String(r));
+      // Bez niza bi botovi kucali prazno i proba bi tek posle 30 s pala na isključenom „Pošalji“.
+      if (shown.length < 3) throw new Error(`runda ${r}: niz nije pročitan sa table (${shown.length} simbola)`);
       const seq = shown;
       const mika = [seq[1], seq[0], ...seq.slice(2)];
       const pool = await bots[2].page.locator('.sym-btn').allInnerTexts();
